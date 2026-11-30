@@ -16,12 +16,12 @@
     "test:unit": "vitest run src"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261119.1",
-    "@sveltejs/kit": "^3.4.0",
+    "@cloudflare/workers-types": "^5.20261127.1",
+    "@sveltejs/kit": "^3.4.1",
     "@tabitha/eslint-config": "workspace:*",
     "@tabitha/tsconfig": "workspace:*",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }
