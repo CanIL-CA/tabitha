@@ -4,8 +4,9 @@
 	import { Footer as FooterBase } from '@tabitha/ui'
 	import Icon from '@iconify/svelte'
 	import { auth_client } from '#lib/auth_client.js'
+	import type { SourcesUser } from './types'
 
-	let user = $derived(page.data.user)
+	let user = $derived(page.data.user as SourcesUser)
 
 	async function sign_in() {
 		await auth_client.signIn.social({ provider: 'google', callbackURL: page.url.href })
@@ -34,7 +35,10 @@
 		</button>
 	{/if}
 
-	<div class="divider w-full"></div>
+	<div class="divider w-full divider-accent"></div>
 	<a href="/lookup/status/Bible" class="link link-hover">Bible encoding status</a>
 	<a href="/lookup/features" class="link link-hover">Source features list</a>
+	{#if user.permissions.can_update}
+		<a href="/protected/edit/Bible/Genesis/1/1" class="link link-hover">Source editor</a>
+	{/if}
 </FooterBase>

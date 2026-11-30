@@ -4,10 +4,10 @@
 	import ReferenceSelectDialog from '#lib/ReferenceSelectDialog.svelte'
 	type Props = {
 		nav_data: NavData
-		url_end?: string
+		for_edit?: boolean
 		size?: 'sm' | 'md'
 	}
-	let { nav_data, url_end = '', size = 'md' }: Props = $props()
+	let { nav_data, for_edit = false, size = 'md' }: Props = $props()
 
 	let is_dialog_open = $state(false)
 	let arrow_size = $derived(size === 'md' ? 'text-xl' : 'text-lg')
@@ -19,7 +19,8 @@
 	}
 
 	function create_url({ type, id_primary, id_secondary, id_tertiary }: Reference) {
-		return `/${type}/${id_primary}/${id_secondary}/${id_tertiary}${url_end}`
+		const prefix = for_edit ? '/protected/edit' : ''
+		return `${prefix}/${type}/${id_primary}/${id_secondary}/${id_tertiary}`
 	}
 </script>
 
