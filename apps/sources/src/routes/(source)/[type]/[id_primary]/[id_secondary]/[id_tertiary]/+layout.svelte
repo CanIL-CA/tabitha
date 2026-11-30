@@ -2,6 +2,7 @@
 	import { Header, Footer, Settings } from '#lib/index.js'
 	import Navigation from '#lib/Navigation.svelte'
 	import SidebarContainer from '#lib/SidebarContainer.svelte'
+	import Icon from '@iconify/svelte'
 	import type { LayoutProps } from './$types'
 
 	let { data, children }: LayoutProps = $props()
@@ -19,7 +20,19 @@
 		<Header>
 			<div class="flex flex-wrap justify-between ml-5">
 				<Navigation nav_data={data.nav_data} />
-				<Settings />
+
+				<div class="flex gap-2">
+					{#if data.user?.permissions.has_protected_access}
+						<a
+							href="/protected/edit/{current.type}/{current.id_primary}/{current.id_secondary}/{current.id_tertiary}"
+							title="Edit"
+							class="btn btn-sm px-2"
+						>
+							<Icon icon="mdi:edit-outline" class="h-5 w-5" />
+						</a>
+					{/if}
+					<Settings />
+				</div>
 			</div>
 		</Header>
 	</div>
