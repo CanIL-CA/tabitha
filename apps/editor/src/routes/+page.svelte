@@ -8,7 +8,8 @@
 	import { is_submit_shortcut } from '#lib/submit_shortcut.js'
 	import { set_remove_auto_fix } from '#lib/tokens/auto_fix_context.js'
 	import { initial_text } from '#lib/initial_text.js'
-	import { replaceState } from '$app/navigation'
+	import { text_link } from '#lib/text_link.js'
+	import { goto } from '$app/navigation'
 	import { page } from '$app/state'
 	import Icon from '@iconify/svelte'
 	import { onMount } from 'svelte'
@@ -44,7 +45,7 @@
 		if (!page.url.searchParams.has('text')) return
 		const url = new URL(page.url.href)
 		url.searchParams.delete('text')
-		replaceState(url, page.state)
+		goto(url, { state: page.state, shallow: true, replace: true })
 	}
 
 	set_remove_auto_fix(auto_fix => {
@@ -105,6 +106,10 @@
 
 			<CopyButton content={entered_text} classes="ms-4">
 				Copy Phase 1
+			</CopyButton>
+
+			<CopyButton content={text_link({ page_url: page.url.href, text: entered_text })} icon="mdi:link-variant" classes="ms-4">
+				Copy link
 			</CopyButton>
 
 			<SaveButton content={entered_text} classes="ms-4" />
