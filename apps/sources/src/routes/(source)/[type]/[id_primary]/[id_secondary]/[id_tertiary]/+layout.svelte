@@ -22,13 +22,15 @@
 				<Navigation nav_data={data.nav_data} />
 
 				<div class="flex gap-2">
-					<a
-						href="/protected/edit/{current.type}/{current.id_primary}/{current.id_secondary}/{current.id_tertiary}"
-						title="Edit"
-						class="btn btn-sm px-2"
-					>
-						<Icon icon="mdi:edit-outline" class="h-5 w-5" />
-					</a>
+					{#if data.user?.permissions.has_protected_access}
+						<a
+							href="/protected/edit/{current.type}/{current.id_primary}/{current.id_secondary}/{current.id_tertiary}"
+							title="Edit"
+							class="btn btn-sm px-2"
+						>
+							<Icon icon="mdi:edit-outline" class="h-5 w-5" />
+						</a>
+					{/if}
 					<Settings />
 				</div>
 			</div>
