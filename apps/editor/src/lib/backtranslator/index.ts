@@ -38,7 +38,7 @@ export function textify(sentences: Sentence[]): string {
 		} else if (token.pairing && token.pairing_type === 'simple-complex') {
 			// Only show the complex word
 			return textify_lookup_word(token.pairing)
-			// No special handling for literal pairings; handled elsewhere
+			// dynamic|literal pairings are expanded into two sentences by a structural rule
 		} else if (token.type === TOKEN_TYPE.ADDED) {
 			return ''
 		} else if (token.type === TOKEN_TYPE.PHRASE) {
