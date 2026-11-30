@@ -86,6 +86,10 @@ describe('touches_windows_smoke_paths', () => {
 		expect(touches_windows_smoke_paths(['tools/databases/migrations/orchestrator.ts'])).toBe(true)
 	})
 
+	it('is true when a tools/workers file changes', () => {
+		expect(touches_windows_smoke_paths(['tools/workers/apply.ts'])).toBe(true)
+	})
+
 	it('is true when only one file in a mixed change set matches', () => {
 		expect(touches_windows_smoke_paths(['apps/editor/package.json', 'scripts/dx/setup.ts'])).toBe(true)
 	})

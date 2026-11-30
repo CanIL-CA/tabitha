@@ -23,7 +23,7 @@ const FORCE_FULL_EXACT = new Set(['package.json', 'bun.lock', 'turbo.json'])
 // unlike run_build/run_quality/run_unit/run_e2e, this stays scoped to the specific paths where a
 // Windows-only regression has actually happened before (see ADR 0011), rather than "any code
 // change, full stop".
-const WINDOWS_SMOKE_PREFIXES = ['scripts/dx/', 'tools/databases/']
+const WINDOWS_SMOKE_PREFIXES = ['scripts/dx/', 'tools/databases/', 'tools/workers/']
 
 export function touches_windows_smoke_paths(changed_files: string[]): boolean {
 	return changed_files.some(file => WINDOWS_SMOKE_PREFIXES.some(prefix => file.startsWith(prefix)))
