@@ -7,7 +7,7 @@ const log = create_logger('Ontology migration')
 
 export async function load_examples({ db_ontology, db_sources, db_sources_complex }: {
 	db_ontology: Database
-	db_sources: Database
+	db_sources: Database[]
 	db_sources_complex: Database
 }) {
 	clear_examples_table(db_ontology)
@@ -28,12 +28,12 @@ function clear_examples_table(db_ontology: Database) {
 /**
  * 
  * @param db_ontology The Tabitha ontology database
- * @param db_sources The Tabitha sources database
+ * @param db_sources The Tabitha sources databases, one per source text
  * @param db_sources_complex The Tabitha sources database after Complex Concept Insertion rules have been applied
  */
 async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources_complex }: {
 	db_ontology: Database
-	db_sources: Database
+	db_sources: Database[]
 	db_sources_complex: Database
 }) {
 	log.step('Fetching all source encoding...')
@@ -45,11 +45,11 @@ async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources
 		semantic_encoding: string
 	}
 
-	const all_sources = db_sources.query<Source, []>(`
+	const all_sources = db_sources.flatMap(db => db.query<Source, []>(`
 		SELECT type, id_primary, id_secondary, id_tertiary, semantic_encoding
 		FROM Sources
 		WHERE semantic_encoding <> ''
-	`).all()
+	`).all())
 	log.info(`Fetched ${all_sources.length.toLocaleString()} verses`)
 
 	// For tracking how complex concepts are handled, we need to know which concepts are complex

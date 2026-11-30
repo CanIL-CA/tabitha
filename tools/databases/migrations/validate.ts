@@ -139,6 +139,9 @@ async function check_row_count_sanity({ db, table, key, date }: {
 	date: string
 }): Promise<string | null> {
 	const current_count = db.query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM ${table}`).get()?.count ?? 0
+	if (current_count === 0) {
+		return `${table} is empty -- its input failed to load, or nothing was passed to the migration.`
+	}
 
 	const prior_count = await load_prior_snapshot_row_count({ key, date, table })
 	if (prior_count === null) {

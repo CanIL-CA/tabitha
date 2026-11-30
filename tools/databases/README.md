@@ -9,7 +9,7 @@ This package contains the TBTA-to-TaBiThA ETL migration engine, reference datase
 | Database | Primary App | Description |
 | :--- | :--- | :--- |
 | **Ontology** | `apps/ontology` | Concepts, stems, glosses, grammatical categories, complexity hints, and pending changes. The live D1 is the source of truth; this pipeline only rebuilds its examples ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)) |
-| **Sources** | `apps/sources` | Source texts (Bible, Community Development, Grammar Intro), verse records, and semantic encodings |
+| **Sources** | `apps/sources` | One database per source text (`Sources_<text>`, per `SOURCE_TEXTS`: Bible, GrammarIntroduction, CommunityDevelopmentTexts), each with its verse records, semantic encodings and Features ([ADR 0027](../../docs/decisions/0027-per-text-sources-databases.md)) |
 | **Targets** | `apps/targets` | Target language grammars, lexical entries, translation texts, and inflectional forms |
 | **Auth** | `apps/ontology` | User profiles, permissions, and OAuth credentials |
 
@@ -71,7 +71,7 @@ bun run migrate "<path_to_tbta_dbs_dir_or_zip>" YYYY-MM-DD
 
 The orchestrator only reprocesses what actually changed: staging skips restaging any individually-delivered source (Swahili, Sample, etc.) that's byte-identical to the last run, and each output (Sources, Targets) is either skipped entirely, incrementally rebuilt from the changed inputs on top of the prior output, or fully rebuilt, depending on what changed. A delivery doesn't need every database: one holding only target-language databases (e.g. `Indonesian.sqlite`) rebuilds just those projects' Targets. The delivery is copied into a temp working directory and never modified. Files may carry plain TBTA names (`English.sqlite`) or dated ones (`English_2026-11-19.tbta.sqlite`). `tbta-utils` comes from the TBTA release pinned in `migrations/tbta_utils.ts` (downloaded from `CanIL-CA/tbta-public` on first use, checksum-verified, cached in `.cache/tbta`), and a run stops when a newer TBTA release is out, so the pin gets bumped and its subcommands rechecked in a reviewed change. It runs in its own subfolder of the working directory, on copies: it needs `Sample.sqlite` and `Bible.sqlite` beside `English.sqlite`, so the latest staged `raw/` copy fills in for any the delivery left out. A delivery doesn't need an `Ontology.sqlite`, either: the orchestrator downloads the live Ontology backup whose version matches `English.sqlite`'s `OntologyVersion` (`db-backups.tabitha.bible/Ontology_<version>.tabitha.sqlite`), since `tbta_utils` silently produces garbage against any other version. The Ontology is never staged or deployed, because the live Ontology D1 is the source of truth ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)). If a run fails, the working directory is kept and its path printed, so `TBTA.log` can be read.
 
-Each rebuilt output that passes validation is then deployed: the orchestrator creates a new date-stamped D1 database (e.g. `Sources_2026-09-29`), loads its snapshot, and repoints the owning app's `wrangler.jsonc` binding (top-level and `previews`) at it. A new Sources or Targets database also gets D1 read replication turned on, since a new database starts with it off (`READ_REPLICATED_FAMILIES` in `migrations/deploy.ts`). Production keeps reading the old database until that `wrangler.jsonc` change is merged and deployed. This needs `wrangler login` (or `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`) with D1 write access. Afterwards, run `bun run r2:push` and commit the updated `manifest.json` alongside the `wrangler.jsonc` change.
+Each rebuilt output that passes validation is then deployed: the orchestrator creates a new date-stamped D1 database (e.g. `Sources_Bible_2026-09-29`), loads its snapshot, and repoints the owning app's `wrangler.jsonc` binding (top-level and `previews`) at it. A new Sources or Targets database also gets D1 read replication turned on, since a new database starts with it off (`READ_REPLICATED_FAMILIES` in `migrations/deploy.ts`). Production keeps reading the old database until that `wrangler.jsonc` change is merged and deployed. This needs `wrangler login` (or `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`) with D1 write access. Afterwards, run `bun run r2:push` and commit the updated `manifest.json` alongside the `wrangler.jsonc` change.
 
 When Sources changed, the run also rebuilds the Ontology's examples in the Previews copy of `DB_Ontology` and prints the command for production. Run that command once the branch merges, when the new Sources database goes live (see "Ontology Examples" below).
 
@@ -92,29 +92,33 @@ bun run migrate:targets \
   databases/Targets_YYYY-MM-DD.tabitha.sqlite
 ```
 
-#### Sources Migration (Multi-Source)
+#### Sources Migration (One Source Text)
 
-Accepts any combination of source text databases:
+Builds one source text's database, named `Sources_<text>_<date>` for a `<text>` in `SOURCE_TEXTS` (`packages/types/src/source.ts`). It takes that text's TBTA export, TBTA's `Sample` (which every text's `Features` table comes from), or both. The orchestrator passes only the inputs that changed, on top of a copy of the text's prior output:
 
 ```bash
 cd tools/databases
 bun run migrate:sources \
-  databases/Bible_YYYY-MM-DD.tbta.sqlite \
-  databases/CommunityDevelopmentTexts_YYYY-MM-DD.tbta.sqlite \
-  databases/GrammarIntroduction_YYYY-MM-DD.tbta.sqlite \
-  databases/MissionsDocuments_YYYY-MM-DD.tbta.sqlite \
-  databases/Sources_YYYY-MM-DD.tabitha.sqlite
+  raw/GrammarIntroduction_YYYY-MM-DD.tbta.sqlite \
+  raw/Sample_YYYY-MM-DD.tbta.sqlite \
+  raw/Sources_GrammarIntroduction_YYYY-MM-DD.tabitha.sqlite
 ```
+
+Verse status (`data/status/`) covers only the Bible, so only `Sources_Bible` gets it. The other texts get an empty `ChapterStatus` table, which the app's status lookups still read. A run fails validation when a text's `Sources` table comes out empty.
+
+To add a source text: add it to `SOURCE_TEXTS`, add its `DB_Sources_<text>` binding to `apps/sources/wrangler.jsonc` (top level and `previews`, with a placeholder `database_name` and `database_id`), and stage its TBTA export. The next migration run builds it, creates its D1 database and repoints the binding.
 
 #### Ontology Examples
 
-The Ontology isn't migrated: the live D1 is the source of truth, and its schema changes are D1 migrations in `apps/ontology/migrations/ontology/`. Only its exhaustive concept examples (`Exhaustive_Examples`, and `Concepts.occurrences`) come from this pipeline, because they're built from Sources. `examples:rebuild` exports the target database, rebuilds the examples locally from a migrated Sources database and its Sources_Complex export, loads them beside the live table and swaps them in:
+The Ontology isn't migrated: the live D1 is the source of truth, and its schema changes are D1 migrations in `apps/ontology/migrations/ontology/`. Only its exhaustive concept examples (`Exhaustive_Examples`, and `Concepts.occurrences`) come from this pipeline, because they're built from Sources. `examples:rebuild` exports the target database, rebuilds the examples locally from every source text's migrated database and the Sources_Complex export, loads them beside the live table and swaps them in:
 
 ```bash
 cd tools/databases
 bun run examples:rebuild <production|preview> \
-  raw/Sources_YYYY-MM-DD.tabitha.sqlite \
-  raw/Sources_Complex_YYYY-MM-DD.tabitha.sqlite
+  raw/Sources_Complex_YYYY-MM-DD.tabitha.sqlite \
+  raw/Sources_Bible_YYYY-MM-DD.tabitha.sqlite \
+  raw/Sources_GrammarIntroduction_YYYY-MM-DD.tabitha.sqlite \
+  raw/Sources_CommunityDevelopmentTexts_YYYY-MM-DD.tabitha.sqlite
 ```
 
 It refuses to write when the rebuild has more than 20% fewer examples than the live table, which usually means Sources failed to load. The load goes in batches of about 4 MB, because D1 handles one batch at a time and a single 96 MB import made most reads fail. It takes a few minutes, and a few reads may still fail with transient errors, so run it against production at a quiet time.

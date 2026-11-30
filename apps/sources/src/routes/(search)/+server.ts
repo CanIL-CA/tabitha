@@ -1,7 +1,7 @@
-import { get_types } from '#lib/data/read.js'
-import type { RequestHandler } from './$types'
+import { SOURCE_TEXTS, type SourceType } from '@tabitha/types'
 
-export async function GET({ locals: { db } }: Parameters<RequestHandler>[0]) {
-	const results = await get_types(db)
+// The registry, not database content, says which source texts exist (docs/decisions/0027-per-text-sources-databases.md).
+export function GET() {
+	const results: SourceType[] = SOURCE_TEXTS.map(type => ({ type }))
 	return Response.json(results)
 }

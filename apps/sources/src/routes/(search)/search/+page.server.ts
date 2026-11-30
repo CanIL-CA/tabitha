@@ -5,7 +5,7 @@ import { search_phase_1 } from '#lib/data/phase_1_search.js'
 import { is_reference_query, parse_reference } from '#lib/data/ref_parser.js'
 import type { PageServerLoad } from './$types'
 
-export async function load({ locals: { db }, url: { searchParams } }: Parameters<PageServerLoad>[0]) {
+export async function load({ locals: { source_db }, url: { searchParams } }: Parameters<PageServerLoad>[0]) {
 	const q = searchParams.get('q')?.trim() ?? ''
 
 	const record_search = (outcome: Pick<SearchEvent, 'scope' | 'result_count' | 'note'>) => {
@@ -25,7 +25,7 @@ export async function load({ locals: { db }, url: { searchParams } }: Parameters
 		redirect(303, `/${type}/${id_primary}/${id_secondary}/${id_tertiary}`)
 	}
 
-	const results = await search_phase_1({ db, q })
+	const results = await search_phase_1({ db: source_db('Bible'), q })
 	record_search({ scope: 'text', result_count: results.total_count })
 
 	return {

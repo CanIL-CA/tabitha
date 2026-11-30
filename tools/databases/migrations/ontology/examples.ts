@@ -6,7 +6,7 @@ import { create_logger } from '../log'
 
 const log = create_logger('Ontology examples')
 
-const USAGE = 'Usage: bun ontology/examples.ts <production|preview> raw/Sources_YYYY-MM-DD.tabitha.sqlite raw/Sources_Complex_YYYY-MM-DD.tabitha.sqlite'
+const USAGE = 'Usage: bun ontology/examples.ts <production|preview> raw/Sources_Complex_YYYY-MM-DD.tabitha.sqlite raw/Sources_<text>_YYYY-MM-DD.tabitha.sqlite...'
 
 // A rebuild that loses more than this share of the live examples usually means Sources failed to load.
 const MAX_EXAMPLES_DROP = 0.2
@@ -24,14 +24,14 @@ ${UPDATE_OCCURRENCES_SQL.trim()};
 `
 
 /**
- * Rebuilds Exhaustive_Examples and Concepts.occurrences in the live Ontology D1 from a new Sources
- * build. The examples are built locally against an export of the target database, loaded beside the
+ * Rebuilds Exhaustive_Examples and Concepts.occurrences in the live Ontology D1 from every source
+ * text's Sources build (one database per text, docs/decisions/0027-per-text-sources-databases.md). The examples are built locally against an export of the target database, loaded beside the
  * live table, then swapped in. occurrences is recounted on the live database itself, so concepts
  * created since the export are counted too.
  */
-export async function rebuild_examples({ target, sources_file, sources_complex_file }: {
+export async function rebuild_examples({ target, sources_files, sources_complex_file }: {
 	target: OntologyTarget
-	sources_file: string
+	sources_files: string[]
 	sources_complex_file: string
 }): Promise<void> {
 	const database_name = await read_ontology_database_name(target)
@@ -44,10 +44,10 @@ export async function rebuild_examples({ target, sources_file, sources_complex_f
 	const db_ontology = new Database(sqlite_path, { readwrite: true, create: false })
 	const live_count = count_examples(db_ontology)
 
-	const db_sources = new Database(sources_file, { readonly: true })
+	const db_sources = sources_files.map(file => new Database(file, { readonly: true }))
 	const db_sources_complex = new Database(sources_complex_file, { readonly: true })
 	await load_examples({ db_ontology, db_sources, db_sources_complex })
-	db_sources.close(true)
+	db_sources.forEach(db => db.close(true))
 	db_sources_complex.close(true)
 
 	const rebuilt_count = count_examples(db_ontology)
@@ -127,9 +127,9 @@ function count_examples(db: Database): number {
 }
 
 if (import.meta.main) {
-	const [target_arg, sources_file, sources_complex_file] = Bun.argv.slice(2)
-	if (!sources_file || !sources_complex_file) throw new Error(USAGE)
+	const [target_arg, sources_complex_file, ...sources_files] = Bun.argv.slice(2)
+	if (!sources_complex_file || sources_files.length === 0) throw new Error(USAGE)
 
-	await rebuild_examples({ target: parse_target(target_arg), sources_file, sources_complex_file })
+	await rebuild_examples({ target: parse_target(target_arg), sources_files, sources_complex_file })
 	log.summary()
 }

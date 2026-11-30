@@ -5,6 +5,8 @@ import { create_cors_handle } from '@tabitha/cors'
 import { with_timeout } from '@tabitha/d1'
 import { noindex_handle } from '@tabitha/noindex'
 import { create_rate_limit_handle } from '@tabitha/rate-limit'
+import type { SourceText } from '@tabitha/types/source'
+import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import { sequence, type Handle } from '@sveltejs/kit/hooks'
 import { env } from 'cloudflare:workers'
 
@@ -19,17 +21,32 @@ use_service_bindings({
 const cors_handle = create_cors_handle({ allow_localhost: Boolean(PUBLIC_CORS_ALLOW_LOCALHOST) })
 const rate_limit_handle = create_rate_limit_handle({ env, disabled: Boolean(PUBLIC_RATE_LIMIT_DISABLED) })
 
+// One database per source text, per SOURCE_TEXTS (docs/decisions/0027-per-text-sources-databases.md).
+// Sessions open on first use, so a request only opens the texts it reads.
 const db_config_handle: Handle = async function db_config_handle({ event, resolve }) {
-	if (!env.DB_Sources) {
-		if (!building) {
-			throw new Error('database missing from env: DB_Sources')
-		}
+	const sessions = new Map<SourceText, D1DatabaseSession>()
+	event.locals.source_db = text => {
+		const open = sessions.get(text) ?? open_session(text)
+		sessions.set(text, open)
+		return open
 	}
 
-	// putting it on `locals` to clean up usage in routes
-	event.locals.db = env.DB_Sources && with_timeout({ db: env.DB_Sources.withSession() })
+	const text = event.params.type as SourceText | undefined
+	if (text) {
+		event.locals.db = event.locals.source_db(text)
+	}
 
 	return resolve(event)
+}
+
+function open_session(text: SourceText): D1DatabaseSession {
+	const binding = `DB_Sources_${text}` as const
+	const db = env[binding]
+	if (!db && !building) {
+		throw new Error(`database missing from env for source text "${text}" (expected binding "${binding}")`)
+	}
+
+	return db && with_timeout({ db: db.withSession() })
 }
 
 export const handle = sequence(noindex_handle, cors_handle, rate_limit_handle, db_config_handle)

@@ -14,13 +14,12 @@ function fake_db({ rows = [], first_row = null, batch_rows = [] }: {
 	readonly first_row?: object | null
 	readonly batch_rows?: readonly (readonly object[])[]
 }) {
+	const statement = {
+		all: async () => ({ results: rows }),
+		first: async () => first_row,
+	}
 	const db = {
-		prepare: () => ({
-			bind: () => ({
-				all: async () => ({ results: rows }),
-				first: async () => first_row,
-			}),
-		}),
+		prepare: () => ({ ...statement, bind: () => statement }),
 		batch: async () => batch_rows.map(results => ({ results })),
 	} as unknown as D1DatabaseSession
 	return db

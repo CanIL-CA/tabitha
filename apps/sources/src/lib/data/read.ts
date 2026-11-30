@@ -1,63 +1,51 @@
 import type { D1DatabaseSession, D1Result } from '@cloudflare/workers-types'
 import type { DbSource } from '#lib/types.js'
-import type { Reference, PrimaryId, SecondaryId, SourceType, TertiaryId } from '@tabitha/types'
+import type { Reference, PrimaryId, SecondaryId, TertiaryId } from '@tabitha/types'
 
-export async function get_types(db: D1DatabaseSession): Promise<SourceType[]> {
-	const sql = `
-		SELECT DISTINCT type
-		FROM Sources
-	`
+// Each source text has its own database, so no query here filters on `type`.
 
-	const { results }: D1Result<SourceType> = await db.prepare(sql).all()
-	return results
-}
-
-export async function get_primary_ids({ db, type }: { db: D1DatabaseSession, type: string }): Promise<PrimaryId[]> {
+export async function get_primary_ids(db: D1DatabaseSession): Promise<PrimaryId[]> {
 	const sql = `
 		SELECT DISTINCT id_primary
 		FROM Sources
-		WHERE type = ? COLLATE NOCASE
 	`
 
-	const { results }: D1Result<PrimaryId> = await db.prepare(sql).bind(type).all()
+	const { results }: D1Result<PrimaryId> = await db.prepare(sql).all()
 	return results
 }
 
-export async function get_secondary_ids({ db, type, id_primary }: { db: D1DatabaseSession, type: string, id_primary: string }): Promise<SecondaryId[]> {
+export async function get_secondary_ids({ db, id_primary }: { db: D1DatabaseSession, id_primary: string }): Promise<SecondaryId[]> {
 	const sql = `
 		SELECT DISTINCT id_secondary
 		FROM Sources
-		WHERE type = ? COLLATE NOCASE
-			AND id_primary = ? COLLATE NOCASE
+		WHERE id_primary = ? COLLATE NOCASE
 	`
 
-	const { results }: D1Result<SecondaryId> = await db.prepare(sql).bind(type, id_primary).all()
+	const { results }: D1Result<SecondaryId> = await db.prepare(sql).bind(id_primary).all()
 	return results
 }
 
-export async function get_tertiary_ids({ db, type, id_primary, id_secondary }: { db: D1DatabaseSession, type: string, id_primary: string, id_secondary: string }): Promise<TertiaryId[]> {
+export async function get_tertiary_ids({ db, id_primary, id_secondary }: { db: D1DatabaseSession, id_primary: string, id_secondary: string }): Promise<TertiaryId[]> {
 	const sql = `
 		SELECT DISTINCT id_tertiary
 		FROM Sources
-		WHERE type = ? COLLATE NOCASE
-			AND id_primary = ? COLLATE NOCASE
+		WHERE id_primary = ? COLLATE NOCASE
 			AND id_secondary = ?
 	`
 
-	const { results }: D1Result<TertiaryId> = await db.prepare(sql).bind(type, id_primary, id_secondary).all()
+	const { results }: D1Result<TertiaryId> = await db.prepare(sql).bind(id_primary, id_secondary).all()
 	return results
 }
 
-export async function get_source_data({ db, type, id_primary, id_secondary, id_tertiary }: Reference & { db: D1DatabaseSession }): Promise<DbSource | null> {
+export async function get_source_data({ db, id_primary, id_secondary, id_tertiary }: Omit<Reference, 'type'> & { db: D1DatabaseSession }): Promise<DbSource | null> {
 	const sql = `
 		SELECT *
 		FROM Sources
-		WHERE type = ? COLLATE NOCASE
-			AND id_primary = ? COLLATE NOCASE
+		WHERE id_primary = ? COLLATE NOCASE
 			AND id_secondary = ?
 			AND id_tertiary = ?
 	`
 
-	const result: DbSource | null = await db.prepare(sql).bind(type, id_primary, id_secondary, id_tertiary).first()
+	const result: DbSource | null = await db.prepare(sql).bind(id_primary, id_secondary, id_tertiary).first()
 	return result
 }

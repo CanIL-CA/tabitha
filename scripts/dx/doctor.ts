@@ -45,7 +45,7 @@ type DbCheck = { table: string } & ({ binding: string } | { binding_prefix: stri
 const APPS: { name: string, port: number, db_check?: DbCheck }[] = [
 	{ name: 'ontology', port: 3056, db_check: { binding: 'DB_Ontology', table: 'Concepts' } },
 	{ name: 'targets', port: 1382, db_check: { binding_prefix: 'DB_Targets_', table: 'Text' } },
-	{ name: 'sources', port: 1947, db_check: { binding: 'DB_Sources', table: 'Sources' } },
+	{ name: 'sources', port: 1947, db_check: { binding_prefix: 'DB_Sources_', table: 'Sources' } },
 	{ name: 'editor', port: 1337 },
 	{ name: 'copilot', port: 9000 },
 	{ name: 'www', port: 1455 },

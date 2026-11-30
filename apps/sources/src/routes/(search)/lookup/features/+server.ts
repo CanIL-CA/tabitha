@@ -1,12 +1,12 @@
-import { get_source_features } from '#lib/encoding/features.js'
+import { FEATURES_SOURCE_TEXT, get_source_features } from '#lib/encoding/features.js'
 import type { RequestHandler } from './$types'
 import type { SourceFeature } from '@tabitha/types'
 import type { DbFeature } from '#lib/types.js'
 
-export async function GET({ locals: { db }, url: { searchParams } }: Parameters<RequestHandler>[0]) {
+export async function GET({ locals: { source_db }, url: { searchParams } }: Parameters<RequestHandler>[0]) {
 	const category = searchParams.get('category')?.toLowerCase() ?? ''
 
-	const features = await get_source_features(db)
+	const features = await get_source_features(source_db(FEATURES_SOURCE_TEXT))
 	const filtered_features = category.length ? features.filter(f => f.category.toLowerCase() === category) : features
 
 	return Response.json({

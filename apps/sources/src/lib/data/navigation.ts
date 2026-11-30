@@ -32,7 +32,7 @@ export async function get_previous_reference({ db, reference }: { db: D1Database
 		previous = {
 			...reference,
 			id_secondary: previous_chapter,
-			id_tertiary: await get_last_verse({ db, type: reference.type, book_name: reference.id_primary, chapter: previous_chapter }) || '1',
+			id_tertiary: await get_last_verse({ db, book_name: reference.id_primary, chapter: previous_chapter }) || '1',
 		}
 		if (await get_source_data({ db, ...previous })) {
 			return previous
@@ -51,8 +51,8 @@ export async function get_previous_reference({ db, reference }: { db: D1Database
 		return null
 	}
 
-	const last_chapter = await get_last_chapter({ db, type: reference.type, book_name: previous_book }) || '1'
-	const last_verse = await get_last_verse({ db, type: reference.type, book_name: previous_book, chapter: last_chapter }) || '1'
+	const last_chapter = await get_last_chapter({ db, book_name: previous_book }) || '1'
+	const last_verse = await get_last_verse({ db, book_name: previous_book, chapter: last_chapter }) || '1'
 	previous = {
 		...reference,
 		id_primary: previous_book,
@@ -107,7 +107,7 @@ export async function get_next_reference({ db, reference }: { db: D1DatabaseSess
  * The canonical ordering of primary ids (eg. book names) for a reference's type, keyed
  * from 1 like `BIBLE_BOOKS`, so `find_book_index` and its callers work the same way for
  * every type. `Bible` references use the fixed canonical book order; there's no such static
- * order for other types (eg. `Grammar Introduction`), so this falls back to whatever order
+ * order for other types (eg. `GrammarIntroduction`), so this falls back to whatever order
  * `get_primary_ids` returns them in.
  */
 async function get_primary_order({ db, type }: { db: D1DatabaseSession, type: string }): Promise<Book> {
@@ -116,7 +116,7 @@ async function get_primary_order({ db, type }: { db: D1DatabaseSession, type: st
 		return fixed_order
 	}
 
-	const primary_ids = await get_primary_ids({ db, type })
+	const primary_ids = await get_primary_ids(db)
 	return Object.fromEntries(primary_ids.map(({ id_primary }, index) => [index + 1, id_primary]))
 }
 
@@ -126,7 +126,7 @@ async function get_primary_order({ db, type }: { db: D1DatabaseSession, type: st
  */
 export async function get_primary_ids_in_order({ db, type }: { db: D1DatabaseSession, type: string }): Promise<PrimaryId[]> {
 	const [primary_ids, primary_order] = await Promise.all([
-		get_primary_ids({ db, type }),
+		get_primary_ids(db),
 		get_primary_order({ db, type }),
 	])
 	const ordered_names = Object.values(primary_order).map(name => name.toUpperCase())
@@ -143,16 +143,16 @@ function find_book_index({ reference, primary_order }: { reference: Reference, p
 	return index_string ? Number(index_string) : undefined
 }
 
-async function get_last_chapter({ db, type, book_name }: { db: D1DatabaseSession, type: string, book_name: string }): Promise<string | null> {
-	const secondary_ids = await get_secondary_ids({ db, type, id_primary: book_name })
+async function get_last_chapter({ db, book_name }: { db: D1DatabaseSession, book_name: string }): Promise<string | null> {
+	const secondary_ids = await get_secondary_ids({ db, id_primary: book_name })
 	if (secondary_ids.length === 0) {
 		return null
 	}
 	return Math.max(...secondary_ids.map(({ id_secondary }) => Number(id_secondary))).toString()
 }
 
-async function get_last_verse({ db, type, book_name, chapter }: { db: D1DatabaseSession, type: string, book_name: string, chapter: string }): Promise<string | null> {
-	const tertiary_ids = await get_tertiary_ids({ db, type, id_primary: book_name, id_secondary: chapter })
+async function get_last_verse({ db, book_name, chapter }: { db: D1DatabaseSession, book_name: string, chapter: string }): Promise<string | null> {
+	const tertiary_ids = await get_tertiary_ids({ db, id_primary: book_name, id_secondary: chapter })
 	if (tertiary_ids.length === 0) {
 		return null
 	}
