@@ -7,7 +7,11 @@
 	import { check_text, remove_auto_fix } from '#lib/check.js'
 	import { is_submit_shortcut } from '#lib/submit_shortcut.js'
 	import { set_remove_auto_fix } from '#lib/tokens/auto_fix_context.js'
+	import { initial_text } from '#lib/initial_text.js'
+	import { replaceState } from '$app/navigation'
+	import { page } from '$app/state'
 	import Icon from '@iconify/svelte'
+	import { onMount } from 'svelte'
 
 	let textarea: HTMLTextAreaElement
 	let entered_text = $state(save_state.value)
@@ -26,7 +30,27 @@
 		checking = false
 	}
 
-	set_remove_auto_fix(auto_fix => show_checked(remove_auto_fix({ text: entered_text, auto_fix })))
+	onMount(() => {
+		const { text, run_check } = initial_text({
+			url_text: page.url.searchParams.get('text'),
+			saved_text: save_state.value,
+		})
+		entered_text = text
+		if (run_check) show_checked(check_text(text))
+	})
+
+	// the link no longer describes the box once it's edited, so a reload shouldn't reset it
+	function drop_text_param() {
+		if (!page.url.searchParams.has('text')) return
+		const url = new URL(page.url.href)
+		url.searchParams.delete('text')
+		replaceState(url, page.state)
+	}
+
+	set_remove_auto_fix(auto_fix => {
+		drop_text_param()
+		return show_checked(remove_auto_fix({ text: entered_text, auto_fix }))
+	})
 
 	function submit_check(event: SubmitEvent) {
 		event.preventDefault()
@@ -41,6 +65,7 @@
 	}
 
 	function clear() {
+		drop_text_param()
 		entered_text = ''
 		check_response = { status: 'ok', tokens: [], back_translation: '' }
 		textarea.focus()
@@ -52,6 +77,7 @@
 	<textarea
 		bind:this={textarea}
 		bind:value={entered_text}
+		oninput={drop_text_param}
 		onkeydown={submit_on_shortcut}
 		rows="5"
 		autofocus
