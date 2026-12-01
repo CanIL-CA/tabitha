@@ -12,6 +12,10 @@ updates:
       dependencies:
         patterns: ['*']
         update-types: [minor, patch]
+    ignore:
+      # 3.3 imports `stripTypeScriptTypes` from `node:module`, which Bun doesn't provide, so scripts/ci/merge_coverage.ts fails to load.
+      - dependency-name: monocart-coverage-reports
+        versions: ['>=3.3.0']
   - package-ecosystem: github-actions
     directories:
       - /

@@ -67,7 +67,6 @@ export const baseConfig = [
 				},
 			],
 			'@stylistic/no-extra-parens': 'error',
-			'@stylistic/object-curly-spacing': ['error', 'always'],
 			'no-undef': 'off',
 			// Every unused parameter, not only those after the last one used. A leading `_` marks one an API's
 			// callback shape makes us take but we don't need, like `Array.from`'s value before its index.

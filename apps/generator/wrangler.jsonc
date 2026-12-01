@@ -2,7 +2,7 @@
 	"$schema": "./node_modules/wrangler/config-schema.json",
 	"name": "generator",
 	"main": "src/index.ts",
-	"compatibility_date": "2026-10-06",
+	"compatibility_date": "2026-11-23",
 	// Called by the other apps through a service binding, never from a browser.
 	"workers_dev": false,
 	// PORTS.generator in @tabitha/vite-config/ports. Sources' binding finds it through wrangler's

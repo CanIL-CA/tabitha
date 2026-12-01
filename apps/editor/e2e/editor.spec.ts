@@ -44,17 +44,17 @@ test.describe('Editor Page E2E', () => {
 		await check_request
 	})
 
-	test('Tab from the text area goes to Check, Clear, Copy, then Save', async ({ page }) => {
+	test('Tab from the text area goes to Check, Clear, Copy, Copy link, then Save', async ({ page }) => {
 		await page.goto('/')
 		await wait_for_hydration({ page })
 
 		await page.locator('textarea').focus()
 		const focused_names: string[] = []
-		for (let press = 0; press < 4; press++) {
+		for (let press = 0; press < 5; press++) {
 			await page.keyboard.press('Tab')
 			focused_names.push(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ''))
 		}
 
-		expect(focused_names).toEqual([expect.stringMatching(/check/i), expect.stringMatching(/clear/i), expect.stringMatching(/copy/i), expect.stringMatching(/save/i)])
+		expect(focused_names).toEqual([expect.stringMatching(/check/i), expect.stringMatching(/clear/i), expect.stringMatching(/copy phase 1/i), expect.stringMatching(/copy link/i), expect.stringMatching(/save/i)])
 	})
 })

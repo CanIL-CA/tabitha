@@ -325,8 +325,8 @@ function get_adjective_usage_info({ categorization, role_rules }: { categorizati
 	const required_roles = role_letters
 		.map(c => ADJECTIVE_LETTER_TO_ROLE.get(c))
 		.concat(role_rules.other_required)
-		.filter((role): role is string => Boolean(role) && role !== 'modified_noun')
 		// a modified noun should never be required, as usually it's possible for it to also be used predicatively
+		.filter((role): role is string => Boolean(role) && role !== 'modified_noun')
 
 	return { possible_roles, required_roles }
 }
