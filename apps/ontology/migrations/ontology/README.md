@@ -11,7 +11,7 @@ The live Ontology D1 is the single source of truth ([ADR 0025](../../../../docs/
 
    Use MINOR for an additive change and MAJOR for a breaking one (a removed table or renamed column), with the patch reset to 0, per CONTRIBUTING's semver section. `OntologyVersion` was dropped in 4.0.0, so `Version` is the only version table.
 3. Locally, `bun run db:load:ontology` loads the pinned snapshot and then applies every migration it doesn't have yet.
-4. Before the code that needs it merges, apply it to production: `bun x wrangler d1 migrations apply DB_Ontology --remote`. Keep migrations additive, so the code running in production keeps working once they're applied.
+4. Before the code that needs it merges, apply it to production: `bun x wrangler d1 migrations apply DB_Ontology --remote`. Keep migrations additive, so the code running in production keeps working once they're applied. A removal (a dropped table or column) goes the other way: merge the code that stops using it, wait for that deploy, then apply the migration.
 5. Bring the Previews copy level with production: `bun run refresh:preview` (from `tools/databases`).
 
 A migration also reaches classic TBTA through the nightly backup. TBTA reads `Concepts`, `Version`, the `Rules_*` tables and others, and rejects a version outside its supported range, so ask Dave before a change to a table TBTA reads or a MAJOR bump.
