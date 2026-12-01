@@ -7,7 +7,7 @@ import type { ConceptKey, SourceEntityCategory, SourceStatus } from './core'
 /**
  * Canonical registry of source texts, each backed by its own D1 database (one `DB_Sources_<text>`
  * binding per entry -- see apps/sources/wrangler.jsonc and
- * docs/decisions/0027-per-text-sources-databases.md). Each name is also the text's `type` in a
+ * docs/decisions/0028-per-text-sources-databases.md). Each name is also the text's `type` in a
  * Reference and the prefix of its raw TBTA export (`raw/<text>_<date>.tbta.sqlite`). Add a new
  * source text here first, then add its binding.
  */

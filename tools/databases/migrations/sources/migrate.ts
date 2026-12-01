@@ -12,7 +12,7 @@ const log = create_logger('Sources migration')
 // The verse-status CSVs (data/status/) cover only the Bible.
 const STATUS_SOURCE_TEXT = 'Bible'
 
-// One source text per database (docs/decisions/0027-per-text-sources-databases.md). The inputs are the
+// One source text per database (docs/decisions/0028-per-text-sources-databases.md). The inputs are the
 // ones the plan found changed: the text's own TBTA export, TBTA's Sample (for Features), or both.
 // usage: `bun sources/migrate.ts [raw/<text>_YYYY-MM-DD.tbta.sqlite] [raw/Sample_YYYY-MM-DD.tbta.sqlite] raw/Sources_<text>_YYYY-MM-DD.tabitha.sqlite`
 const args = Bun.argv.slice(2)

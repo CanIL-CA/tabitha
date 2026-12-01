@@ -426,16 +426,7 @@ const structural_rules_json: BuiltInRule[] = [
 				return trigger_index + 2	// move past both sentences
 
 				function has_literal_pairing(clause_tokens: Token[]): boolean {
-					for (let i = 0; i < clause_tokens.length; i++) {
-						const token = clause_tokens[i]
-						if (token.pairing_type === 'dynamic-literal') {
-							return true
-						}
-						if (token.sub_tokens.length > 0) {
-							return has_literal_pairing(token.sub_tokens)
-						}
-					}
-					return false
+					return clause_tokens.some(token => token.pairing_type === 'dynamic-literal' || has_literal_pairing(token.sub_tokens))
 				}
 
 				function with_literal_pairing(clause_tokens: Token[]): Token[] {

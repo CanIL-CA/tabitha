@@ -269,7 +269,7 @@ async function workspace_package_dirs(): Promise<Map<string, string>> {
 	for (const pattern of root.workspaces) {
 		for await (const manifest of new Bun.Glob(`${pattern}/package.json`).scan({ cwd: REPO_ROOT })) {
 			const { name } = (await Bun.file(join(REPO_ROOT, manifest)).json()) as { name: string }
-			dirs.set(name, dirname(manifest))
+			dirs.set(name, dirname(manifest).replaceAll('\\', '/'))
 		}
 	}
 	return dirs

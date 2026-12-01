@@ -91,7 +91,7 @@
 <div class="sticky top-0 z-15 bg-base-100">
 	<Header>
 		<div class="flex flex-wrap gap-4 ml-4">
-			<Navigation {nav_data} url_end="/edit" size="sm" />
+			<Navigation {nav_data} for_edit={true} size="sm" />
 
 			{#if phase1.allow_analyze}
 				<button

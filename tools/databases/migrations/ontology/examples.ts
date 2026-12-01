@@ -25,7 +25,7 @@ ${UPDATE_OCCURRENCES_SQL.trim()};
 
 /**
  * Rebuilds Exhaustive_Examples and Concepts.occurrences in the live Ontology D1 from every source
- * text's Sources build (one database per text, docs/decisions/0027-per-text-sources-databases.md). The examples are built locally against an export of the target database, loaded beside the
+ * text's Sources build (one database per text, docs/decisions/0028-per-text-sources-databases.md). The examples are built locally against an export of the target database, loaded beside the
  * live table, then swapped in. occurrences is recounted on the live database itself, so concepts
  * created since the export are counted too.
  */

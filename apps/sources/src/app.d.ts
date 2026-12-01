@@ -1,5 +1,6 @@
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import type { SourceText } from '@tabitha/types'
+import type { SourcesUser } from '#lib/types.js'
 
 // See https://kit.svelte.dev/docs/types#app
 // for information about these interfaces
@@ -11,6 +12,8 @@ declare global {
 			// segment, which pick a text's database through source_db.
 			db: D1DatabaseSession
 			source_db: (text: SourceText) => D1DatabaseSession
+			db_auth: D1DatabaseSession
+			user: SourcesUser | undefined
 		}
 		// interface PageData {}
 	}

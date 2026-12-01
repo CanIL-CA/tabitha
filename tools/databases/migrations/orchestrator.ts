@@ -72,7 +72,7 @@ try {
 
 	// Keyed by family, not task id -- every per-text Sources_<text> task and per-project
 	// Targets_<project> task shares its family's validation shape
-	// (docs/decisions/0027-per-text-sources-databases.md, docs/decisions/0012-per-project-targets-databases.md).
+	// (docs/decisions/0028-per-text-sources-databases.md, docs/decisions/0012-per-project-targets-databases.md).
 	const VALIDATIONS: Record<TaskFamily, ValidationConfig> = {
 		Sources: {
 			duplicate_check: { table: 'Sources', columns: ['id_primary', 'id_secondary', 'id_tertiary'] },

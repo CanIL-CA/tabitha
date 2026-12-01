@@ -9,7 +9,7 @@ This package contains the TBTA-to-TaBiThA ETL migration engine, reference datase
 | Database | Primary App | Description |
 | :--- | :--- | :--- |
 | **Ontology** | `apps/ontology` | Concepts, stems, glosses, grammatical categories, complexity hints, and pending changes. The live D1 is the source of truth; this pipeline only rebuilds its examples ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)) |
-| **Sources** | `apps/sources` | One database per source text (`Sources_<text>`, per `SOURCE_TEXTS`: Bible, GrammarIntroduction, CommunityDevelopmentTexts), each with its verse records, semantic encodings and Features ([ADR 0027](../../docs/decisions/0027-per-text-sources-databases.md)) |
+| **Sources** | `apps/sources` | One database per source text (`Sources_<text>`, per `SOURCE_TEXTS`: Bible, GrammarIntroduction, CommunityDevelopmentTexts), each with its verse records, semantic encodings and Features ([ADR 0028](../../docs/decisions/0028-per-text-sources-databases.md)) |
 | **Targets** | `apps/targets` | Target language grammars, lexical entries, translation texts, and inflectional forms |
 | **Auth** | `apps/ontology` | User profiles, permissions, and OAuth credentials |
 
@@ -134,7 +134,7 @@ bun run refresh:preview
 
 #### Auth
 
-The Auth database isn't part of this pipeline. Its whole schema (permission tables and Better Auth's tables) is owned by D1 migrations in `apps/ontology/migrations/auth/`, which `db:load` applies to an empty local database ([ADR 0021](../../docs/decisions/0021-better-auth-sessions-in-d1.md)).
+The Auth database isn't part of this pipeline. Its whole schema (permission tables and Better Auth's tables) is owned by D1 migrations in `packages/auth/migrations/`, which `db:load` applies to an empty local database ([ADR 0021](../../docs/decisions/0021-better-auth-sessions-in-d1.md)).
 
 #### Status Update (Live D1)
 

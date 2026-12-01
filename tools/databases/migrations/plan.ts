@@ -3,7 +3,7 @@ import { SOURCE_TEXTS, type SourceText } from '@tabitha/types/source'
 import { TARGET_PROJECTS, type TargetProject } from '@tabitha/types/target'
 import { resolve_dated_file } from './resolve_dated_file'
 
-// One task per source text (docs/decisions/0027-per-text-sources-databases.md) and per target-language
+// One task per source text (docs/decisions/0028-per-text-sources-databases.md) and per target-language
 // project (docs/decisions/0012-per-project-targets-databases.md), each independently
 // plannable/rebuildable/deployable -- `family` groups them back for validation config and
 // script-directory lookup, since only `id` (not `family`) is granular enough for state tracking.

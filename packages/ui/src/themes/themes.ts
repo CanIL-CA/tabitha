@@ -38,7 +38,7 @@ export const themes = [
 	'wireframe',
 ] as const
 
-export type Theme = (typeof themes)[number]
+export type Theme = typeof themes[number]
 
 // daisyUI only ships its themes under their built-in names. 'reformation' and 'vespers'
 // are displayed to users and persisted to storage under those names, but render using
