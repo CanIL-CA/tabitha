@@ -102,6 +102,16 @@ async function sync_ci_bun_version() {
 		} else {
 			console.log(`   ✓ CI Bun version is in sync (${bun_ver})\n`)
 		}
+
+		// Workers Builds ignores .bun-version and installs the Bun named in packageManager.
+		const package_path = join(root_dir, 'package.json')
+		const package_text = await readFile(package_path, 'utf-8')
+		const package_manager_pattern = /"packageManager": "bun@[^"]+"/
+		const package_manager = `"packageManager": "bun@${bun_ver}"`
+		if (package_manager_pattern.test(package_text) && !package_text.includes(package_manager)) {
+			await writeFile(package_path, package_text.replace(package_manager_pattern, package_manager), 'utf-8')
+			console.log(`   ✨ Aligned Workers Builds Bun version (packageManager) -> ${bun_ver}\n`)
+		}
 	} catch (err) {
 		console.warn('   ⚠️  Could not sync CI Bun version:', err instanceof Error ? err.message : err)
 	}
