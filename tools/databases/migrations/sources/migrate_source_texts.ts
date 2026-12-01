@@ -57,9 +57,9 @@ export function migrate_source_texts({ tabitha_sources_db, tbta_sources_from_inp
 			`).all().filter(({ Reference }) => !!Reference).map(clean_row),
 		}))
 
-		// TBTA exports sometimes carry a blank stub beside a reference's real row (GrammarIntroduction's
-		// "Clauses 1:11"). A blank row is kept only when it's the reference's sole row, since an
-		// unencoded verse is a real, navigable verse.
+		// A mistyped reference in a TBTA export can put a blank placeholder beside another reference's real
+		// row (GrammarIntroduction's "Clauses 1:11", meant to be "Clauses 1:111"). A blank row is kept only
+		// when it's the reference's sole row, since an unencoded verse is a real, navigable verse.
 		const all_rows = rows_by_table.flatMap(({ rows }) => rows)
 		const references_with_content = new Set(all_rows.filter(row => !is_blank(row)).map(row => row.reference))
 		const kept_blank_references = new Set<string>()

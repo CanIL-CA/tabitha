@@ -70,7 +70,7 @@ describe('migrate_source_texts', () => {
 		expect(read_sources_rows(db)).toHaveLength(1)
 	})
 
-	// GrammarIntroduction_2026-02-19 has a blank second "Clauses 1:11" row after the real one
+	// GrammarIntroduction_2026-02-19 has a blank second "Clauses 1:11" row after the real one, a mistyped "Clauses 1:111"
 	it.each([
 		['after', ['real', 'blank']],
 		['before', ['blank', 'real']],
