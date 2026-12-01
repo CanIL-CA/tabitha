@@ -13,9 +13,8 @@ export async function get_all_book_statuses({ db, type }: { db: D1DatabaseSessio
 	const sql = `
 		SELECT status, id_primary
 		FROM ChapterStatus
-		WHERE type = ? COLLATE NOCASE
 	`
-	const { results } = await db.prepare(sql).bind(type).all<{ status: SourceStatus, id_primary: string }>()
+	const { results } = await db.prepare(sql).all<{ status: SourceStatus, id_primary: string }>()
 	const by_book = Map.groupBy(results, result => result.id_primary)
 
 	return by_book.entries().map<PrimaryIdSourceStatusResult>(([id_primary, statuses]) => ({
@@ -28,11 +27,10 @@ export async function get_book_status({ db, reference }: { db: D1DatabaseSession
 	const sql = `
 		SELECT status
 		FROM ChapterStatus
-		WHERE type = ? COLLATE NOCASE
-			AND id_primary = ? COLLATE NOCASE
+		WHERE id_primary = ? COLLATE NOCASE
 	`
 
-	const { results } = await db.prepare(sql).bind(reference.type, reference.id_primary).all<{ status: SourceStatus }>()
+	const { results } = await db.prepare(sql).bind(reference.id_primary).all<{ status: SourceStatus }>()
 	return {
 		reference,
 		status: combine_statuses(results),
@@ -56,11 +54,10 @@ export async function get_chapter_statuses_for_book({ db, reference }: { db: D1D
 	const sql = `
 		SELECT id_secondary, status
 		FROM ChapterStatus
-		WHERE type = ? COLLATE NOCASE
-			AND id_primary = ? COLLATE NOCASE
+		WHERE id_primary = ? COLLATE NOCASE
 	`
 
-	const { results } = await db.prepare(sql).bind(reference.type, reference.id_primary).all<{ id_secondary: string, status: SourceStatus }>()
+	const { results } = await db.prepare(sql).bind(reference.id_primary).all<{ id_secondary: string, status: SourceStatus }>()
 	return results.map(({ id_secondary, status }) => ({
 		level: 'secondary',
 		reference: { ...reference, id_secondary },
@@ -72,12 +69,11 @@ export async function get_chapter_status({ db, reference }: { db: D1DatabaseSess
 	const sql = `
 		SELECT status
 		FROM ChapterStatus
-		WHERE type = ? COLLATE NOCASE
-			AND id_primary = ? COLLATE NOCASE
+		WHERE id_primary = ? COLLATE NOCASE
 			AND id_secondary = ?
 	`
 
-	const prepared_statement = db.prepare(sql).bind(reference.type, reference.id_primary, reference.id_secondary!.toString())
+	const prepared_statement = db.prepare(sql).bind(reference.id_primary, reference.id_secondary!.toString())
 	const result = await prepared_statement.first<{ status: SourceStatus }>()
 
 	return {
@@ -90,15 +86,14 @@ export async function get_verse_statuses({ db, references }: { db: D1DatabaseSes
 	const sql = `
 		SELECT status
 		FROM Sources
-		WHERE type = ? COLLATE NOCASE
-			AND id_primary = ? COLLATE NOCASE
+		WHERE id_primary = ? COLLATE NOCASE
 			AND id_secondary = ?
 			AND id_tertiary = ?
 	`
 
 	const prepared_statement = db.prepare(sql)
-	const bound_statements = references.map(({ type, id_primary, id_secondary, id_tertiary }) =>
-		prepared_statement.bind(type, id_primary, id_secondary.toString(), id_tertiary.toString()),
+	const bound_statements = references.map(({ id_primary, id_secondary, id_tertiary }) =>
+		prepared_statement.bind(id_primary, id_secondary.toString(), id_tertiary.toString()),
 	)
 
 	const batch_result = await db.batch<{ status: SourceStatus }>(bound_statements)

@@ -95,8 +95,7 @@ export async function search_phase_1({ db, q }: { db: D1DatabaseSession, q: stri
 	const sql = `
 		SELECT id_primary, id_secondary, id_tertiary, phase_1_encoding, status
 		FROM Sources
-		WHERE type = 'Bible'
-			AND ${like_conditions}
+		WHERE ${like_conditions}
 	`
 
 	const { results } = await db.prepare(sql).bind(...like_values).all<DbPhase1Row>()

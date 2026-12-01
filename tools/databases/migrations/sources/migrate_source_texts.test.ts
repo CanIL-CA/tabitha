@@ -70,6 +70,47 @@ describe('migrate_source_texts', () => {
 		expect(read_sources_rows(db)).toHaveLength(1)
 	})
 
+	// GrammarIntroduction_2026-02-19 has a blank second "Clauses 1:11" row after the real one, a mistyped "Clauses 1:111"
+	it.each([
+		['after', ['real', 'blank']],
+		['before', ['blank', 'real']],
+	])('skips a blank row for a reference that also has a real one (blank %s)', (_order, order) => {
+		const db = new Database(':memory:')
+		const rows: Record<string, TbtaRow> = {
+			real: { table: 'Clauses', reference: 'Clauses 1:11', verse: 'John is a teacher.', analyzed_verse: '[analyzed]' },
+			blank: { table: 'Clauses', reference: 'Clauses 1:11', verse: '', analyzed_verse: null },
+		}
+		const path = make_tbta_source_db({ source_name: 'GrammarIntroduction', rows: order.map(name => rows[name]) })
+
+		migrate_source_texts({ tabitha_sources_db: db, tbta_sources_from_input: [path] })
+
+		expect(read_sources_rows(db).map(row => row.phase_1_encoding)).toEqual(['John is a teacher.'])
+	})
+
+	it('keeps a blank row whose reference has no other row, as an unencoded verse', () => {
+		const db = new Database(':memory:')
+		const path = make_tbta_source_db({ source_name: 'Bible', rows: [
+			{ table: 'Genesis', reference: 'Genesis 1:1', verse: 'In the beginning.' },
+			{ table: 'Genesis', reference: 'Genesis 1:2', verse: null },
+		] })
+
+		migrate_source_texts({ tabitha_sources_db: db, tbta_sources_from_input: [path] })
+
+		expect(read_sources_rows(db).map(row => row.id_tertiary)).toEqual(['1', '2'])
+	})
+
+	it('keeps both rows when a reference has two real ones, so validation reports the duplicate', () => {
+		const db = new Database(':memory:')
+		const path = make_tbta_source_db({ source_name: 'Bible', rows: [
+			{ table: 'Genesis', reference: 'Genesis 1:1', verse: 'In the beginning.' },
+			{ table: 'Genesis', reference: 'Genesis 1:1', verse: 'In the beginning, again.' },
+		] })
+
+		migrate_source_texts({ tabitha_sources_db: db, tbta_sources_from_input: [path] })
+
+		expect(read_sources_rows(db)).toHaveLength(2)
+	})
+
 	it('trims whitespace garbage from the verse text and cleans notes', () => {
 		const db = new Database(':memory:')
 		const path = make_tbta_source_db({ source_name: 'Bible', rows: [

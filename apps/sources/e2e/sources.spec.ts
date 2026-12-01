@@ -11,5 +11,7 @@ test('get all sources', async ({ request }) => {
 	// https://playwright.dev/docs/api/class-genericassertions#generic-assertions-to-equal
 	expect(sources).toEqual([
 		{ 'type': 'Bible' },
+		{ 'type': 'GrammarIntroduction' },
+		{ 'type': 'CommunityDevelopmentTexts' },
 	])
 })

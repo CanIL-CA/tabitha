@@ -189,7 +189,7 @@ async function update_verse_status({ verse_statuses, runner }: {
 	log.finish_progress()
 }
 
-function create_chapter_status_table(runner: SqlRunner) {
+export function create_chapter_status_table(runner: SqlRunner) {
 	log.step('Prepping ChapterStatus table...')
 
 	runner.run(`

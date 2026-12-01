@@ -1,18 +1,20 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
+import { find_source_text } from '@tabitha/types'
 import { get_secondary_ids, get_source_data } from './read'
 import { get_verse_encoding_availability } from './encoded'
 import { get_book_status } from './status'
 
 // References come straight from URLs (`/bible/psalms/23/1`), so lookups ignore case. They match
 // exactly otherwise: `%` and `_` are ordinary characters, not wildcards, which also keeps the
-// lookups on the NOCASE reference index instead of scanning a whole type.
+// lookups on the NOCASE reference index instead of scanning a whole source text. The type segment
+// is matched by find_source_text before a route picks that text's database.
 
 // The columns these lookups read, as tools/databases/migrations/sources creates them
 const SCHEMA = `
 	CREATE TABLE Sources (type, id_primary, id_secondary, id_tertiary, phase_1_encoding, semantic_encoding, status, notes);
-	CREATE INDEX idx_sources_reference ON Sources (type COLLATE NOCASE, id_primary COLLATE NOCASE, id_secondary, id_tertiary);
+	CREATE INDEX idx_sources_reference ON Sources (id_primary COLLATE NOCASE, id_secondary, id_tertiary);
 	CREATE TABLE ChapterStatus (type, id_primary, id_secondary, status);
 	INSERT INTO Sources VALUES ('Bible', 'Genesis', '1', '1', 'In the beginning', '~encoded~', 'Ready to Translate', '');
 	INSERT INTO Sources VALUES ('Bible', 'Genesis', '1', '2', 'The earth was formless', '', 'Not Started', '');
@@ -43,13 +45,14 @@ describe('reference lookups ignore case', () => {
 		['bible', 'genesis'],
 		['BIBLE', 'GENESIS'],
 	])('finds Genesis 1:1 as %s/%s', async (type, id_primary) => {
-		const source = await get_source_data({ db: create_test_db(), type, id_primary, id_secondary: '1', id_tertiary: '1' })
+		const source = await get_source_data({ db: create_test_db(), id_primary, id_secondary: '1', id_tertiary: '1' })
 
+		expect(find_source_text(type)).toBe('Bible')
 		expect(source?.phase_1_encoding).toBe('In the beginning')
 	})
 
 	it('lists the chapters of a lowercase book', async () => {
-		const chapters = await get_secondary_ids({ db: create_test_db(), type: 'bible', id_primary: '1 kings' })
+		const chapters = await get_secondary_ids({ db: create_test_db(), id_primary: '1 kings' })
 
 		expect(chapters).toEqual([{ id_secondary: '12' }])
 	})
@@ -73,11 +76,11 @@ describe('reference lookups treat % and _ as ordinary characters, not wildcards'
 		['_ Kings', '1 Kings or 2 Kings'],
 		['Gen%', 'a book starting with Gen'],
 	])('lists no chapters for the book "%s", rather than %s', async id_primary => {
-		expect(await get_secondary_ids({ db: create_test_db(), type: 'Bible', id_primary })).toEqual([])
+		expect(await get_secondary_ids({ db: create_test_db(), id_primary })).toEqual([])
 	})
 
-	it('finds no verse in a type of "%"', async () => {
-		expect(await get_source_data({ db: create_test_db(), type: '%', id_primary: 'Genesis', id_secondary: '1', id_tertiary: '1' })).toBeNull()
+	it('finds no source text for a type of "%"', () => {
+		expect(find_source_text('%')).toBeUndefined()
 	})
 
 	it('reports no encoding for a book of "%"', async () => {

@@ -16,15 +16,14 @@ export async function get_verse_encoding_availability({ db, references }: { db: 
 	const sql = `
 		SELECT LENGTH(COALESCE(semantic_encoding, '')) > 0 AS has_encoding
 		FROM Sources
-		WHERE type = ? COLLATE NOCASE
-			AND id_primary = ? COLLATE NOCASE
+		WHERE id_primary = ? COLLATE NOCASE
 			AND id_secondary = ?
 			AND id_tertiary = ?
 	`
 
 	const prepared_statement = db.prepare(sql)
-	const bound_statements = references.map(({ type, id_primary, id_secondary, id_tertiary }) =>
-		prepared_statement.bind(type, id_primary, id_secondary.toString(), id_tertiary.toString()),
+	const bound_statements = references.map(({ id_primary, id_secondary, id_tertiary }) =>
+		prepared_statement.bind(id_primary, id_secondary.toString(), id_tertiary.toString()),
 	)
 
 	const batch_result = await db.batch<{ has_encoding: number }>(bound_statements)

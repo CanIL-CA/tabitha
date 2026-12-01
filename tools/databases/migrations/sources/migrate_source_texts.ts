@@ -41,45 +41,56 @@ export function migrate_source_texts({ tabitha_sources_db, tbta_sources_from_inp
 				AND name != 'Version'
 		`).all().map(({ name }) => name)
 
-		tbta_source_tablenames.map(tbta_table_name => {
-			type SourceRow = {
-				Source: string
-				Reference: string
-				Verse: string
-				AnalyzedVerse: string
-				Notes: string
-			}
-			const tbta_data_rows_per_table = tbta_db.query<SourceRow, []>(`
+		type SourceRow = {
+			Source: string
+			Reference: string
+			Verse: string
+			AnalyzedVerse: string
+			Notes: string
+		}
+		const rows_by_table = tbta_source_tablenames.map(tbta_table_name => ({
+			tbta_table_name,
+			// Map the raw TBTA data rows into our normalized schema
+			rows: tbta_db.query<SourceRow, []>(`
 				SELECT '${tbta_source_name}' AS Source, Reference, Verse, AnalyzedVerse, Notes
 				FROM '${tbta_table_name}'
-			`).all()
+			`).all().filter(({ Reference }) => !!Reference).map(clean_row),
+		}))
 
+		// A mistyped reference in a TBTA export can put a blank placeholder beside another reference's real
+		// row (GrammarIntroduction's "Clauses 1:11", meant to be "Clauses 1:111"). A blank row is kept only
+		// when it's the reference's sole row, since an unencoded verse is a real, navigable verse.
+		const all_rows = rows_by_table.flatMap(({ rows }) => rows)
+		const references_with_content = new Set(all_rows.filter(row => !is_blank(row)).map(row => row.reference))
+		const kept_blank_references = new Set<string>()
+
+		for (const { tbta_table_name, rows } of rows_by_table) {
 			log.step(`Transforming data from ${tbta_table_name} and inserting into ${tabitha_sources_db.filename}...`)
-			// Map the raw TBTA data rows into our normalized schema
-			const valid_rows = tbta_data_rows_per_table.filter(({ Reference }) => !!Reference)
+			let inserted = 0
 
-			for (const [index, tbta_row] of valid_rows.entries()) {
-				const { Source: type, Reference, Verse, AnalyzedVerse, Notes } = tbta_row
+			for (const [index, row] of rows.entries()) {
+				const { type, reference, id_primary, id_secondary, id_tertiary, phase_1_encoding, semantic_encoding, notes } = row
 
-				// Extract Book, Chapter, and Verse integers out of legacy reference strings -> (e.g. "Daniel 3:9" -> ["Daniel", "3", "9"])
-				const [, id_primary, id_secondary, id_tertiary] = /(.*) (\d+):(\d+)/.exec(Reference) ?? [undefined, '', 0, 0]
-
-				// As of Jul '26, TBTA is allowing whitespace garbage in, so these defensive techniques are being used to clean the data up before entering Tabitha's tables.
-				const phase_1_encoding = (Verse ?? '').trim()
-				const semantic_encoding = AnalyzedVerse ?? ''
-				const notes = (Notes ?? '').replace(/\r/g, '').trim()
+				if (is_blank(row)) {
+					if (references_with_content.has(reference) || kept_blank_references.has(reference)) {
+						log.warn(`Skipping a blank duplicate row for ${reference} in ${tbta_table_name}.`)
+						continue
+					}
+					kept_blank_references.add(reference)
+				}
 
 				tabitha_sources_db.run(`
 					INSERT INTO Sources
 					VALUES (?, ?, ?, ?, ?, ?, '', ?)
 				`, [type, id_primary, id_secondary, id_tertiary, phase_1_encoding, semantic_encoding, notes])
+				inserted++
 
-				log.progress(`${id_primary} ${id_secondary}:${id_tertiary}`, index + 1, valid_rows.length)
+				log.progress(`${id_primary} ${id_secondary}:${id_tertiary}`, index + 1, rows.length)
 			}
 
 			log.finish_progress()
-			log.info(`${valid_rows.length.toLocaleString()} rows inserted from ${tbta_table_name}`)
-		})
+			log.info(`${inserted.toLocaleString()} rows inserted from ${tbta_table_name}`)
+		}
 
 		// close(true) rather than close(): the default is sqlite3_close_v2, which only releases the
 		// connection once every statement (including the ones .query() caches) is finalized or
@@ -87,4 +98,36 @@ export function migrate_source_texts({ tabitha_sources_db, tbta_sources_from_inp
 		// deferred release can still block deleting this file. true finalizes and closes immediately.
 		tbta_db.close(true)
 	})
+}
+
+type CleanRow = {
+	type: string
+	reference: string
+	id_primary: string
+	id_secondary: string | number
+	id_tertiary: string | number
+	phase_1_encoding: string
+	semantic_encoding: string
+	notes: string
+}
+
+function clean_row({ Source, Reference, Verse, AnalyzedVerse, Notes }: { Source: string, Reference: string, Verse: string, AnalyzedVerse: string, Notes: string }): CleanRow {
+	// Extract Book, Chapter, and Verse integers out of legacy reference strings -> (e.g. "Daniel 3:9" -> ["Daniel", "3", "9"])
+	const [, id_primary, id_secondary, id_tertiary] = /(.*) (\d+):(\d+)/.exec(Reference) ?? [undefined, '', 0, 0]
+
+	// As of Jul '26, TBTA is allowing whitespace garbage in, so these defensive techniques are being used to clean the data up before entering Tabitha's tables.
+	return {
+		type: Source,
+		reference: Reference,
+		id_primary,
+		id_secondary,
+		id_tertiary,
+		phase_1_encoding: (Verse ?? '').trim(),
+		semantic_encoding: AnalyzedVerse ?? '',
+		notes: (Notes ?? '').replace(/\r/g, '').trim(),
+	}
+}
+
+function is_blank({ phase_1_encoding, semantic_encoding, notes }: CleanRow): boolean {
+	return !phase_1_encoding && !semantic_encoding && !notes
 }

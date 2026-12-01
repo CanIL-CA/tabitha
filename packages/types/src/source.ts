@@ -2,6 +2,26 @@ import type { PrimaryIdReference, Reference, SecondaryIdReference } from './refe
 import type { ConceptKey, SourceEntityCategory, SourceStatus } from './core'
 
 //===============
+// source texts
+
+/**
+ * Canonical registry of source texts, each backed by its own D1 database (one `DB_Sources_<text>`
+ * binding per entry -- see apps/sources/wrangler.jsonc and
+ * docs/decisions/0028-per-text-sources-databases.md). Each name is also the text's `type` in a
+ * Reference and the prefix of its raw TBTA export (`raw/<text>_<date>.tbta.sqlite`). Add a new
+ * source text here first, then add its binding.
+ */
+export const SOURCE_TEXTS = ['Bible', 'GrammarIntroduction', 'CommunityDevelopmentTexts'] as const
+
+export type SourceText = typeof SOURCE_TEXTS[number]
+
+/** The registry's spelling of `type`, matched case-insensitively, or undefined for an unknown text. */
+export function find_source_text(type: string): SourceText | undefined {
+	const lowered = type.toLowerCase()
+	return SOURCE_TEXTS.find(text => text.toLowerCase() === lowered)
+}
+
+//===============
 // Core types
 
 // Intentionally open: target encoding supports user-defined categories (an '&'-prefixed

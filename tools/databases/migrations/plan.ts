@@ -1,12 +1,14 @@
 import { Glob } from 'bun'
-import { TARGET_PROJECTS } from '@tabitha/types/target'
+import { SOURCE_TEXTS, type SourceText } from '@tabitha/types/source'
+import { TARGET_PROJECTS, type TargetProject } from '@tabitha/types/target'
 import { resolve_dated_file } from './resolve_dated_file'
 
-// One task per target-language project (docs/decisions/0012-per-project-targets-databases.md), each
-// independently plannable/rebuildable/deployable -- `family` groups them back for validation config
-// and script-directory lookup, since only `id` (not `family`) is granular enough for state tracking.
+// One task per source text (docs/decisions/0028-per-text-sources-databases.md) and per target-language
+// project (docs/decisions/0012-per-project-targets-databases.md), each independently
+// plannable/rebuildable/deployable -- `family` groups them back for validation config and
+// script-directory lookup, since only `id` (not `family`) is granular enough for state tracking.
 export type TaskFamily = 'Sources' | 'Targets'
-export type TaskId = 'Sources' | `Targets_${typeof TARGET_PROJECTS[number]}`
+export type TaskId = `Sources_${SourceText}` | `Targets_${TargetProject}`
 
 export type PlannedTask = {
 	id: TaskId
@@ -27,7 +29,9 @@ export type MigrationPlan = {
 	tasks: PlannedTask[]
 }
 
-const SOURCES_INPUTS = ['Bible', 'CommunityDevelopmentTexts', 'GrammarIntroduction', 'MissionsDocuments']
+// Every source text's database carries the Features table built from TBTA's Sample export, so a new
+// Sample rebuilds every text, though Sample alone never makes a text buildable.
+const SOURCES_COMPANIONS = ['Sample']
 
 /**
  * Walks the migration pipeline's dependency graph for a given run date, resolving every task's
@@ -37,7 +41,11 @@ const SOURCES_INPUTS = ['Bible', 'CommunityDevelopmentTexts', 'GrammarIntroducti
  * date), so planning only needs to read that back, not recompute it.
  */
 export async function plan_migration(date: string): Promise<MigrationPlan> {
-	const sources_task = await plan_rebuild_task({ id: 'Sources', family: 'Sources', input_names: SOURCES_INPUTS, date, hard_required: [] })
+	// Like the target-language projects below, each source text is its own task, so a text whose raw
+	// input didn't change keeps its prior output instead of riding along in another text's rebuild.
+	const sources_tasks = await Promise.all(
+		SOURCE_TEXTS.map(text => plan_rebuild_task({ id: `Sources_${text}`, family: 'Sources', input_names: [text], companion_names: SOURCES_COMPANIONS, date, hard_required: [] })),
+	)
 	// Each target-language project is its own independent task: unlike the old single shared
 	// Targets database, one project's migration no longer requires any other project (including
 	// English) to be present or unchanged -- that's the isolation the per-project split is for.
@@ -47,17 +55,19 @@ export async function plan_migration(date: string): Promise<MigrationPlan> {
 		TARGET_PROJECTS.map(project => plan_rebuild_task({ id: `Targets_${project}`, family: 'Targets', input_names: [project], date, hard_required: [] })),
 	)
 
-	return { date, tasks: [sources_task, ...targets_tasks] }
+	return { date, tasks: [...sources_tasks, ...targets_tasks] }
 }
 
-async function plan_rebuild_task({ id, family, input_names, date, hard_required }: {
+async function plan_rebuild_task({ id, family, input_names, companion_names = [], date, hard_required }: {
 	id: TaskId
 	family: TaskFamily
 	input_names: string[]
+	// Inputs whose change rebuilds the task, but whose presence alone gives it nothing to build from.
+	companion_names?: string[]
 	date: string
 	hard_required: string[]
 }): Promise<PlannedTask> {
-	const resolved = await Promise.all(input_names.map(async name => ({ name, path: await resolve_dated_file({ dir: 'raw', prefix: name, date, ext: 'tbta.sqlite' }) })))
+	const resolved = await Promise.all([...input_names, ...companion_names].map(async name => ({ name, path: await resolve_dated_file({ dir: 'raw', prefix: name, date, ext: 'tbta.sqlite' }) })))
 
 	for (const name of hard_required) {
 		if (!resolved.find(r => r.name === name)?.path) {
@@ -66,15 +76,16 @@ async function plan_rebuild_task({ id, family, input_names, date, hard_required 
 	}
 
 	const present = resolved.filter((r): r is { name: string, path: string } => Boolean(r.path))
+	const buildable = present.some(r => input_names.includes(r.name))
 	const all_inputs = present.map(r => r.path)
 	const changed_inputs = present.filter(r => extract_date(r.path) === date).map(r => r.path)
 
 	const previous_output_file = await latest_previous_output_file({ id, date })
-	// present.length === 0 means no raw input has ever been staged for this task -- distinct from
+	// !buildable means no raw input has ever been staged for this task -- distinct from
 	// "no prior output exists", which without this check would otherwise read as "do a full build"
 	// with nothing to build from (relevant once a project can be registered before its first raw
 	// file lands, now that each target-language project is independently plannable).
-	const changed = present.length > 0 && (changed_inputs.length > 0 || !previous_output_file)
+	const changed = buildable && (changed_inputs.length > 0 || !previous_output_file)
 
 	const output_file = changed ? `raw/${id}_${date}.tabitha.sqlite` : previous_output_file!
 
@@ -89,7 +100,7 @@ async function plan_rebuild_task({ id, family, input_names, date, hard_required 
 	}
 
 	function describe_reason(): string {
-		if (present.length === 0) return 'no raw input has ever been staged for this task'
+		if (!buildable) return 'no raw input has ever been staged for this task'
 		if (!changed) return `no inputs changed since ${previous_output_file}`
 		if (previous_output_file) return `${changed_inputs.length}/${all_inputs.length} input(s) changed`
 		return 'no prior output exists -- full build'

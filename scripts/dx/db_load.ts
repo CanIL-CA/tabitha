@@ -63,11 +63,15 @@ export function read_pinned_snapshots(): Record<string, string> {
 	return manifest.pinned_snapshots ?? {}
 }
 
-async function find_latest_snapshot(prefix: string): Promise<string | null> {
+// The newest dated snapshot of a database's family (`Sources_Bible_2026-12-01` -> `Sources_Bible`), so
+// families that share a first word (Sources_Bible, Sources_GrammarIntroduction) never stand in for each other.
+async function find_latest_snapshot(db_name: string): Promise<string | null> {
 	if (!existsSync(snapshots_dir)) return null
+	const family = db_name.slice(0, db_name.lastIndexOf('_'))
+	const dated_snapshot = new RegExp(`^${RegExp.escape(family)}_\\d{4}-\\d{2}-\\d{2}\\..*\\.sql$`)
 	const entries = await readdir(snapshots_dir)
 	const matching = entries
-		.filter(f => f.startsWith(prefix) && f.endsWith('.sql'))
+		.filter(f => dated_snapshot.test(f))
 		.sort()
 	return matching.length > 0 ? join(snapshots_dir, matching[matching.length - 1]) : null
 }
@@ -242,8 +246,7 @@ export async function load_database(target_app: string = 'all') {
 
 			let snapshot_file = join(snapshots_dir, pinned_snapshot ?? `${db_name}.tabitha.sqlite.sql`)
 			if (!pinned_snapshot && !existsSync(snapshot_file)) {
-				const prefix = db_name.split('_')[0]
-				const found = await find_latest_snapshot(prefix)
+				const found = await find_latest_snapshot(db_name)
 				if (found) snapshot_file = found
 			}
 

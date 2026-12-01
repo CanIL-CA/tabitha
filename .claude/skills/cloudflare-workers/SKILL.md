@@ -48,7 +48,7 @@ D1 calls take no `AbortSignal`, and a request waiting on one can hang for minute
 ```typescript
 import { with_timeout } from '@tabitha/d1'
 
-event.locals.db = with_timeout({ db: env.DB_Sources.withSession() })
+event.locals.db = with_timeout({ db: env.DB_Ontology.withSession() })
 ```
 The default is `DEFAULT_D1_TIMEOUT_MS` (15 s). Pass `timeout_ms` only for background work such as a scheduled sync.
 

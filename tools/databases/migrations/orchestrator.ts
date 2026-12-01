@@ -7,7 +7,7 @@ import { deploy_to_d1 } from './deploy'
 import { intake } from './intake'
 import { rebuild_examples } from './ontology/examples'
 import { to_d1_importable } from './ontology/live'
-import { plan_migration, type TaskFamily } from './plan'
+import { plan_migration, type TaskFamily, type TaskId } from './plan'
 import { resolve_dated_file } from './resolve_dated_file'
 import { download_ontology_backup, read_ontology_version } from './live_ontology_backup'
 import { stale_status_csvs, stale_status_message } from './sources/status_freshness'
@@ -70,13 +70,12 @@ try {
 		await mark_done({ date, step: 'staging', completed_steps })
 	}
 
-	// Keyed by family, not task id -- every per-project Targets_<project> task shares the same
-	// validation shape (docs/decisions/0012-per-project-targets-databases.md).
+	// Keyed by family, not task id -- every per-text Sources_<text> task and per-project
+	// Targets_<project> task shares its family's validation shape
+	// (docs/decisions/0028-per-text-sources-databases.md, docs/decisions/0012-per-project-targets-databases.md).
 	const VALIDATIONS: Record<TaskFamily, ValidationConfig> = {
 		Sources: {
-			// The source Bible text is expected to be complete, so every canonical book must be present.
-			book_check: { table: 'Sources', book_column: 'id_primary', where: "type = 'Bible'", require_complete: true },
-			duplicate_check: { table: 'Sources', columns: ['type', 'id_primary', 'id_secondary', 'id_tertiary'] },
+			duplicate_check: { table: 'Sources', columns: ['id_primary', 'id_secondary', 'id_tertiary'] },
 			row_count_table: 'Sources',
 		},
 		Targets: {
@@ -88,6 +87,12 @@ try {
 		},
 	}
 
+	// Checks on top of the family's, for the one task they apply to.
+	const TASK_VALIDATIONS: Partial<Record<TaskId, Partial<ValidationConfig>>> = {
+		// The source Bible text is expected to be complete, so every canonical book must be present.
+		Sources_Bible: { book_check: { table: 'Sources', book_column: 'id_primary', require_complete: true } },
+	}
+
 	// Resolves the full dependency graph for this date -- which raw inputs changed, which outputs
 	// need rebuilding (and with which inputs), and which can be skipped entirely -- before anything
 	// is actually executed.
@@ -95,7 +100,7 @@ try {
 
 	// Verse status CSVs are a manual export, so tell the operator before the long steps start, and again at the end.
 	const status_dir = join(import.meta.dir, '../data/status')
-	const stale_status = plan.tasks.some(task => task.id === 'Sources' && task.changed) ? stale_status_csvs({ csv_dir: status_dir, date }) : []
+	const stale_status = plan.tasks.some(task => task.id === 'Sources_Bible' && task.changed) ? stale_status_csvs({ csv_dir: status_dir, date }) : []
 	if (stale_status.length > 0) log.warn(stale_status_message({ stale: stale_status, date }))
 
 	for (const task of plan.tasks) {
@@ -133,7 +138,7 @@ try {
 
 		// Always re-run validation, even on a resumed run -- this is the last gate before a D1 deploy,
 		// so it must reflect the actual state of output_file every time, not just the first pass.
-		await validate_migration_output({ key: task.id, db_path: task.output_file, date, config: VALIDATIONS[task.family] })
+		await validate_migration_output({ key: task.id, db_path: task.output_file, date, config: { ...VALIDATIONS[task.family], ...TASK_VALIDATIONS[task.id] } })
 
 		if (completed_steps.has(deployed_step)) {
 			log.step(`Skipping ${task.id} D1 deploy (already completed for this run).`)
@@ -143,11 +148,13 @@ try {
 		}
 	}
 
-	// The Ontology's Exhaustive_Examples are built from Sources, so a new Sources build rebuilds them
-	// in the live Ontology D1. Only the Previews copy here: like the new Sources database, production
-	// moves once the branch merges, by running the printed command.
-	const sources_task = plan.tasks.find(task => task.id === 'Sources')
-	if (sources_task?.changed) {
+	// The Ontology's Exhaustive_Examples are built from every source text, so a new build of any of
+	// them rebuilds the examples in the live Ontology D1, from each text's newest output. Only the
+	// Previews copy here: like the new Sources databases, production moves once the branch merges, by
+	// running the printed command.
+	const sources_tasks = plan.tasks.filter(task => task.family === 'Sources')
+	if (sources_tasks.some(task => task.changed)) {
+		const sources_files = sources_tasks.map(task => task.output_file).filter(Boolean)
 		const sources_complex_file = await resolve_dated_file({ dir: 'raw', prefix: 'Sources_Complex', date, ext: 'tabitha.sqlite' })
 		if (!sources_complex_file) {
 			throw new Error(`No Sources_Complex database found for ${date} (or any prior date). This is normally generated automatically via "tbta-utils bulk-generate" during staging.`)
@@ -157,11 +164,11 @@ try {
 		if (completed_steps.has(examples_step)) {
 			log.step('Skipping the Previews Ontology examples rebuild (already completed for this run).')
 		} else {
-			await rebuild_examples({ target: 'preview', sources_file: sources_task.output_file, sources_complex_file })
+			await rebuild_examples({ target: 'preview', sources_files, sources_complex_file })
 			await mark_done({ date, step: examples_step, completed_steps })
 		}
 
-		log.warn(`After this branch merges, rebuild production's Ontology examples: bun run examples:rebuild production ${sources_task.output_file} ${sources_complex_file}`)
+		log.warn(`After this branch merges, rebuild production's Ontology examples: bun run examples:rebuild production ${sources_complex_file} ${sources_files.join(' ')}`)
 	}
 
 	if (stale_status.length > 0) log.warn(stale_status_message({ stale: stale_status, date }))
