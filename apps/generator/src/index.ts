@@ -4,6 +4,7 @@ import ONTOLOGY_DB from '#engine/Ontology.sqlite'
 import ENGLISH_DB from '#engine/English.sqlite'
 import { generate_verse, load_engine, type EngineModule } from './engine'
 import { parse_generate_request } from './generate_request'
+import { SOURCE_TEXTS_BY_NAME } from '@tabitha/domain'
 
 const LANGUAGE = 'English'
 
@@ -24,7 +25,7 @@ async function start_engine() {
 	})
 	// The engine opens its databases and loads the lexicons on the first generation, so run an
 	// empty one now: that makes /warm do the slow part ahead of the user's first real request.
-	generate_verse({ engine, language: LANGUAGE, audience: 1, book: 1, chapter: 1, verse: 1, segment: 'last', encoding: '', previous_encoding: '' })
+	generate_verse({ engine, language: LANGUAGE, source: SOURCE_TEXTS_BY_NAME['Bible'], audience: 1, book: 1, chapter: 1, verse: 1, segment: 'last', encoding: '', previous_encoding: '' })
 	return engine
 }
 
