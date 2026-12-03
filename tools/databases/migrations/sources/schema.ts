@@ -40,7 +40,7 @@ export const CREATE_CHANGES_TABLE = `
 		semantic_encoding	TEXT,
 		notes					TEXT,
 		saved_date			TEXT NOT NULL,
-		UNIQUE (batch_id, id_primary, id_secondary)
+		UNIQUE (batch_id, id_primary, id_secondary, id_tertiary)
 	) STRICT
 `
 
@@ -51,7 +51,7 @@ export const CREATE_CHANGE_BATCHES_TABLE = `
 		comment				TEXT NOT NULL,
 		base_version		TEXT NOT NULL,
 		encoding_status	TEXT,		-- NULL if there should be no effect
-		user_id				INTEGER,	-- never NULL, because we track the 'working' state
+		user_id				INTEGER NOT NULL,	-- never NULL, because we track the 'working' state
 		suggested_date		TEXT,		-- NULL if not submitted for approval
 		approved_by_id		INTEGER,	-- NULL if not yet approved
 		approved_date		TEXT,		-- NULL if not yet approved
