@@ -8,7 +8,7 @@ This package contains the TBTA-to-TaBiThA ETL migration engine, reference datase
 
 | Database | Primary App | Description |
 | :--- | :--- | :--- |
-| **Ontology** | `apps/ontology` | Concepts, stems, glosses, grammatical categories, complexity hints, and pending changes. The live D1 is the source of truth; this pipeline only rebuilds its examples ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)) |
+| **Ontology** | `apps/ontology` | Concepts, stems, glosses, grammatical categories, complexity hints, pending changes, and feature definitions ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)). The live D1 is the source of truth; this pipeline only rebuilds its examples ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)) |
 | **Sources** | `apps/sources` | One database per source text (`Sources_<text>`, per `SOURCE_TEXTS`: Bible, GrammarIntroduction, CommunityDevelopmentTexts), each with its verse records, semantic encodings and Features ([ADR 0028](../../docs/decisions/0028-per-text-sources-databases.md)) |
 | **Targets** | `apps/targets` | Target language grammars, lexical entries, translation texts, and inflectional forms |
 | **Auth** | `apps/ontology` | User profiles, permissions, and OAuth credentials |
@@ -122,6 +122,18 @@ bun run examples:rebuild <production|preview> \
 ```
 
 It refuses to write when the rebuild has more than 20% fewer examples than the live table, which usually means Sources failed to load. The load goes in batches of about 4 MB, because D1 handles one batch at a time and a single 96 MB import made most reads fail. It takes a few minutes, and a few reads may still fail with transient errors, so run it against production at a quiet time.
+
+#### Ontology Features
+
+The Ontology's `Features` table holds the global feature definitions ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)), loaded by a D1 migration that `features:ontology` generates from TBTA's embedded JSON. It reads only the `Original*` columns, records the TBTA commit the file came from, and refuses a file with uncommitted changes. Pass the JSON from a TBTA checkout, the migration file to write, and the Ontology version the migration sets:
+
+```bash
+cd tools/databases
+bun run features:ontology <tbta>/TbtaLib/embed/target_features_source.json \
+  ../../apps/ontology/migrations/ontology/0002_add_features.sql 4.1.0
+```
+
+`0002_add_features.sql` creates the table. A later update to the definitions goes in a new migration, so the generator would first need to write `DELETE FROM Features` in place of the `CREATE TABLE`.
 
 #### Previews Ontology Copy
 

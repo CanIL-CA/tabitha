@@ -16,7 +16,7 @@ Guidelines for architecting shared packages and adhering to coding standards acr
 | Package | Purpose & Guidelines |
 | --- | --- |
 | **`@tabitha/types`** | Central repository for all universal TypeScript interfaces (linguistic concepts, clauses, token representations, and API payloads). Type definitions only: no runtime values, functions, or dependencies. |
-| **`@tabitha/domain`** | Shared domain data and helpers: source-text and target-project registries, primary ids and groupings, Bible books and USFM codes, audiences, reference parsing and ordering, and shared regex patterns. Types derived from these values (`SourceText`, `TargetProject`) live here too. |
+| **`@tabitha/domain`** | Shared domain data and helpers: source-text and target-project registries, primary ids and groupings, Bible books and USFM codes, audiences, TBTA's syntactic category numbers, reference parsing and ordering, and shared regex patterns. Types derived from these values (`SourceText`, `TargetProject`) live here too. |
 | **`@tabitha/ui`** | Reusable Svelte 5 components styled with daisyUI 5. Export components from `src/index.ts`. |
 | **`@tabitha/api-client`** | Typed HTTP client for inter-service communication between the apps. Server-side calls go through service bindings registered with `use_service_bindings` (ADR 0023). |
 | **`@tabitha/ai`** | Shared LLM client (`generate_json`, `generate_text`) routing every app's AI calls through the Cloudflare AI Gateway to Vertex AI. |

@@ -1,4 +1,5 @@
 import type Database from 'bun:sqlite'
+import { SYNTACTIC_CATEGORIES_BY_INDEX } from '@tabitha/domain/encoding'
 import { create_logger } from '../log'
 
 const log = create_logger('Sources migration')
@@ -12,22 +13,6 @@ export function migrate_source_features({ tbta_db, sources_db }: {
 	create_tabitha_table(sources_db)
 
 	load_data({ targets_db: sources_db, transformed_data })
-}
-
-const CATEGORIES: Record<number, string> = {
-	1: 'Noun',
-	2: 'Verb',
-	3: 'Adjective',
-	4: 'Adverb',
-	5: 'Adposition',
-	6: 'Conjunction',
-	7: 'Phrasal',
-	8: 'Particle',
-	101: 'Noun Phrase',
-	102: 'Verb Phrase',
-	103: 'Adjective Phrase',
-	104: 'Adverb Phrase',
-	105: 'Clause',
 }
 
 type TransformedData = {
@@ -119,7 +104,7 @@ function transform_tbta_data(tbta_db: Database): TransformedData[] {
 		type Features = Set<string>
 		const position_tracker = new Map<Category, Features>()
 		for (const { category_id, feature, encoded_values, encoded_examples } of extracted_data) {
-			const category = CATEGORIES[category_id]
+			const category = SYNTACTIC_CATEGORIES_BY_INDEX[category_id]
 			const features = position_tracker.get(category) ?? new Set()
 			position_tracker.set(category, features.add(feature))
 			const position = position_tracker.get(category)?.size ?? 0
