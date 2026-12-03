@@ -4,10 +4,12 @@ import { list_primary_ids, primary_id_index, SOURCE_PRIMARY_IDS_BY_NAME, SOURCE_
 // Words of letters (plus _ and '), single spaces between them, an optional leading book number,
 // then an optional " chapter[:verse]". No two parts can match the same characters, which keeps
 // matching linear on search-box input (overlapping parts made it quadratic, a ReDoS risk).
-const REFERENCE_REGEX = /^((?:\d )?[A-Za-z][A-Za-z_']*(?: [A-Za-z][A-Za-z_']*)*)(?: (\d+)(?::(\d+))?)?$/
+const WORD = String.raw`[A-Za-z][A-Za-z_']*`
+const NAME = String.raw`(?:\d )?${WORD}(?: ${WORD})*`
+const REFERENCE_REGEX = new RegExp(String.raw`^(?<id_primary>${NAME})(?: (?<id_secondary>\d+)(?::(?<id_tertiary>\d+))?)?$`)
 
-function match_reference(input: string) {
-	return input.trim().replace(/\s+/g, ' ').match(REFERENCE_REGEX)
+function match_reference(input: string): Partial<Omit<Reference, 'type'>> {
+	return input.trim().replace(/\s+/g, ' ').match(REFERENCE_REGEX)?.groups ?? {}
 }
 
 const TYPES_BY_PRIMARY_ID = new Map<string, SourceText>(
@@ -25,11 +27,8 @@ const TYPES_BY_PRIMARY_ID = new Map<string, SourceText>(
  *   "Nouns 1:6"
  */
 export function parse_reference(input: string): Reference | undefined {
-	const match = match_reference(input)
-
-	if (!match) return undefined
-
-	const [, id_primary, id_secondary, id_tertiary] = match
+	const { id_primary, id_secondary, id_tertiary } = match_reference(input)
+	if (!id_primary) return undefined
 
 	const primary_lower = id_primary.toLowerCase()
 	const type = TYPES_BY_PRIMARY_ID.get(primary_lower)
@@ -54,10 +53,9 @@ export function parse_reference(input: string): Reference | undefined {
  * reference it was meant as rather than turning into a text search).
  */
 export function is_reference_query(input: string): boolean {
-	const match = match_reference(input)
-	if (!match) return false
+	const { id_primary, id_secondary } = match_reference(input)
+	if (!id_primary) return false
 
-	const [, id_primary, id_secondary] = match
 	return TYPES_BY_PRIMARY_ID.has(id_primary.toLowerCase()) || id_secondary !== undefined
 }
 
