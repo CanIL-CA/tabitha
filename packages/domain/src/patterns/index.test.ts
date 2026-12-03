@@ -6,6 +6,7 @@ import {
 	normalize_wildcards,
 	parse_concept_sense,
 	parse_concept_key,
+	concepts_match,
 	strip_gloss_classifiers,
 	clean_trailing_slash,
 } from './index'
@@ -59,6 +60,14 @@ describe('@tabitha/domain/patterns', () => {
 	})
 
 	describe('Ontology patterns & helpers', () => {
+		test('concepts_match compares stem, sense, and part of speech', () => {
+			const love = { stem: 'love', sense: 'A', part_of_speech: 'Verb' }
+			expect(concepts_match({ a: love, b: { ...love } })).toBe(true)
+			expect(concepts_match({ a: love, b: { ...love, stem: 'like' } })).toBe(false)
+			expect(concepts_match({ a: love, b: { ...love, sense: 'B' } })).toBe(false)
+			expect(concepts_match({ a: love, b: { ...love, part_of_speech: 'Noun' } })).toBe(false)
+		})
+
 		test('CONCEPT_SENSE_REGEX matches valid concept-sense strings', () => {
 			expect(CONCEPT_SENSE_REGEX.test('love-A')).toBe(true)
 			expect(CONCEPT_SENSE_REGEX.test('grace-B')).toBe(true)

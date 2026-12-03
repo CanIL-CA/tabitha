@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { get_grouping, PRIMARY_ID_GROUPINGS } from '@tabitha/domain/source'
+	import { group_primary_ids } from '@tabitha/domain/source'
 	import type { Option, Options } from '#lib/types.js'
 
 	type Props = {
@@ -14,12 +14,9 @@
 	const popover_id = `bible-filter-${id}`
 	const anchor_name = `--bible-filter-anchor-${id}`
 
-	const GROUPS = Object.keys(PRIMARY_ID_GROUPINGS['Bible']!)
-
 	let books = $derived([...options].filter(option => option !== 'Any'))
 	let books_by_testament = $derived(
-		GROUPS.map(name => [name, books.filter(book => get_grouping({ type: 'Bible', id_primary: book }) === name)] as const)
-			.filter(([, testament_books]) => testament_books.length > 0),
+		[...group_primary_ids({ type: 'Bible', ids: books })].flatMap(([name, testament_books]) => name ? [[name, testament_books] as const] : []),
 	)
 
 	let popover_element: HTMLElement | undefined = $state()

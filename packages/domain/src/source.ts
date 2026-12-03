@@ -198,12 +198,34 @@ export const PRIMARY_ID_GROUPINGS: Partial<Record<SourceText, Record<string, [nu
 	},
 }
 
-export function get_grouping({ type, id_primary }: PrimaryIdReference): string | undefined {
-	const index = primary_id_index({ type, id_primary })
-	if (index === -1) return undefined
-
-	const groupings = PRIMARY_ID_GROUPINGS[type as SourceText]
+export function get_grouping(primary_id_ref: PrimaryIdReference): string | undefined {
+	const groupings = PRIMARY_ID_GROUPINGS[primary_id_ref.type as SourceText]
 	if (!groupings) return undefined
 
+	return get_grouping_internal({ primary_id_ref, groupings })
+}
+
+function get_grouping_internal({ primary_id_ref, groupings }: { primary_id_ref: PrimaryIdReference, groupings: Record<string, [number, number]> }) {
+	const index = primary_id_index(primary_id_ref)
+	if (index === -1) return undefined
+
 	return Object.entries(groupings).find(([, range]) => index >= range[0] && index <= range[1])?.[0]
+}
+
+/**
+ * Splits primary ids into their source text's named groups, in the order the groups are defined,
+ * followed by a `null` group for ids outside every group (all of them, for a source text without
+ * groups). Ids keep their given order within a group, and empty groups are left out.
+ */
+export function group_primary_ids({ type, ids }: { type: string, ids: string[] }): Map<string | null, string[]> {
+	const groupings = PRIMARY_ID_GROUPINGS[type as SourceText]
+	if (!groupings) return new Map([[null, ids]])
+
+	const ids_by_group = Map.groupBy(ids, id_primary => get_grouping_internal({ primary_id_ref: { type, id_primary }, groupings }) ?? null)
+	const group_order = [...Object.keys(PRIMARY_ID_GROUPINGS[type as SourceText] ?? {}), null]
+
+	return new Map(group_order.flatMap(group => {
+		const grouped_ids = ids_by_group.get(group)
+		return grouped_ids ? [[group, grouped_ids] as const] : []
+	}))
 }

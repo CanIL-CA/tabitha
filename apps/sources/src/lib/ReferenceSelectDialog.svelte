@@ -1,11 +1,11 @@
 <script lang="ts">
 	import type { Reference } from '@tabitha/types'
+	import { group_primary_ids } from '@tabitha/domain/source'
 	import Icon from '@iconify/svelte'
 	import { onMount, untrack } from 'svelte'
 	import {
 		fetch_types,
 		fetch_primary_ids,
-		group_primary_ids,
 		fetch_secondary_ids,
 		fetch_tertiary_ids,
 	} from '#lib/data/reference_options.js'
@@ -93,7 +93,7 @@
 					<fieldset class="fieldset">
 						<legend class="fieldset-legend">Book</legend>
 						<select bind:value={() => selected.id_primary, select_primary_id} class="select w-full">
-							{#each book_groups as { label, ids }}
+							{#each book_groups as [label, ids]}
 								{#if label}
 									<optgroup {label}>
 										{@render book_options(ids)}

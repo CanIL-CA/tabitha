@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { audience_name, audience_number, audience_numbers } from './target'
+import { audience_name, audience_number, audience_numbers, AUDIENCES_BY_PROJECT, PREFERRED_AUDIENCE, TARGET_PROJECTS } from './target'
+
+describe('PREFERRED_AUDIENCE', () => {
+	it.each(TARGET_PROJECTS)("is one of %s's audiences", project => {
+		expect(AUDIENCES_BY_PROJECT[project]).toContain(PREFERRED_AUDIENCE[project])
+	})
+})
 
 describe('audience_numbers', () => {
 	it("numbers a project's audiences from 1", () => {

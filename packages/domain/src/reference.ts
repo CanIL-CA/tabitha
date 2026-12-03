@@ -1,7 +1,14 @@
 import type { Reference } from '@tabitha/types'
-import { primary_id_index, SOURCE_PRIMARY_IDS_BY_NAME, SOURCE_TEXTS_BY_NAME, type SourceText } from './source'
+import { list_primary_ids, primary_id_index, SOURCE_PRIMARY_IDS_BY_NAME, SOURCE_TEXTS_BY_NAME, type SourceText } from './source'
 
-const REFERENCE_REGEX = /^([\dA-Za-z\s]+?)\s*(\d+)?(?::(\d+))?$/
+// Words of letters (plus _ and '), single spaces between them, an optional leading book number,
+// then an optional " chapter[:verse]". No two parts can match the same characters, which keeps
+// matching linear on search-box input (overlapping parts made it quadratic, a ReDoS risk).
+const REFERENCE_REGEX = /^((?:\d )?[A-Za-z][A-Za-z_']*(?: [A-Za-z][A-Za-z_']*)*)(?: (\d+)(?::(\d+))?)?$/
+
+function match_reference(input: string) {
+	return input.trim().replace(/\s+/g, ' ').match(REFERENCE_REGEX)
+}
 
 const TYPES_BY_PRIMARY_ID = new Map<string, SourceText>(
 	Object.entries(SOURCE_PRIMARY_IDS_BY_NAME).flatMap(([type, primary_ids]) => Object.keys(primary_ids).map(id => [id.toLowerCase(), type as SourceText])),
@@ -18,18 +25,22 @@ const TYPES_BY_PRIMARY_ID = new Map<string, SourceText>(
  *   "Nouns 1:6"
  */
 export function parse_reference(input: string): Reference | undefined {
-	const match = input.trim().match(REFERENCE_REGEX)
+	const match = match_reference(input)
 
 	if (!match) return undefined
 
 	const [, id_primary, id_secondary, id_tertiary] = match
 
-	const type = TYPES_BY_PRIMARY_ID.get(id_primary.trim().toLowerCase())
+	const primary_lower = id_primary.toLowerCase()
+	const type = TYPES_BY_PRIMARY_ID.get(primary_lower)
 	if (!type) return undefined
+
+	const id_primary_match = list_primary_ids(type).find(id => id.toLowerCase() === primary_lower)
+	if (!id_primary_match) return undefined
 
 	const ref: Reference = {
 		type,
-		id_primary: id_primary.trim(),
+		id_primary: id_primary_match,
 		id_secondary: id_secondary ? id_secondary : '1',
 		id_tertiary: id_tertiary ? id_tertiary : '1',
 	}
@@ -43,11 +54,11 @@ export function parse_reference(input: string): Reference | undefined {
  * reference it was meant as rather than turning into a text search).
  */
 export function is_reference_query(input: string): boolean {
-	const match = input.trim().match(REFERENCE_REGEX)
+	const match = match_reference(input)
 	if (!match) return false
 
 	const [, id_primary, id_secondary] = match
-	return TYPES_BY_PRIMARY_ID.has(id_primary.trim().toLowerCase()) || id_secondary !== undefined
+	return TYPES_BY_PRIMARY_ID.has(id_primary.toLowerCase()) || id_secondary !== undefined
 }
 
 // eslint-disable-next-line tabitha/one-parameter -- a sort comparator, passed straight to .toSorted()
