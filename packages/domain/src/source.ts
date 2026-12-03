@@ -191,7 +191,7 @@ export function primary_id_name({ type, index }: { type: string, index: number }
 }
 
 /** Named inclusive ranges of a type's `primary_id_orders` positions, for the types that group their primary ids. */
-const primary_id_groupings: Partial<Record<SourceText, Record<string, [number, number]>>> = {
+export const PRIMARY_ID_GROUPINGS: Partial<Record<SourceText, Record<string, [number, number]>>> = {
 	'Bible': {
 		'Old Testament': [1, 39],
 		'New Testament': [40, 66],
@@ -202,7 +202,7 @@ export function get_grouping({ type, id_primary }: PrimaryIdReference): string |
 	const index = primary_id_index({ type, id_primary })
 	if (index === -1) return undefined
 
-	const groupings = primary_id_groupings[type as SourceText]
+	const groupings = PRIMARY_ID_GROUPINGS[type as SourceText]
 	if (!groupings) return undefined
 
 	return Object.entries(groupings).find(([, range]) => index >= range[0] && index <= range[1])?.[0]

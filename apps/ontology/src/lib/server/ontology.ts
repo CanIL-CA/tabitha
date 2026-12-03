@@ -1,5 +1,5 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
-import { normalize_wildcards, parse_concept_sense, concepts_match } from '@tabitha/types/patterns'
+import { normalize_wildcards, parse_concept_sense, concepts_match } from '@tabitha/domain/patterns'
 import { decode_categorization, transform_curated_examples } from '#lib/transformers.js'
 import { get_pending_changes } from './changes/changes'
 import type { Concept, DbRowConcept, DbRowExample } from '#lib/types.js'

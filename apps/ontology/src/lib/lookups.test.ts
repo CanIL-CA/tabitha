@@ -4,7 +4,6 @@ import {
 	levels,
 	parts_of_speech,
 	semantic_category,
-	sources,
 	theta_grid,
 	theta_grid_arguments,
 	usage_info,
@@ -40,9 +39,7 @@ describe('lookups', () => {
 		expect(default_categories.Adjective?.[0]).toBe('Generic')
 	})
 
-	it('defines sources and level mappings', () => {
-		expect(sources.has('Bible')).toBe(true)
-		expect(sources.has('Grammar Introduction')).toBe(true)
+	it('defines level mappings', () => {
 		expect(levels.get('0')).toBe('Semantic Primitive')
 		expect(levels.get('1')).toBe('Semantic Molecule')
 		expect(parts_of_speech).toContain('Noun')

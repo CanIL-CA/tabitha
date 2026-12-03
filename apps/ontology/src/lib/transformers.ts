@@ -9,12 +9,12 @@ import {
 import {
 	parts_of_speech,
 	semantic_category,
-	sources,
 	theta_grid,
 	theta_grid_arguments,
 	usage_info,
 } from '#lib/lookups.js'
 import type { Concept, CuratedExample, CuratedExampleEncoding, CuratedExampleEntity, CuratedExampleEntityStructured, EncodedCuratedExample } from '#lib/types.js'
+import { primary_id_index, primary_id_name, SOURCE_TEXTS_BY_INDEX, SOURCE_TEXTS_BY_NAME, type SourceText } from '@tabitha/domain'
 import type { PartOfSpeech, Reference } from '@tabitha/types'
 
 /**
@@ -71,12 +71,10 @@ export function transform_curated_examples(curated_examples_raw: string): Curate
  */
 function decode_reference(encoded_reference: string): Reference {
 	const [type_key, primary_key, id_secondary, id_tertiary] = encoded_reference.split(',').map(Number)
-	const source_entries = [...sources.entries()]
-	const [type, primary_keys] = source_entries[type_key] ?? ['Unknown', {}]
-
+	const type = SOURCE_TEXTS_BY_INDEX[type_key] ?? 'Unknown'
 	return {
 		type,
-		id_primary: primary_keys[primary_key] ?? '',
+		id_primary: primary_id_name({ type, index: primary_key }) ?? '',
 		id_secondary: String(id_secondary),
 		id_tertiary: String(id_tertiary),
 	}
@@ -131,15 +129,17 @@ function validate_sentence(sentence: string): string {
 function encode_reference(reference: Reference): string {
 	const NON_NEGATIVE_INTEGER = /^\d+$/
 
-	const type_key = [...sources.keys()].indexOf(reference.type)
-	const book_key = Object.entries(sources.get(reference.type) ?? {}).find(([, book]) => book === reference.id_primary)?.[0]
+	const type = reference.type as SourceText
+
+	const type_key = SOURCE_TEXTS_BY_NAME[type]
+	const primary_key = primary_id_index(reference)
 	const has_numeric_ids = NON_NEGATIVE_INTEGER.test(reference.id_secondary) && NON_NEGATIVE_INTEGER.test(reference.id_tertiary)
-	if (book_key === undefined || !has_numeric_ids) {
+	if (primary_key === -1 || !has_numeric_ids) {
 		const reference_label = `${reference.type} ${reference.id_primary} ${reference.id_secondary}:${reference.id_tertiary}`
 		throw new CuratedExampleEncodingError(`The reference ${reference_label} cannot be used in a curated example.`)
 	}
 
-	return [type_key, book_key, Number(reference.id_secondary), Number(reference.id_tertiary)].join(',')
+	return [type_key, primary_key, Number(reference.id_secondary), Number(reference.id_tertiary)].join(',')
 }
 
 function encode_entity(entity: CuratedExampleEntity): string {

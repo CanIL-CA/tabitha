@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PUBLIC_SOURCES_API_HOST } from '$app/env/public'
 import { build_filter_options, build_search_regex, filter_search_results, get_sources_url } from './helpers'
-import { compare_references } from '@tabitha/domain'
+import { compare_by_reference } from '@tabitha/domain'
 import type { TargetTextResult } from '@tabitha/types'
 
 const mockRealWorldResults: TargetTextResult[] = [
@@ -22,7 +22,7 @@ const mockRealWorldResults: TargetTextResult[] = [
 
 describe('search helpers', () => {
 	it('sorts results by canonical Bible book order', () => {
-		const sorted = mockRealWorldResults.slice().sort((a, b) => compare_references(a.reference, b.reference))
+		const sorted = mockRealWorldResults.slice().sort(compare_by_reference)
 		expect(sorted[0].reference.id_primary).toBe('Ruth')
 		expect(sorted[1].reference.id_primary).toBe('1 Samuel')
 	})

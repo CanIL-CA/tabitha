@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { build_filter_options, build_search_regex, filter_search_results, PhraseResults, SearchFilterForm, SearchResultCard } from '#lib/search/index.js'
 	import { page } from '$app/state'
-	import { compare_references } from '@tabitha/domain'
+	import { compare_by_reference } from '@tabitha/domain'
 	import type { ReturnTo } from '#lib/types.js'
 	import type { TargetTextResult } from '@tabitha/types'
 	import type { PageData } from './$types'
@@ -31,7 +31,7 @@
 	})
 
 	let filtered_results = $derived(filter_search_results({ matches, selected_filters }))
-	let sorted_results = $derived(filtered_results.toSorted((a, b) => compare_references(a.reference, b.reference)))
+	let sorted_results = $derived(filtered_results.toSorted(compare_by_reference))
 
 	let collapse_states = $state<boolean[]>([])
 

@@ -1,5 +1,6 @@
 import { PUBLIC_SOURCES_API_HOST, PUBLIC_TARGETS_API_HOST } from '$app/env/public'
 import { create_ontology_client, create_sources_client, create_targets_client } from '@tabitha/api-client'
+import { PREFERRED_AUDIENCE } from '@tabitha/domain/target'
 import type { ConceptExample, ConceptKey, Reference, SourceResult, TargetTextData } from '@tabitha/types'
 
 const sources_client = create_sources_client({ base_url: PUBLIC_SOURCES_API_HOST, cache: true })
@@ -19,5 +20,5 @@ export async function get_examples(concept: ConceptKey): Promise<ConceptExample[
 }
 
 export async function get_target_data(reference: Reference): Promise<TargetTextData | null> {
-	return await targets_client.get_target_text({ ref: reference, project: 'English', preferred_audience: 'Unchurched Adults' })
+	return await targets_client.get_target_text({ ref: reference, project: 'English', preferred_audience: PREFERRED_AUDIENCE['English'] })
 }

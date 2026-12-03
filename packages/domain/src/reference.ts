@@ -56,3 +56,7 @@ export function compare_references(a: Reference, b: Reference) {
 		|| Number(a.id_secondary) - Number(b.id_secondary)
 		|| Number(a.id_tertiary) - Number(b.id_tertiary)
 }
+
+export function compare_by_reference(a: { reference: Reference }, b: { reference: Reference }) {
+	return compare_references(a.reference, b.reference)
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { context_argument_map, derive_filters } from './filters'
 import type { Concept } from '#lib/types.js'
 import type { ConceptExample } from '@tabitha/types'
-import { book_order_index } from '@tabitha/types/patterns'
+import { compare_by_reference } from '@tabitha/domain'
 
 function make_concept(overrides: Partial<Concept> = {}): Concept {
 	return {
@@ -56,7 +56,7 @@ describe('examples/filters', () => {
 		const ex_revelation = make_example({ book: 'Revelation' })
 
 		const list = [ex_revelation, ex_exodus, ex_matthew, ex_genesis]
-		list.sort((a, b) => book_order_index(a) - book_order_index(b))
+		list.sort(compare_by_reference)
 
 		expect(list.map(e => e.reference.id_primary)).toEqual([
 			'Genesis',
