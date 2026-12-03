@@ -1,3 +1,4 @@
+import { normalize_wildcards } from '@tabitha/domain/patterns'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import type { DbRowText, ParsedSearchQuery } from '#lib/types.js'
 import type { TargetTextResult } from '@tabitha/types'
@@ -67,8 +68,4 @@ const TERM_MATCHERS = {
 
 function to_term_matcher(term: string) {
 	return TERM_MATCHERS[term.includes('%') ? 'wildcard' : 'substring']
-}
-
-export function normalize_wildcards(possible_wildcard: string): string {
-	return possible_wildcard.replaceAll(/[*#]/g, '%')
 }

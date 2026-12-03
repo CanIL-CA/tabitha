@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit'
 import { cached_json } from '@tabitha/api-client'
-import { normalize_wildcards } from '@tabitha/types/patterns'
+import { normalize_wildcards } from '@tabitha/domain/patterns'
 import { decode_lexicon_features, load_lexical_feature_map, type LexicalFeatureMap } from '#lib/server/features.js'
 import type { RequestHandler } from './$types'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'

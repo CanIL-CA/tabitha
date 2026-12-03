@@ -1,5 +1,5 @@
 import { defineParams } from '@sveltejs/kit/params'
-import { TARGET_PROJECTS } from '@tabitha/types/target'
+import { TARGET_PROJECTS } from '@tabitha/domain/target'
 
 export function is_integer(param: string): boolean {
 	return /^[0-9]+$/.test(param)

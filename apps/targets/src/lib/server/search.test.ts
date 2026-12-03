@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalize_wildcards, parse_search_query } from './search'
+import { parse_search_query } from './search'
 
 describe('parse_search_query', () => {
 	it('parses single keyword queries correctly', () => {
@@ -38,10 +38,5 @@ describe('parse_search_query', () => {
 				{ and_terms: ['jonathan'] },
 			],
 		})
-	})
-
-	it('normalizes wildcards * and # into SQL % wildcards', () => {
-		expect(normalize_wildcards('follow*')).toBe('follow%')
-		expect(normalize_wildcards('test#word')).toBe('test%word')
 	})
 })

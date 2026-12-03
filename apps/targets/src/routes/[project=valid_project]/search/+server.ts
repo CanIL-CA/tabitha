@@ -4,7 +4,7 @@ import { parse_search_query, search_text } from '#lib/server/search.js'
 import { run_phrase_mode } from '#lib/server/phrase_mode.js'
 import { MODE } from '#lib/search/modes.js'
 import type { RequestHandler } from '@sveltejs/kit'
-import type { TargetProject } from '@tabitha/types'
+import type { TargetProject } from '@tabitha/domain/target'
 
 export async function GET({ locals: { db }, params: { project }, url: { searchParams } }: Parameters<RequestHandler>[0]) {
 	const q = searchParams.get('q')?.trim()

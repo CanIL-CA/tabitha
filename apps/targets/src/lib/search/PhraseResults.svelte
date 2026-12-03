@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Icon from '@iconify/svelte'
-	import { book_order_index } from '@tabitha/types/patterns'
+	import { compare_references } from '@tabitha/domain'
 	import { track_scripture_view } from '#lib/api_bible/fums.js'
 	import PhraseResultCard from './PhraseResultCard.svelte'
 	import type { PhraseSearchResults } from '#lib/types.js'
@@ -14,7 +14,7 @@
 
 	let { results, search_regex, highlight_terms, project }: Props = $props()
 
-	let sorted_hits = $derived(results.hits.toSorted((a, b) => book_order_index(a) - book_order_index(b)))
+	let sorted_hits = $derived(results.hits.toSorted((a, b) => compare_references(a.reference, b.reference)))
 	let found = $derived(results.hits.length > 0)
 
 	let collapse_states = $state<boolean[]>([])
