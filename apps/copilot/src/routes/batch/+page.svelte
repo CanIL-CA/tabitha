@@ -11,7 +11,7 @@
 	import { convert_to_usfm_document } from '#lib/usfm.js'
 	import { default_settings, lwc_info, mtt_level_info } from '#lib/lookups.js'
 	import { fetch_batch_cautions, fetch_book_cautions, fetch_brief_headings, fetch_chapters_for_book, fetch_notes, fetch_verses_for_chapter } from '#lib/fetches.js'
-	import { USFM_BOOK_CODES } from '@tabitha/types/patterns'
+	import { USFM_BOOK_CODES } from '@tabitha/domain/usfm'
 	import type { CopilotResult } from '@tabitha/types'
 	import type { CopilotSettings, ChapterReference } from '#lib/types.js'
 	import { m } from '#lib/paraglide/messages.js'

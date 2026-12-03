@@ -1,6 +1,6 @@
 import { API_KEY_AQUIFER } from '$app/env/private'
 import { BRIEF_HEADINGS_ENGLISH } from '#lib/lookups.js'
-import { USFM_BOOK_CODES } from '@tabitha/types/patterns'
+import { USFM_BOOK_CODES } from '@tabitha/domain/usfm'
 import { AiResponseError, check_input_safety, type AiCallDefaults, type AiClient } from '@tabitha/ai'
 import translate_prompt from './translate_prompt.md?raw'
 import brief_main_prompt from './brief_main_prompt.md?raw'
