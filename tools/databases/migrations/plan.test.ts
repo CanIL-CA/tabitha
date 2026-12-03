@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import Database from 'bun:sqlite'
 import { plan_migration } from './plan'
+import { SOURCES_SCHEMA_VERSION } from './sources/schema'
 
 let original_cwd: string
 let temp_dir: string
@@ -20,7 +22,13 @@ afterEach(() => {
 })
 
 function touch(name: string) {
-	writeFileSync(join(temp_dir, 'raw', name), 'fixture content')
+	if (!name.endsWith('.tabitha.sqlite')) {
+		writeFileSync(join(temp_dir, 'raw', name), 'fixture content')
+		return
+	}
+	const output = new Database(join(temp_dir, 'raw', name))
+	output.run(`PRAGMA user_version = ${SOURCES_SCHEMA_VERSION}`)
+	output.close(true)
 }
 
 describe('plan_migration', () => {
@@ -133,6 +141,22 @@ describe('plan_migration', () => {
 			expect(task.changed).toBe(false)
 			expect(task.output_file).toBe(`raw/Sources_${text}_${prior_date}.tabitha.sqlite`)
 		}
+	})
+
+	it('fully rebuilds a source text whose prior output has an older schema, even with its export unchanged', async () => {
+		const prior_date = '2026-08-01'
+		touch(`Bible_${prior_date}.tbta.sqlite`)
+		const prior_output = new Database(join(temp_dir, 'raw', `Sources_Bible_${prior_date}.tabitha.sqlite`))
+		prior_output.run(`PRAGMA user_version = ${SOURCES_SCHEMA_VERSION - 1}`)
+		prior_output.close(true)
+
+		const plan = await plan_migration('2026-08-29')
+
+		const bible = plan.tasks.find(t => t.id === 'Sources_Bible')!
+		expect(bible.changed).toBe(true)
+		expect(bible.previous_output_file).toBeUndefined()
+		expect(bible.migrate_args).toEqual([`raw/Bible_${prior_date}.tbta.sqlite`])
+		expect(bible.output_file).toBe('raw/Sources_Bible_2026-08-29.tabitha.sqlite')
 	})
 
 	it('skips a target-language project individually when it has no raw input yet, without failing the run', async () => {

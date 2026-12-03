@@ -2,6 +2,7 @@ import { Glob } from 'bun'
 import { SOURCE_TEXTS, type SourceText } from '@tabitha/domain/source'
 import { TARGET_PROJECTS, type TargetProject } from '@tabitha/domain/target'
 import { resolve_dated_file } from './resolve_dated_file'
+import { SOURCES_SCHEMA_VERSION } from './sources/schema'
 
 // One task per source text (docs/decisions/0028-per-text-sources-databases.md) and per target-language
 // project (docs/decisions/0012-per-project-targets-databases.md), each independently
@@ -40,7 +41,7 @@ export async function plan_migration(date: string): Promise<MigrationPlan> {
 	// Like the target-language projects below, each source text is its own task, so a text whose raw
 	// input didn't change keeps its prior output instead of riding along in another text's rebuild.
 	const sources_tasks = await Promise.all(
-		SOURCE_TEXTS.map(text => plan_rebuild_task({ id: `Sources_${text}`, family: 'Sources', input_names: [text], date, hard_required: [] })),
+		SOURCE_TEXTS.map(text => plan_rebuild_task({ id: `Sources_${text}`, family: 'Sources', input_names: [text], schema_version: SOURCES_SCHEMA_VERSION, date, hard_required: [] })),
 	)
 	// Each target-language project is its own independent task: unlike the old single shared
 	// Targets database, one project's migration no longer requires any other project (including
@@ -54,10 +55,12 @@ export async function plan_migration(date: string): Promise<MigrationPlan> {
 	return { date, tasks: [...sources_tasks, ...targets_tasks] }
 }
 
-async function plan_rebuild_task({ id, family, input_names, date, hard_required }: {
+async function plan_rebuild_task({ id, family, input_names, schema_version, date, hard_required }: {
 	id: TaskId
 	family: TaskFamily
 	input_names: string[]
+	// The schema version a fresh build writes as the output's user_version
+	schema_version?: number
 	date: string
 	hard_required: string[]
 }): Promise<PlannedTask> {
@@ -74,14 +77,19 @@ async function plan_rebuild_task({ id, family, input_names, date, hard_required 
 	const all_inputs = present.map(r => r.path)
 	const changed_inputs = present.filter(r => extract_date(r.path) === date).map(r => r.path)
 
-	const previous_output_file = await latest_previous_output_file({ id, date })
+	const latest_output_file = await latest_previous_output_file({ id, date })
+	const latest_schema_version = latest_output_file && schema_version !== undefined ? await read_schema_version(latest_output_file) : undefined
+	// An output of an older schema can't be built on, since copying it forward keeps its old tables,
+	// so the task rebuilds from every input as though there were no prior output.
+	const outdated = schema_version !== undefined && latest_schema_version !== undefined && latest_schema_version < schema_version
+	const previous_output_file = outdated ? undefined : latest_output_file
 	// !buildable means no raw input has ever been staged for this task -- distinct from
 	// "no prior output exists", which without this check would otherwise read as "do a full build"
 	// with nothing to build from (relevant once a project can be registered before its first raw
 	// file lands, now that each target-language project is independently plannable).
 	const changed = buildable && (changed_inputs.length > 0 || !previous_output_file)
 
-	const output_file = changed ? `raw/${id}_${date}.tabitha.sqlite` : previous_output_file!
+	const output_file = changed ? `raw/${id}_${date}.tabitha.sqlite` : latest_output_file!
 
 	return {
 		id,
@@ -97,8 +105,16 @@ async function plan_rebuild_task({ id, family, input_names, date, hard_required 
 		if (!buildable) return 'no raw input has ever been staged for this task'
 		if (!changed) return `no inputs changed since ${previous_output_file}`
 		if (previous_output_file) return `${changed_inputs.length}/${all_inputs.length} input(s) changed`
+		if (outdated) return `${latest_output_file} has schema version ${latest_schema_version}, older than ${schema_version} -- full build`
 		return 'no prior output exists -- full build'
 	}
+}
+
+// PRAGMA user_version, read from the file header (https://www.sqlite.org/fileformat.html#user_version_number)
+// rather than by opening the database, which for a WAL-mode output read-only fails without its -shm file.
+async function read_schema_version(path: string): Promise<number> {
+	const header = new DataView(await Bun.file(path).slice(0, 64).arrayBuffer())
+	return header.getUint32(60)
 }
 
 // A raw input's resolved path carries the date it was actually staged under (see staging's

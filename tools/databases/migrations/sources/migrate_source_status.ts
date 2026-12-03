@@ -1,6 +1,7 @@
 import { resolve_dated_file } from '../resolve_dated_file'
 import type { SqlRunner } from './sql_runner'
 import { create_logger } from '../log'
+import { CREATE_CHAPTER_STATUS_TABLE } from './schema'
 
 const log = create_logger('Sources migration')
 
@@ -170,7 +171,7 @@ async function update_verse_status({ verse_statuses, runner }: {
 				WHERE type = ?
 					AND id_primary = ?
 					AND id_secondary = ?
-					AND CAST(id_tertiary AS INTEGER) BETWEEN ? AND ?
+					AND id_tertiary BETWEEN ? AND ?
 			`, [status, type, id_primary, id_secondary, id_tertiary_start, id_tertiary_end])
 
 		} else {
@@ -192,14 +193,7 @@ async function update_verse_status({ verse_statuses, runner }: {
 export function create_chapter_status_table(runner: SqlRunner) {
 	log.step('Prepping ChapterStatus table...')
 
-	runner.run(`
-		CREATE TABLE IF NOT EXISTS ChapterStatus (
-			'type', -- e.g., Bible, Grammar Introduction, Community Development Texts
-			'id_primary', -- for Bible, this would hold the book name, e.g., Genesis
-			'id_secondary', -- for Bible, this would hold the chapter, e.g., 1
-			'status'
-		)
-	`)
+	runner.run(CREATE_CHAPTER_STATUS_TABLE)
 
 	runner.run(`
 		DELETE FROM ChapterStatus

@@ -93,7 +93,7 @@ export async function search_phase_1({ db, q }: { db: D1DatabaseSession, q: stri
 	const like_conditions = like_values.map(() => `phase_1_encoding LIKE ? ESCAPE '${LIKE_ESCAPE_CHAR}'`).join(' AND ')
 
 	const sql = `
-		SELECT id_primary, id_secondary, id_tertiary, phase_1_encoding, status
+		SELECT id_primary, CAST(id_secondary AS TEXT) AS id_secondary, CAST(id_tertiary AS TEXT) AS id_tertiary, phase_1_encoding, status
 		FROM Sources
 		WHERE ${like_conditions}
 	`
