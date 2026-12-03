@@ -103,7 +103,9 @@ bun run migrate:sources \
   raw/Sources_GrammarIntroduction_YYYY-MM-DD.tabitha.sqlite
 ```
 
-A text's database has no `Features` table: Sources reads the feature definitions from the Ontology ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)), and a run drops the copy that older outputs carried.
+A text's database has no `Features` table: Sources reads the feature definitions from the Ontology ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)).
+
+The tables are `STRICT`, with chapter and verse as `INTEGER` and a `UNIQUE` reference, so a TBTA export with two rows for one reference fails the build, naming it. `migrations/sources/schema.ts` holds the schema and `SOURCES_SCHEMA_VERSION`, which a build writes as the output's `user_version`. Bump it with any schema change: copying a prior output forward keeps its tables as they were, so the plan fully rebuilds every text whose prior output has an older version, whether or not its export changed.
 
 Verse status (`data/status/`) covers only the Bible, so only `Sources_Bible` gets it. The other texts get an empty `ChapterStatus` table, which the app's status lookups still read. A run fails validation when a text's `Sources` table comes out empty.
 

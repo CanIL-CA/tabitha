@@ -54,7 +54,7 @@ export function combine_statuses(status_array: { status: SourceStatus }[]) {
 
 export async function get_chapter_statuses_for_book({ db, reference }: { db: D1DatabaseSession, reference: PrimaryIdReference }): Promise<SecondaryIdSourceStatusResult[]> {
 	const sql = `
-		SELECT id_secondary, status
+		SELECT CAST(id_secondary AS TEXT) AS id_secondary, status
 		FROM ChapterStatus
 		WHERE id_primary = ? COLLATE NOCASE
 	`

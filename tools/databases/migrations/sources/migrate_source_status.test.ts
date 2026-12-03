@@ -88,7 +88,7 @@ describe('migrate_source_status', () => {
 
 		expect(db.query('SELECT status FROM Sources').get()).toEqual({ status: 'Ready to Translate' })
 		expect(db.query('SELECT * FROM ChapterStatus').all()).toEqual([
-			{ type: 'Bible', id_primary: 'Genesis', id_secondary: '1', status: 'Ready to Translate' },
+			{ type: 'Bible', id_primary: 'Genesis', id_secondary: 1, status: 'Ready to Translate' },
 		])
 	})
 

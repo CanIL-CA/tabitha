@@ -1,6 +1,7 @@
 import Database from 'bun:sqlite'
 import { basename } from 'path'
 import { create_logger } from '../log'
+import { CREATE_SOURCES_TABLE } from './schema'
 
 const log = create_logger('Sources migration')
 
@@ -9,18 +10,7 @@ export function migrate_source_texts({ tabitha_sources_db, tbta_sources_from_inp
 	tbta_sources_from_input: string[]
 }) {
 	log.step(`Prepping Sources table in ${tabitha_sources_db.filename}...`)
-	tabitha_sources_db.run(`
-		CREATE TABLE IF NOT EXISTS Sources (
-			'type', -- e.g., Bible, Grammar Introduction, Community Development Texts
-			'id_primary', -- for Bible, this would hold the book name, e.g., Genesis
-			'id_secondary', -- for Bible, this would hold the chapter, e.g., 1
-			'id_tertiary', -- for Bible, this would hold the verse, e.g., 1
-			'phase_1_encoding',
-			'semantic_encoding',
-			'status',
-			'notes'
-		)
-	`)
+	tabitha_sources_db.run(CREATE_SOURCES_TABLE)
 
 	tbta_sources_from_input.map(tbta_source_from_input => {
 		log.step(`Extracting relevant table names from ${tbta_source_from_input}...`)
@@ -79,10 +69,15 @@ export function migrate_source_texts({ tabitha_sources_db, tbta_sources_from_inp
 					kept_blank_references.add(reference)
 				}
 
-				tabitha_sources_db.run(`
-					INSERT INTO Sources
-					VALUES (?, ?, ?, ?, ?, ?, '', ?)
-				`, [type, id_primary, id_secondary, id_tertiary, phase_1_encoding, semantic_encoding, notes])
+				try {
+					tabitha_sources_db.run(`
+						INSERT INTO Sources
+						VALUES (?, ?, ?, ?, ?, ?, '', ?)
+					`, [type, id_primary, id_secondary, id_tertiary, phase_1_encoding, semantic_encoding, notes])
+				} catch (error) {
+					if (!String(error).includes('UNIQUE constraint failed')) throw error
+					throw new Error(`${type} has more than one row for "${reference}" (again in ${tbta_table_name}). Fix the TBTA export, then rerun.`, { cause: error })
+				}
 				inserted++
 
 				log.progress(`${id_primary} ${id_secondary}:${id_tertiary}`, index + 1, rows.length)
@@ -104,24 +99,24 @@ type CleanRow = {
 	type: string
 	reference: string
 	id_primary: string
-	id_secondary: string | number
-	id_tertiary: string | number
+	id_secondary: number
+	id_tertiary: number
 	phase_1_encoding: string
 	semantic_encoding: string
 	notes: string
 }
 
 function clean_row({ Source, Reference, Verse, AnalyzedVerse, Notes }: { Source: string, Reference: string, Verse: string, AnalyzedVerse: string, Notes: string }): CleanRow {
-	// Extract Book, Chapter, and Verse integers out of legacy reference strings -> (e.g. "Daniel 3:9" -> ["Daniel", "3", "9"])
-	const [, id_primary, id_secondary, id_tertiary] = /(.*) (\d+):(\d+)/.exec(Reference) ?? [undefined, '', 0, 0]
+	// Extract Book, Chapter, and Verse out of legacy reference strings -> (e.g. "Daniel 3:9" -> ["Daniel", "3", "9"])
+	const [, id_primary, id_secondary, id_tertiary] = /(.*) (\d+):(\d+)/.exec(Reference) ?? [undefined, '', '0', '0']
 
 	// As of Jul '26, TBTA is allowing whitespace garbage in, so these defensive techniques are being used to clean the data up before entering Tabitha's tables.
 	return {
 		type: Source,
 		reference: Reference,
 		id_primary,
-		id_secondary,
-		id_tertiary,
+		id_secondary: Number(id_secondary),
+		id_tertiary: Number(id_tertiary),
 		phase_1_encoding: (Verse ?? '').trim(),
 		semantic_encoding: AnalyzedVerse ?? '',
 		notes: (Notes ?? '').replace(/\r/g, '').trim(),

@@ -39,7 +39,7 @@ function make_tbta_source_db({ source_name, rows }: {
 }
 
 function read_sources_rows(db: Database) {
-	return db.query<{ type: string, id_primary: string, id_secondary: string, id_tertiary: string, phase_1_encoding: string, semantic_encoding: string, notes: string }, []>(`
+	return db.query<{ type: string, id_primary: string, id_secondary: number, id_tertiary: number, phase_1_encoding: string, semantic_encoding: string, notes: string }, []>(`
 		SELECT type, id_primary, id_secondary, id_tertiary, phase_1_encoding, semantic_encoding, notes FROM Sources
 	`).all()
 }
@@ -54,7 +54,7 @@ describe('migrate_source_texts', () => {
 		migrate_source_texts({ tabitha_sources_db: db, tbta_sources_from_input: [path] })
 
 		expect(read_sources_rows(db)).toEqual([
-			{ type: 'Bible', id_primary: 'Daniel', id_secondary: '3', id_tertiary: '9', phase_1_encoding: 'They said to Nebuchadnezzar the king.', semantic_encoding: '[analyzed]', notes: '' },
+			{ type: 'Bible', id_primary: 'Daniel', id_secondary: 3, id_tertiary: 9, phase_1_encoding: 'They said to Nebuchadnezzar the king.', semantic_encoding: '[analyzed]', notes: '' },
 		])
 	})
 
@@ -96,19 +96,17 @@ describe('migrate_source_texts', () => {
 
 		migrate_source_texts({ tabitha_sources_db: db, tbta_sources_from_input: [path] })
 
-		expect(read_sources_rows(db).map(row => row.id_tertiary)).toEqual(['1', '2'])
+		expect(read_sources_rows(db).map(row => row.id_tertiary)).toEqual([1, 2])
 	})
 
-	it('keeps both rows when a reference has two real ones, so validation reports the duplicate', () => {
+	it('refuses a reference with two real rows, naming it', () => {
 		const db = new Database(':memory:')
 		const path = make_tbta_source_db({ source_name: 'Bible', rows: [
 			{ table: 'Genesis', reference: 'Genesis 1:1', verse: 'In the beginning.' },
 			{ table: 'Genesis', reference: 'Genesis 1:1', verse: 'In the beginning, again.' },
 		] })
 
-		migrate_source_texts({ tabitha_sources_db: db, tbta_sources_from_input: [path] })
-
-		expect(read_sources_rows(db)).toHaveLength(2)
+		expect(() => migrate_source_texts({ tabitha_sources_db: db, tbta_sources_from_input: [path] })).toThrow('"Genesis 1:1"')
 	})
 
 	it('trims whitespace garbage from the verse text and cleans notes', () => {

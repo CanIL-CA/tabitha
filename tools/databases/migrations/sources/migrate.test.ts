@@ -4,6 +4,7 @@ import { $ } from 'bun'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { SOURCES_SCHEMA_VERSION } from './schema'
 
 // Runs migrate.ts as the orchestrator does (`bun migrations/sources/migrate.ts <inputs...> <output>`),
 // on tiny TBTA fixtures, and reads back the database it builds.
@@ -54,24 +55,23 @@ describe('sources/migrate.ts', () => {
 		expect(result.exitCode).toBe(0)
 		const built = read(output)
 		expect(built.sources).toEqual([
-			{ type: 'GrammarIntroduction', id_primary: 'Nouns', id_secondary: '1', id_tertiary: '1' },
-			{ type: 'GrammarIntroduction', id_primary: 'Nouns', id_secondary: '1', id_tertiary: '2' },
+			{ type: 'GrammarIntroduction', id_primary: 'Nouns', id_secondary: 1, id_tertiary: 1 },
+			{ type: 'GrammarIntroduction', id_primary: 'Nouns', id_secondary: 1, id_tertiary: 2 },
 		])
 		expect(built.chapter_statuses).toEqual([])
 	})
 
-	it("drops a Features table that the text's prior output carried", async () => {
+	it('stamps the database with the current schema version, which the plan reads', async () => {
 		const dir = temp_dir()
 		const text_export = make_text_export({ dir, text: 'Bible', references: ['Genesis 1:1'] })
 		const output = join(dir, 'Sources_Bible_2026-12-04.tabitha.sqlite')
-		const prior_output = new Database(output)
-		prior_output.run('CREATE TABLE Features (category TEXT, feature TEXT, position INTEGER, code TEXT, value TEXT, example TEXT)')
-		prior_output.close(true)
 
 		const result = await migrate([text_export, output])
 
 		expect(result.exitCode).toBe(0)
-		expect(read(output).tables).not.toContain('Features')
+		const built = new Database(output)
+		expect(built.query('PRAGMA user_version').get()).toEqual({ user_version: SOURCES_SCHEMA_VERSION })
+		built.close(true)
 	})
 
 	it("refuses another text's export, so one text's rows never land in another's database", async () => {

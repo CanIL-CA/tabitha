@@ -5,6 +5,7 @@ import { basename, join } from 'path'
 import { create_chapter_status_table, migrate_source_status } from './migrate_source_status'
 import { bun_sqlite_runner } from './sql_runner'
 import { create_logger } from '../log'
+import { SOURCES_SCHEMA_VERSION } from './schema'
 
 const log = create_logger('Sources migration')
 
@@ -38,10 +39,6 @@ tabitha_sources_db.run('PRAGMA journal_mode = WAL')
 
 migrate_source_texts({ tabitha_sources_db, tbta_sources_from_input: args })
 
-// Sources reads the feature definitions from the Ontology (docs/decisions/0029-feature-definitions-in-the-ontology.md).
-// A prior output copied forward may still carry its own copy.
-tabitha_sources_db.run('DROP TABLE IF EXISTS Features')
-
 const runner = bun_sqlite_runner(tabitha_sources_db)
 if (text === STATUS_SOURCE_TEXT) {
 	await migrate_source_status({ runner, csv_dir: join(import.meta.dir, '../../data/status'), date })
@@ -51,6 +48,9 @@ if (text === STATUS_SOURCE_TEXT) {
 }
 
 create_indexes(tabitha_sources_db)
+
+// Read by the plan, which fully rebuilds an output older than the current schema
+tabitha_sources_db.run(`PRAGMA user_version = ${SOURCES_SCHEMA_VERSION}`)
 
 log.step(`Optimizing ${tabitha_db_name}...`)
 tabitha_sources_db.run('VACUUM')
