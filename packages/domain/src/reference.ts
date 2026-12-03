@@ -4,7 +4,7 @@ import { primary_id_index, SOURCE_PRIMARY_IDS_BY_NAME, SOURCE_TEXTS_BY_NAME, typ
 const REFERENCE_REGEX = /^([\dA-Za-z\s]+?)\s*(\d+)?(?::(\d+))?$/
 
 const TYPES_BY_PRIMARY_ID = new Map<string, SourceText>(
-	Object.entries(SOURCE_PRIMARY_IDS_BY_NAME).flatMap(([type, primary_ids]) => Object.keys(primary_ids).map(id => [id.toLowerCase(), type as SourceText]))
+	Object.entries(SOURCE_PRIMARY_IDS_BY_NAME).flatMap(([type, primary_ids]) => Object.keys(primary_ids).map(id => [id.toLowerCase(), type as SourceText])),
 )
 
 /**
@@ -50,6 +50,7 @@ export function is_reference_query(input: string): boolean {
 	return TYPES_BY_PRIMARY_ID.has(id_primary.trim().toLowerCase()) || id_secondary !== undefined
 }
 
+// eslint-disable-next-line tabitha/one-parameter -- a sort comparator, passed straight to .toSorted()
 export function compare_references(a: Reference, b: Reference) {
 	return (SOURCE_TEXTS_BY_NAME[a.type as SourceText] ?? 0) - (SOURCE_TEXTS_BY_NAME[b.type as SourceText] ?? 0)
 		|| primary_id_index(a) - primary_id_index(b)
@@ -57,6 +58,7 @@ export function compare_references(a: Reference, b: Reference) {
 		|| Number(a.id_tertiary) - Number(b.id_tertiary)
 }
 
+// eslint-disable-next-line tabitha/one-parameter -- a sort comparator, passed straight to .toSorted()
 export function compare_by_reference(a: { reference: Reference }, b: { reference: Reference }) {
 	return compare_references(a.reference, b.reference)
 }

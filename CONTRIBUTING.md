@@ -23,6 +23,7 @@ graph TD
 
 	subgraph SharedPackages ["Shared Workspace Packages"]
 		Types["@tabitha/types<br/>Shared Domain & API Types"]
+		Domain["@tabitha/domain<br/>Shared Domain Data & Helpers"]
 		UI["@tabitha/ui<br/>Reusable Svelte 5 & daisyUI Components"]
 		ApiClient["@tabitha/api-client<br/>Typed Inter-App HTTP Client"]
 		Cors["@tabitha/cors<br/>Shared CORS Middleware"]
@@ -59,6 +60,12 @@ graph TD
 	Www --> Types
 	Www --> UI
 	Www --> ApiClient
+	Editor --> Domain
+	Ontology --> Domain
+	Sources --> Domain
+	Targets --> Domain
+	Copilot --> Domain
+	Domain --> Types
 
 	Editor -.->|"REST / JSON"| Ontology
 	Editor -.->|"REST / JSON"| Sources
@@ -94,7 +101,8 @@ graph TD
 
 | Package | Purpose |
 | --- | --- |
-| **`@tabitha/types`** | Universal TypeScript interfaces for linguistic concepts, clauses, tokens, references, and API payloads. |
+| **`@tabitha/types`** | Universal TypeScript interfaces for linguistic concepts, clauses, tokens, references, and API payloads. Type definitions only. |
+| **`@tabitha/domain`** | Shared domain data and helpers: source-text and target-project registries, primary ids and groupings, Bible books and USFM codes, audiences, reference parsing and ordering, and shared regex patterns. |
 | **`@tabitha/ui`** | Shared Svelte 5 components (buttons, badges, concept cards, headers, layouts) styled with daisyUI 5. |
 | **`@tabitha/api-client`** | Typed HTTP client for inter-service communication across applications. Server-side calls go through service bindings ([ADR 0023](docs/decisions/0023-cross-app-calls-via-service-bindings.md)). |
 | **`@tabitha/auth`** | `DB_Auth`'s schema (D1 migrations in `packages/auth/migrations/`), the Better Auth configuration, and the per-app permission lookup, shared by every app that signs in ([ADR 0027](docs/decisions/0027-shared-auth-db-via-tabitha-auth.md)). |
@@ -320,6 +328,8 @@ If you use the **Generate ✨** button in the VS Code / IDE Source Control panel
    ```typescript
    import type { Concept, LinguisticEntity } from '@tabitha/types'
    ```
+
+`@tabitha/types` holds type definitions only. A constant, lookup table, or helper function goes in `packages/domain/src/` instead, along with any type derived from it (for example `SourceText` from `SOURCE_TEXTS`). Export it from `packages/domain/src/index.ts` and, if consumers import it by subpath, add the subpath to `packages/domain/package.json`'s `exports`.
 
 ### How to Add a New App
 

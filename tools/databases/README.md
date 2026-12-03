@@ -94,7 +94,7 @@ bun run migrate:targets \
 
 #### Sources Migration (One Source Text)
 
-Builds one source text's database, named `Sources_<text>_<date>` for a `<text>` in `SOURCE_TEXTS` (`packages/types/src/source.ts`). It takes that text's TBTA export, TBTA's `Sample` (which every text's `Features` table comes from), or both. The orchestrator passes only the inputs that changed, on top of a copy of the text's prior output:
+Builds one source text's database, named `Sources_<text>_<date>` for a `<text>` in `SOURCE_TEXTS` (`packages/domain/src/source.ts`). It takes that text's TBTA export, TBTA's `Sample` (which every text's `Features` table comes from), or both. The orchestrator passes only the inputs that changed, on top of a copy of the text's prior output:
 
 ```bash
 cd tools/databases

@@ -422,14 +422,16 @@ import system_instruction from './review_prompt.md?raw'
    - `targets` (:1382) — Target language lexicon, inflection engine, and forms.
    - `copilot` (:9000) — AI translation guidance, routed through `@tabitha/ai` and the Cloudflare AI Gateway.
    - `www` (:1455) — Public-facing informational site.
+   - `generator` (:1966) — Plain Cloudflare Worker, not SvelteKit: generates verse text with TBTA's engine compiled to WebAssembly. Sources reaches it through a service binding ([ADR 0026](docs/decisions/0026-generation-engine-built-in-tbta-ci.md)).
    - `survey` (:1086) — Link-only blinded A/B reviews with stored scores, in its own D1 owned by migrations. Surveys are published by `bun run publish` with the publisher's own wrangler login, not through the app ([ADR 0024](docs/decisions/0024-survey-app.md)).
    - `scheduler` (no port) — Cron-only plain Cloudflare Worker, not SvelteKit: triggers each app's scheduled work through a service binding. A `scheduled` export in a SvelteKit app's `hooks.server.ts` is never called, so recurring work goes behind an app endpoint that `scheduler` calls ([ADR 0018](docs/decisions/0018-scheduled-work-via-scheduler-worker.md)). See CONTRIBUTING.md's "How to Add a New App" before adding another app.
 
 2. **Shared Packages (`packages/*`)**:
-   - `@tabitha/types` — Universal TypeScript interfaces. Must remain free of runtime dependencies.
+   - `@tabitha/types` — Universal TypeScript interfaces. Type definitions only: no runtime values or functions, and no runtime dependencies. Lookup data and helpers go in `@tabitha/domain`.
      - **Boundary rule**: a type belongs here if it crosses an app boundary — either it is actually imported by 2+ apps, or it is the shape of data one app sends to or receives from another app's API (even with a single consumer today). API/DB contract types get this lower two-party bar because duplicating them risks silent runtime drift, not just repeated code, so the Rule of Three (§12) does not apply to them.
      - Everything else — route params, UI-only view models, internal helper shapes — stays local to the app, defined in an explicit module (e.g. `src/lib/types.ts`) that `import type`s from `@tabitha/types` where needed.
      - Do not declare domain types as ambient globals (`declare global { type X = ... }`) outside of SvelteKit's own generated `app.d.ts`. Ambient types hide where a type comes from and make accidental duplicates easy to introduce.
+   - `@tabitha/domain` — Shared domain data and the helpers that read it: the source-text and target-project registries (`SOURCE_TEXTS`, `TARGET_PROJECTS`), each text's primary ids and groupings, Bible books and USFM codes, target audiences, reference parsing and ordering, and the regex patterns shared across apps. A type derived from one of these values (`SourceText`, `TargetProject`) lives beside it here, not in `@tabitha/types`.
    - `@tabitha/ui` — Reusable Svelte 5 components styled with daisyUI 5.
    - `@tabitha/api-client` — Typed HTTP client for inter-service communication. Server-side calls to a sibling app go through a service binding that the app registers in `hooks.server.ts` with `use_service_bindings` ([ADR 0023](docs/decisions/0023-cross-app-calls-via-service-bindings.md)).
    - `@tabitha/cors` — Shared CORS middleware for Worker request handlers.

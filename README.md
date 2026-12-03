@@ -89,6 +89,7 @@ tabitha/
 │   ├── api-client/     # Typed HTTP clients for calling one app's API from another (@tabitha/api-client)
 │   ├── complex-terms/  # How-to sheet -> Complex_Terms rows, for ontology's sync (@tabitha/complex-terms)
 │   ├── cors/           # Shared CORS allowed-origin handling for app APIs (@tabitha/cors)
+│   ├── domain/         # Shared domain data & helpers: registries, books, audiences, patterns (@tabitha/domain)
 │   ├── eslint-config/  # Shared ESLint 9 configuration (@tabitha/eslint-config)
 │   ├── noindex/        # X-Robots-Tag noindex handle for the tool and API apps (@tabitha/noindex)
 │   ├── tsconfig/       # Base TypeScript configurations (@tabitha/tsconfig)
@@ -297,6 +298,7 @@ graph TD;
         subgraph SharedPackages ["Shared Workspace Packages"]
             direction LR
             TypesPkg["@tabitha/types"];
+            DomainPkg["@tabitha/domain"];
             UIPkg["@tabitha/ui"];
             APIClientPkg["@tabitha/api-client"];
             AIPkg["@tabitha/ai"];

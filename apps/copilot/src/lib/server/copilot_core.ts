@@ -1,5 +1,4 @@
 import { get_semantic_notes } from '#lib/server/semantic_notes.js'
-import { PREFERRED_AUDIENCE, type TargetProject } from '@tabitha/domain/target'
 import { fetch_encoding, fetch_target_text } from '#lib/fetches.js'
 import { extract_flags } from './flag_extraction/flag_extraction'
 import { drop_hidden_alternate_flags } from './flag_extraction/hidden_alternates'

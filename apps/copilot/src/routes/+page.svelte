@@ -37,7 +37,7 @@
 
 	async function get_english_text() {
 		fetching_english = true
-		english_text = await fetch_target_text({ reference, project: 'English', preferred_audience: 'Unchurched Adults' })
+		english_text = await fetch_target_text({ reference, project: 'English' })
 		fetching_english = false
 	}
 

@@ -1,4 +1,4 @@
-import type { PrimaryIdReference } from "@tabitha/types"
+import type { PrimaryIdReference } from '@tabitha/types'
 
 /**
  * Canonical registry of source texts, each backed by its own D1 database (one `DB_Sources_<text>`

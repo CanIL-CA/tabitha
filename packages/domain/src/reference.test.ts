@@ -23,10 +23,10 @@ describe('parse_reference', () => {
 	})
 
 	it('handles book with chapter only defaulting verse to 1', () => {
-		const ref = parse_reference('Psalm 23')
+		const ref = parse_reference('Psalms 23')
 		expect(ref).toEqual({
 			type: 'Bible',
-			id_primary: 'Psalm',
+			id_primary: 'Psalms',
 			id_secondary: '23',
 			id_tertiary: '1',
 		})
