@@ -7,7 +7,7 @@ import type { SourceEntityCategory, SourceConceptData, SourceEntity, TargetEntit
 import type { PageSourceEntity } from '#lib/types.js'
 
 type TransformSemanticEncodingOptions = {
-	db: D1DatabaseSession
+	ontology_db: D1DatabaseSession
 	semantic_encoding: string
 }
 
@@ -31,11 +31,11 @@ type TransformSemanticEncodingOptions = {
  * ~\wd ~\tg .-~\lu .           => { type: '.', label: 'period', features: '', value: '.' }
  * ~\\wd ~\\tg R-~\\lu |        => { type: 'R', label: 'Paragraph', features: '', value: '|' }
  */
-export async function transform_semantic_encoding({ db, semantic_encoding }: TransformSemanticEncodingOptions): Promise<SourceEntity[]> {
+export async function transform_semantic_encoding({ ontology_db, semantic_encoding }: TransformSemanticEncodingOptions): Promise<SourceEntity[]> {
 	const EXTRACT_TYPE_FEATURES_VALUES = /~\\wd ~\\tg (?:([\w.])-([^~]*))?~\\lu ([^~]+)/g
 	const entities = [...semantic_encoding.matchAll(EXTRACT_TYPE_FEATURES_VALUES)]
 
-	const feature_map = await load_source_feature_map(db)
+	const feature_map = await load_source_feature_map(ontology_db)
 
 	return entities.map(decode_entity)
 
@@ -61,17 +61,17 @@ export async function transform_semantic_encoding({ db, semantic_encoding }: Tra
 }
 
 type TransformTargetEncodingOptions = {
-	db: D1DatabaseSession
+	ontology_db: D1DatabaseSession
 	semantic_encoding: string
 	project: string
 }
 
-export async function transform_target_encoding({ db, semantic_encoding, project }: TransformTargetEncodingOptions): Promise<TargetEntity[]> {
+export async function transform_target_encoding({ ontology_db, semantic_encoding, project }: TransformTargetEncodingOptions): Promise<TargetEntity[]> {
 	// In addition to the source encoding, '~\z1' denotes the target word
 	const EXTRACT_TYPE_FEATURES_VALUES = /~\\wd ~\\tg ([^~]+)?~\\lu ([^~]+)~\\z1 ?([^~]+)?/g
 	const entities = [...semantic_encoding.matchAll(EXTRACT_TYPE_FEATURES_VALUES)]
 
-	const feature_map = await load_target_feature_map(project) || await load_source_feature_map(db)
+	const feature_map = await load_target_feature_map(project) || await load_source_feature_map(ontology_db)
 
 	return entities.map(decode_entity)
 

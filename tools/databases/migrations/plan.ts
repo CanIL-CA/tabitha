@@ -29,10 +29,6 @@ export type MigrationPlan = {
 	tasks: PlannedTask[]
 }
 
-// Every source text's database carries the Features table built from TBTA's Sample export, so a new
-// Sample rebuilds every text, though Sample alone never makes a text buildable.
-const SOURCES_COMPANIONS = ['Sample']
-
 /**
  * Walks the migration pipeline's dependency graph for a given run date, resolving every task's
  * actual inputs (fresh vs. carried-forward latest) and deciding whether each needs to run at all,
@@ -44,7 +40,7 @@ export async function plan_migration(date: string): Promise<MigrationPlan> {
 	// Like the target-language projects below, each source text is its own task, so a text whose raw
 	// input didn't change keeps its prior output instead of riding along in another text's rebuild.
 	const sources_tasks = await Promise.all(
-		SOURCE_TEXTS.map(text => plan_rebuild_task({ id: `Sources_${text}`, family: 'Sources', input_names: [text], companion_names: SOURCES_COMPANIONS, date, hard_required: [] })),
+		SOURCE_TEXTS.map(text => plan_rebuild_task({ id: `Sources_${text}`, family: 'Sources', input_names: [text], date, hard_required: [] })),
 	)
 	// Each target-language project is its own independent task: unlike the old single shared
 	// Targets database, one project's migration no longer requires any other project (including
@@ -58,16 +54,14 @@ export async function plan_migration(date: string): Promise<MigrationPlan> {
 	return { date, tasks: [...sources_tasks, ...targets_tasks] }
 }
 
-async function plan_rebuild_task({ id, family, input_names, companion_names = [], date, hard_required }: {
+async function plan_rebuild_task({ id, family, input_names, date, hard_required }: {
 	id: TaskId
 	family: TaskFamily
 	input_names: string[]
-	// Inputs whose change rebuilds the task, but whose presence alone gives it nothing to build from.
-	companion_names?: string[]
 	date: string
 	hard_required: string[]
 }): Promise<PlannedTask> {
-	const resolved = await Promise.all([...input_names, ...companion_names].map(async name => ({ name, path: await resolve_dated_file({ dir: 'raw', prefix: name, date, ext: 'tbta.sqlite' }) })))
+	const resolved = await Promise.all(input_names.map(async name => ({ name, path: await resolve_dated_file({ dir: 'raw', prefix: name, date, ext: 'tbta.sqlite' }) })))
 
 	for (const name of hard_required) {
 		if (!resolved.find(r => r.name === name)?.path) {

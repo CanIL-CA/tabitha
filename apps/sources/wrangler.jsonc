@@ -79,6 +79,14 @@
 			// Shared with ontology; @tabitha/auth owns its schema (ADR 0027). Declared here so db:load builds
 			// Sources' own local copy. Production's is migrated once, from either app.
 			"migrations_dir": "node_modules/@tabitha/auth/migrations"
+		},
+		{
+			// Read only, for the feature definitions (docs/decisions/0029-feature-definitions-in-the-ontology.md).
+			// Ontology's migrations own its schema; migrations_dir lets db:load bring the local copy up to date.
+			"binding": "DB_Ontology",
+			"database_name": "Ontology_9494_2026-09-29",
+			"database_id": "a2f52867-bcbd-4477-af7e-ff702de3c5ef",
+			"migrations_dir": "../ontology/migrations/ontology"
 		}
 	],
 	// Anonymous feature-usage events -- see docs/decisions/0017-usage-analytics-engine.md for the
@@ -154,6 +162,12 @@
 				"binding": "DB_Auth",
 				"database_name": "Auth",
 				"database_id": "c547b234-05fd-4923-ab0e-689d993894ad"
+			},
+			// The Previews copy that ontology's Previews bind, so the two apps' Previews read the same definitions.
+			{
+				"binding": "DB_Ontology",
+				"database_name": "Ontology_9494_preview_2026-09-29",
+				"database_id": "ca205317-9f12-45c1-8e5b-bdae570f67b1"
 			}
 		]
 	}

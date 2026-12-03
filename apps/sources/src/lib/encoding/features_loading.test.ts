@@ -161,7 +161,7 @@ describe('transform_features_to_codes', () => {
 			verb_entity({ value: 'walk' }),
 		]
 
-		const result = await transform_features_to_codes({ db: fake_db(VERB_FEATURES), source_entities: entities })
+		const result = await transform_features_to_codes({ ontology_db: fake_db(VERB_FEATURES), source_entities: entities })
 
 		expect(result.map(({ value, feature_codes }) => ({ value, feature_codes }))).toEqual([
 			{ value: 'love', feature_codes: 'p.' },

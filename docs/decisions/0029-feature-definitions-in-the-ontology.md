@@ -23,7 +23,7 @@ The Ontology is already global and versioned, and it's how desktop TBTA gets upd
 - **Shape:** the one Sources uses today, one row per value: `category`, `feature`, `position` (the feature's place among its category's features, which is its character offset in an encoding, from 1), `code`, `value`, `example`. `Spare` placeholder features keep their rows, since they hold positions.
 - **Loading:** a D1 migration (`apps/ontology/migrations/ontology/0002_add_features.sql`) generated from TBTA's JSON by `bun run features:ontology` in `tools/databases`, which records the TBTA commit the data came from. Adding a table is a MINOR bump, to 4.1.0.
 - **Editing:** read-only in TaBiThA for now. TBTA still hardcodes some feature names and positions, so a change goes into the Ontology through a new migration, until that hardcoding is dealt with.
-- **Sources:** binds `DB_Ontology` (its Previews bind the Previews copy), with the features query in a small shared package so the SQL lives in one place. `Features` then leaves the text databases, and with it the Sources migration's dependency on `Sample`.
+- **Sources:** binds `DB_Ontology` (its Previews bind the Previews copy) and keeps the features query itself, since it's the only app that reads the table. The query moves to a shared package once a second reader needs it. `Features` then leaves the text databases, and with it the Sources migration's dependency on `Sample`.
 - **TBTA** (Dave's call and timing): its build can generate the embedded JSON from the Ontology backup, which makes the Ontology the single source without changing TBTA at runtime. Later, TBTA can read the definitions from `Ontology.sqlite` directly.
 
 ## Alternatives considered

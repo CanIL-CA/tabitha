@@ -27,7 +27,6 @@ describe('plan_migration', () => {
 	it('does a full build for every task on a first run (no prior outputs)', async () => {
 		const date = '2026-08-29'
 		touch(`Bible_${date}.tbta.sqlite`)
-		touch(`Sample_${date}.tbta.sqlite`)
 		touch(`English_${date}.tbta.sqlite`)
 		touch(`Sources_Complex_${date}.tabitha.sqlite`)
 
@@ -36,10 +35,10 @@ describe('plan_migration', () => {
 		const bible = plan.tasks.find(t => t.id === 'Sources_Bible')!
 		expect(bible.changed).toBe(true)
 		expect(bible.previous_output_file).toBeUndefined()
-		expect(bible.migrate_args).toEqual([`raw/Bible_${date}.tbta.sqlite`, `raw/Sample_${date}.tbta.sqlite`])
+		expect(bible.migrate_args).toEqual([`raw/Bible_${date}.tbta.sqlite`])
 		expect(bible.output_file).toBe(`raw/Sources_Bible_${date}.tabitha.sqlite`)
 
-		// Only the Bible has a raw file staged; Sample alone gives the other source texts nothing to build.
+		// Only the Bible has a raw file staged, so the other source texts have nothing to build.
 		for (const text of ['GrammarIntroduction', 'CommunityDevelopmentTexts'] as const) {
 			const task = plan.tasks.find(t => t.id === `Sources_${text}`)!
 			expect(task.changed).toBe(false)
@@ -80,7 +79,6 @@ describe('plan_migration', () => {
 	it('copies forward and reprocesses only the changed inputs when some (not all) changed', async () => {
 		const prior_date = '2026-08-01'
 		touch(`Bible_${prior_date}.tbta.sqlite`)
-		touch(`Sample_${prior_date}.tbta.sqlite`)
 		touch(`Sources_Bible_${prior_date}.tabitha.sqlite`)
 
 		const date = '2026-08-29'
@@ -94,7 +92,6 @@ describe('plan_migration', () => {
 		expect(bible.changed).toBe(true)
 		expect(bible.previous_output_file).toBe(`raw/Sources_Bible_${prior_date}.tabitha.sqlite`)
 		expect(bible.output_file).toBe(`raw/Sources_Bible_${date}.tabitha.sqlite`)
-		// Only the changed input is passed -- the Features built from Sample are left for copy-forward to preserve.
 		expect(bible.migrate_args).toEqual([`raw/Bible_${date}.tbta.sqlite`])
 	})
 
@@ -119,13 +116,12 @@ describe('plan_migration', () => {
 		expect(grammar.output_file).toBe(`raw/Sources_GrammarIntroduction_${prior_date}.tabitha.sqlite`)
 	})
 
-	it('rebuilds every source text from just the new Sample when only Sample changed', async () => {
+	it('leaves every source text alone when only a new Sample is staged', async () => {
 		const prior_date = '2026-08-01'
 		for (const text of ['Bible', 'GrammarIntroduction', 'CommunityDevelopmentTexts']) {
 			touch(`${text}_${prior_date}.tbta.sqlite`)
 			touch(`Sources_${text}_${prior_date}.tabitha.sqlite`)
 		}
-		touch(`Sample_${prior_date}.tbta.sqlite`)
 
 		const date = '2026-08-29'
 		touch(`Sample_${date}.tbta.sqlite`)
@@ -134,9 +130,8 @@ describe('plan_migration', () => {
 
 		for (const text of ['Bible', 'GrammarIntroduction', 'CommunityDevelopmentTexts'] as const) {
 			const task = plan.tasks.find(t => t.id === `Sources_${text}`)!
-			expect(task.changed).toBe(true)
-			expect(task.previous_output_file).toBe(`raw/Sources_${text}_${prior_date}.tabitha.sqlite`)
-			expect(task.migrate_args).toEqual([`raw/Sample_${date}.tbta.sqlite`])
+			expect(task.changed).toBe(false)
+			expect(task.output_file).toBe(`raw/Sources_${text}_${prior_date}.tabitha.sqlite`)
 		}
 	})
 

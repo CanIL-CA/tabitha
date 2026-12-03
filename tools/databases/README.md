@@ -9,7 +9,7 @@ This package contains the TBTA-to-TaBiThA ETL migration engine, reference datase
 | Database | Primary App | Description |
 | :--- | :--- | :--- |
 | **Ontology** | `apps/ontology` | Concepts, stems, glosses, grammatical categories, complexity hints, pending changes, and feature definitions ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)). The live D1 is the source of truth; this pipeline only rebuilds its examples ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)) |
-| **Sources** | `apps/sources` | One database per source text (`Sources_<text>`, per `SOURCE_TEXTS`: Bible, GrammarIntroduction, CommunityDevelopmentTexts), each with its verse records, semantic encodings and Features ([ADR 0028](../../docs/decisions/0028-per-text-sources-databases.md)) |
+| **Sources** | `apps/sources` | One database per source text (`Sources_<text>`, per `SOURCE_TEXTS`: Bible, GrammarIntroduction, CommunityDevelopmentTexts), each with its verse records and semantic encodings ([ADR 0028](../../docs/decisions/0028-per-text-sources-databases.md)) |
 | **Targets** | `apps/targets` | Target language grammars, lexical entries, translation texts, and inflectional forms |
 | **Auth** | `apps/ontology` | User profiles, permissions, and OAuth credentials |
 
@@ -94,15 +94,16 @@ bun run migrate:targets \
 
 #### Sources Migration (One Source Text)
 
-Builds one source text's database, named `Sources_<text>_<date>` for a `<text>` in `SOURCE_TEXTS` (`packages/domain/src/source.ts`). It takes that text's TBTA export, TBTA's `Sample` (which every text's `Features` table comes from), or both. The orchestrator passes only the inputs that changed, on top of a copy of the text's prior output:
+Builds one source text's database, named `Sources_<text>_<date>` for a `<text>` in `SOURCE_TEXTS` (`packages/domain/src/source.ts`). It takes that text's TBTA export, and the orchestrator runs it, on top of a copy of the text's prior output, only when that export changed:
 
 ```bash
 cd tools/databases
 bun run migrate:sources \
   raw/GrammarIntroduction_YYYY-MM-DD.tbta.sqlite \
-  raw/Sample_YYYY-MM-DD.tbta.sqlite \
   raw/Sources_GrammarIntroduction_YYYY-MM-DD.tabitha.sqlite
 ```
+
+A text's database has no `Features` table: Sources reads the feature definitions from the Ontology ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)), and a run drops the copy that older outputs carried.
 
 Verse status (`data/status/`) covers only the Bible, so only `Sources_Bible` gets it. The other texts get an empty `ChapterStatus` table, which the app's status lookups still read. A run fails validation when a text's `Sources` table comes out empty.
 

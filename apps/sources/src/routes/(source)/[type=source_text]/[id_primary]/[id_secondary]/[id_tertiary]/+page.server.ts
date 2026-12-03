@@ -8,7 +8,7 @@ import * as workers from 'cloudflare:workers'
 import type { PageServerLoad } from './$types'
 import type { PageData } from '#lib/types.js'
 
-export async function load({ locals: { db }, parent }: Parameters<PageServerLoad>[0]) {
+export async function load({ locals: { db, ontology_db }, parent }: Parameters<PageServerLoad>[0]) {
 	// workerd provides waitUntil; this app's cloudflare:workers types don't declare it yet.
 	const { waitUntil } = workers as { waitUntil?: (promise: Promise<unknown>) => void }
 	if (workers.env.GENERATOR) waitUntil?.(warm_generator({ generator: workers.env.GENERATOR }))
@@ -19,7 +19,7 @@ export async function load({ locals: { db }, parent }: Parameters<PageServerLoad
 	// the source is already confirmed to exist by the layout loader
 	const source = (await get_source_data({ db, ...reference }))!
 
-	const transformed_semantic_encoding = await transform_semantic_encoding({ db, semantic_encoding: source.semantic_encoding })
+	const transformed_semantic_encoding = await transform_semantic_encoding({ ontology_db, semantic_encoding: source.semantic_encoding })
 	const parsed_semantic_encoding = structure_semantic_encoding(transformed_semantic_encoding)
 	const noun_list = build_noun_list_rows({ source_entities: parsed_semantic_encoding })
 	const ontology_senses = await load_ontology_senses(parsed_semantic_encoding)

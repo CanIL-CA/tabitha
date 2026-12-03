@@ -10,7 +10,7 @@ import type { RequestHandler } from './$types'
 
 const ontology_client = create_ontology_client({ base_url: PUBLIC_ONTOLOGY_API_HOST, cache: true })
 
-export async function GET({ locals: { db }, params: { type, id_primary, id_secondary, id_tertiary }, url: { searchParams } }: Parameters<RequestHandler>[0]) {
+export async function GET({ locals: { db, ontology_db }, params: { type, id_primary, id_secondary, id_tertiary }, url: { searchParams } }: Parameters<RequestHandler>[0]) {
 	const include_glosses = searchParams.get('glosses') === 'true'
 
 	const reference: Reference = { type, id_primary, id_secondary, id_tertiary }
@@ -20,7 +20,7 @@ export async function GET({ locals: { db }, params: { type, id_primary, id_secon
 		error(404, 'Unknown source reference.')
 	}
 	
-	const encoding = await transform_semantic_encoding({ db, semantic_encoding: source.semantic_encoding })
+	const encoding = await transform_semantic_encoding({ ontology_db, semantic_encoding: source.semantic_encoding })
 	const simple_encoding = simplify_encoding(encoding)
 
 	if (include_glosses) {

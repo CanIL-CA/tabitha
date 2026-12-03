@@ -13,6 +13,8 @@ declare global {
 			db: D1DatabaseSession
 			source_db: (text: SourceText) => D1DatabaseSession
 			db_auth: D1DatabaseSession
+			// Read only: the feature definitions (docs/decisions/0029-feature-definitions-in-the-ontology.md)
+			ontology_db: D1DatabaseSession
 			user: SourcesUser | undefined
 		}
 		// interface PageData {}
