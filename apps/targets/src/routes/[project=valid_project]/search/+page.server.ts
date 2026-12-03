@@ -8,7 +8,7 @@ import { MODE } from '#lib/search/modes.js'
 import { record_usage_event, type SearchEvent } from '@tabitha/usage'
 import type { PageServerLoad } from './$types'
 import type { ReturnTo } from '#lib/types.js'
-import type { TargetProject } from '@tabitha/types'
+import type { TargetProject } from '@tabitha/domain/target'
 
 export async function load({ url: { searchParams }, params: { project }, locals: { db } }: Parameters<PageServerLoad>[0]) {
 	// the valid_project route matcher has already checked this against TARGET_PROJECTS

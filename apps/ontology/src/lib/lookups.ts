@@ -1,5 +1,4 @@
-import { BIBLE_BOOKS } from '@tabitha/types/patterns'
-import type { Book, PartOfSpeech } from '@tabitha/types'
+import type { PartOfSpeech } from '@tabitha/types'
 
 // Verb categorizations in the database '[Aa_][Bb_][Cc_][Dd_][Ee_][Ff_][Gg_][Hh_][Ii_]'
 // DisplayOntologyDlg.cppL1010
@@ -146,55 +145,6 @@ export const default_categories: Partial<Record<PartOfSpeech, string[]>> = {
 	Adverb: usage_info.Adverb?.map((v, i) => i === 0 ? `always ${v}` : `never ${v}`) ?? [],
 	Conjunction: usage_info.Conjunction?.map(v => `never ${v}`) ?? [],
 }
-
-/**
- * ReferenceUtils.cpp CReferenceUtils::GetBookNumber
- */
-const grammar_introduction_books: Book = {
-	1: 'Nouns',
-	2: 'Verbs',
-	3: 'Adjectives',
-	4: 'Adverbs',
-	5: 'Adpositions',
-	6: 'Pronouns',
-	7: 'Noun_Phrases',
-	8: 'Clauses',
-	9: 'Discourse',
-	10: 'Theta_Grids',
-}
-
-/**
- * ReferenceUtils.cpp CReferenceUtils::GetBookNumber
- */
-const community_development_text_books: Book = {
-	1: 'Infected Eye',
-	2: "Kande's Story",
-	3: 'Avian Influenza',
-}
-
-/**
- * Map lookup for the source and book of a reference.
- *
- * As of Nov 2023, the Ontology data looked like this:
- * | source | count 	|
- * |--------|--------|
- * |	3		|	6		| "Missions Documents"
- * |	4		|	1087	| "Bible"
- * |	6		|	57		| "Grammar Introduction"
- * |	7		|	75		| "Community Development Texts"
- *
- * ReferenceUtils.cpp CReferenceUtils::GetSourceTextName
- */
-export const sources = new Map<string, Book>([
-	['Hebrew Old Testament', {}],
-	['Greek New Testament', {}],
-	['Greek Grammar Introduction', {}],
-	['Missions Documents', {}],
-	['Bible', BIBLE_BOOKS],
-	['Video Subtitles', {}],
-	['Grammar Introduction', grammar_introduction_books],
-	['Community Development Texts', community_development_text_books],
-])
 
 export const levels = new Map<string, string>([
 	['0', 'Semantic Primitive'],

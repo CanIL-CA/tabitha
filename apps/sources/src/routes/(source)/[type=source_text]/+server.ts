@@ -1,7 +1,8 @@
-import { get_primary_ids_in_order } from '#lib/data/navigation.js'
+import { list_primary_ids } from '@tabitha/domain/source'
 import type { RequestHandler } from './$types'
+import type { PrimaryId } from '@tabitha/types'
 
-export async function GET({ locals: { db }, params: { type } }: Parameters<RequestHandler>[0]) {
-	const results = await get_primary_ids_in_order({ db, type })
+export async function GET({ params: { type } }: Parameters<RequestHandler>[0]) {
+	const results = list_primary_ids(type).map<PrimaryId>(id_primary => ({ id_primary }))
 	return Response.json(results)
 }

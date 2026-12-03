@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
-import type { Reference, SourceText } from '@tabitha/types'
+import type { Reference } from '@tabitha/types'
+import type { SourceText } from '@tabitha/domain'
 import { lookup_by_source_text } from './by_source_text'
 
 // A fake database is just the text it holds, so a lookup's answer shows which database answered

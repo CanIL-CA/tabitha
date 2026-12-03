@@ -2,7 +2,7 @@ import { error, redirect } from '@sveltejs/kit'
 import { env } from 'cloudflare:workers'
 import { record_usage_event, type SearchEvent } from '@tabitha/usage'
 import { search_phase_1 } from '#lib/data/phase_1_search.js'
-import { is_reference_query, parse_reference } from '#lib/data/ref_parser.js'
+import { is_reference_query, parse_reference } from '@tabitha/domain/reference'
 import type { PageServerLoad } from './$types'
 
 export async function load({ locals: { source_db }, url: { searchParams } }: Parameters<PageServerLoad>[0]) {

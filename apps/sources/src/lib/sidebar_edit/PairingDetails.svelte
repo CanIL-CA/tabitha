@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ConceptDialog from '#lib/ConceptDialog.svelte'
 	import ConceptDetails from '#lib/sidebar/ConceptDetails.svelte'
-	import { IS_CARDINAL_NUMBER } from '@tabitha/types/patterns'
+	import { IS_CARDINAL_NUMBER } from '@tabitha/domain/patterns'
 	import { get_edit_history } from '#lib/edit/history.svelte.js'
 	import { get_selected_entity } from '#lib/data/selected_entity.svelte.js'
 	import { get_ontology_senses } from '#lib/data/ontology_senses_context.svelte.js'

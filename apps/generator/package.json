@@ -23,6 +23,9 @@
 		"test": "bun run test:unit",
 		"test:unit": "vitest run src && bun test scripts"
 	},
+	"dependencies": {
+		"@tabitha/domain": "workspace:*"
+	},
 	"devDependencies": {
 		"@cloudflare/workers-types": "^5.20261129.1",
 		"@tabitha/eslint-config": "workspace:*",

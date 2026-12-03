@@ -18,7 +18,7 @@ const NAME_IN_ARCHIVE = { [ENGINE_JS]: 'BrowserTest.js', [ENGINE_WASM]: 'Browser
 const GZIPPED_FOR_BROWSERS = [ENGINE_WASM, ONTOLOGY_DB, LANGUAGE_DB]
 // Records what engine/ was fetched from, so an unchanged build doesn't download it all again.
 const FETCHED_FROM_FILE = join(ENGINE_DIR, 'fetched_from.json')
-const SAMPLE_VERSE = { audience: 1, book: 1, chapter: 1, verse: 1, segment: 'last', previous_encoding: '' } as const
+const SAMPLE_VERSE = { audience: 1, source: 4, book: 1, chapter: 1, verse: 1, segment: 'last', previous_encoding: '' } as const
 const ROLLBACK_JOURNAL = 1
 
 type EngineSource = { engine_archive_url: string, data_url: string, language_file: string }

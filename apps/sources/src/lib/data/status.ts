@@ -9,6 +9,8 @@ import type {
 	SourceStatusResult,
 } from '@tabitha/types'
 
+export const STATUS_LIST: SourceStatus[] = ['Not Started', 'Initial Analysis in Progress', 'Initial Analysis Complete', 'Final Review in Progress', 'Ready to Translate']
+
 export async function get_all_book_statuses({ db, type }: { db: D1DatabaseSession, type: string }): Promise<PrimaryIdSourceStatusResult[]> {
 	const sql = `
 		SELECT status, id_primary

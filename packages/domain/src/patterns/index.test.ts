@@ -6,17 +6,12 @@ import {
 	normalize_wildcards,
 	parse_concept_sense,
 	parse_concept_key,
-	USFM_VERSE_MARKER_REGEX,
+	concepts_match,
 	strip_gloss_classifiers,
-	BIBLE_BOOKS,
-	USFM_BOOK_CODES,
-	BOOK_NAME_BY_USFM_CODE,
-	book_order_index,
 	clean_trailing_slash,
-	testament,
 } from './index'
 
-describe('@tabitha/types/patterns', () => {
+describe('@tabitha/domain/patterns', () => {
 	describe('JSONC patterns & helpers', () => {
 		test('strip_jsonc_comments handles single-line comments', () => {
 			const jsonc = '{\n  // Single line comment\n  "key": "value"\n}'
@@ -65,6 +60,14 @@ describe('@tabitha/types/patterns', () => {
 	})
 
 	describe('Ontology patterns & helpers', () => {
+		test('concepts_match compares stem, sense, and part of speech', () => {
+			const love = { stem: 'love', sense: 'A', part_of_speech: 'Verb' }
+			expect(concepts_match({ a: love, b: { ...love } })).toBe(true)
+			expect(concepts_match({ a: love, b: { ...love, stem: 'like' } })).toBe(false)
+			expect(concepts_match({ a: love, b: { ...love, sense: 'B' } })).toBe(false)
+			expect(concepts_match({ a: love, b: { ...love, part_of_speech: 'Noun' } })).toBe(false)
+		})
+
 		test('CONCEPT_SENSE_REGEX matches valid concept-sense strings', () => {
 			expect(CONCEPT_SENSE_REGEX.test('love-A')).toBe(true)
 			expect(CONCEPT_SENSE_REGEX.test('grace-B')).toBe(true)
@@ -118,71 +121,6 @@ describe('@tabitha/types/patterns', () => {
 			expect(strip_gloss_classifiers('(LDV) ancient')).toBe('ancient')
 			expect(strip_gloss_classifiers('(inexplicable) unknown token')).toBe('unknown token')
 			expect(strip_gloss_classifiers('regular gloss')).toBe('regular gloss')
-		})
-	})
-
-	describe('Scripture patterns & helpers', () => {
-		test('USFM_VERSE_MARKER_REGEX matches verse tokens', () => {
-			const text = '\\c 1 \\v 1 In the beginning \\v 2 was the Word'
-			const matches = text.match(USFM_VERSE_MARKER_REGEX)
-			expect(matches).toEqual(['\\v 1', '\\v 2'])
-		})
-
-		test('BIBLE_BOOKS maps book numbers to canonical book names', () => {
-			expect(BIBLE_BOOKS[1]).toBe('Genesis')
-			expect(BIBLE_BOOKS[9]).toBe('1 Samuel')
-			expect(BIBLE_BOOKS[40]).toBe('Matthew')
-			expect(BIBLE_BOOKS[66]).toBe('Revelation')
-			expect(Object.keys(BIBLE_BOOKS)).toHaveLength(66)
-		})
-
-		test('book_order_index sorts references in canonical Bible order, not alphabetically', () => {
-			const refs = [
-				{ reference: { id_primary: 'John' } },
-				{ reference: { id_primary: 'Genesis' } },
-				{ reference: { id_primary: 'Amos' } },
-			]
-			expect(refs.toSorted((a, b) => book_order_index(a) - book_order_index(b)).map(r => r.reference.id_primary))
-				.toEqual(['Genesis', 'Amos', 'John'])
-		})
-
-		test('testament classifies canonical books as Old or New Testament', () => {
-			expect(testament('Genesis')).toBe('Old Testament')
-			expect(testament('Malachi')).toBe('Old Testament')
-			expect(testament('Matthew')).toBe('New Testament')
-			expect(testament('Revelation')).toBe('New Testament')
-		})
-
-		test('testament returns undefined for non-canonical book names', () => {
-			expect(testament('Infected Eye')).toBeUndefined()
-			expect(testament('')).toBeUndefined()
-		})
-
-		test('USFM_BOOK_CODES maps canonical book names to USFM codes', () => {
-			expect(USFM_BOOK_CODES['Genesis']).toBe('GEN')
-			expect(USFM_BOOK_CODES['Matthew']).toBe('MAT')
-			expect(USFM_BOOK_CODES['Revelation']).toBe('REV')
-			expect(Object.keys(USFM_BOOK_CODES)).toHaveLength(66)
-		})
-
-		// Guards against the two book-name lists drifting apart. A key that isn't a canonical
-		// BIBLE_BOOKS name looks harmless but silently resolves to `undefined` at every call
-		// site -- which is exactly what the 'Song of Songs' spelling used to do.
-		test('every USFM_BOOK_CODES key is a canonical BIBLE_BOOKS name', () => {
-			const canonical_names = Object.values(BIBLE_BOOKS)
-			expect(Object.keys(USFM_BOOK_CODES).toSorted()).toEqual(canonical_names.toSorted())
-		})
-
-		test('USFM_BOOK_CODES uses the Song of Solomon spelling our services resolve', () => {
-			expect(USFM_BOOK_CODES['Song of Solomon']).toBe('SNG')
-			expect(USFM_BOOK_CODES['Song of Songs']).toBeUndefined()
-		})
-
-		test('BOOK_NAME_BY_USFM_CODE round-trips every entry in USFM_BOOK_CODES', () => {
-			for (const [book_name, code] of Object.entries(USFM_BOOK_CODES)) {
-				expect(BOOK_NAME_BY_USFM_CODE[code]).toBe(book_name)
-			}
-			expect(Object.keys(BOOK_NAME_BY_USFM_CODE)).toHaveLength(66)
 		})
 	})
 

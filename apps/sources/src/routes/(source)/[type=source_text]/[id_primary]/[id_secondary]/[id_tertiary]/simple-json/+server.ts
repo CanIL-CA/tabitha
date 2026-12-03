@@ -1,7 +1,7 @@
 import { get_source_data } from '#lib/data/read.js'
 import { transform_semantic_encoding } from '#lib/encoding/semantic_encoding.js'
 import { simplify_encoding } from '#lib/encoding/simplify.js'
-import { strip_gloss_classifiers } from '@tabitha/types/patterns'
+import { strip_gloss_classifiers } from '@tabitha/domain/patterns'
 import { create_ontology_client } from '@tabitha/api-client'
 import { error } from '@sveltejs/kit'
 import { PUBLIC_ONTOLOGY_API_HOST } from '$app/env/public'

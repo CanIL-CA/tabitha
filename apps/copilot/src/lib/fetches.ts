@@ -2,6 +2,7 @@ import { PUBLIC_SOURCES_API_HOST, PUBLIC_TARGETS_API_HOST } from '$app/env/publi
 import { create_sources_client, create_targets_client } from '@tabitha/api-client'
 import { BRIEF_HEADINGS_ENGLISH } from './lookups'
 import { read_ndjson_stream } from './ndjson'
+import { PREFERRED_AUDIENCE, type TargetProject } from '@tabitha/domain/target'
 import type { Reference, SourceSimpleJsonResult, TargetTextData, VerseReference } from '@tabitha/types'
 import type { CopilotBriefHeadingsResult, CopilotResult } from '@tabitha/types/copilot'
 import type { CopilotSettings, CopilotStep, CopilotStreamLine, ChapterReference } from '#lib/types.js'
@@ -13,8 +14,8 @@ export async function fetch_encoding(reference: VerseReference): Promise<SourceS
 	return sources_client.get_simplified_json({ ref: verse_to_source_ref(reference), include_glosses: true })
 }
 
-export async function fetch_target_text({ reference, project, preferred_audience }: { reference: VerseReference, project: string, preferred_audience: string }): Promise<TargetTextData | null> {
-	return targets_client.get_target_text({ ref: verse_to_source_ref(reference), project, preferred_audience })
+export async function fetch_target_text({ reference, project }: { reference: VerseReference, project: string }): Promise<TargetTextData | null> {
+	return targets_client.get_target_text({ ref: verse_to_source_ref(reference), project, preferred_audience: PREFERRED_AUDIENCE[project as TargetProject] })
 }
 
 export async function fetch_chapters_for_book({ book }: Pick<ChapterReference, 'book'>): Promise<number | null> {

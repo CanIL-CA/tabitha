@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { status_list } from '#lib/data/lookups.js'
+	import { STATUS_LIST } from '#lib/data/status.js'
 	import EncodingStatus from '#lib/EncodingStatus.svelte'
 	import Icon from '@iconify/svelte'
 
@@ -22,7 +22,7 @@
 	Status
 	<select bind:value={selected_status} class="select">
 		<option value="All" selected>All</option>
-		{#each status_list.toReversed() as status}
+		{#each STATUS_LIST.toReversed() as status}
 			<option value={status}>{status}</option>
 		{/each}
 	</select>

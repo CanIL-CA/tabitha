@@ -14,10 +14,10 @@ import { stale_status_csvs, stale_status_message } from './sources/status_freshn
 import { load_state, mark_done, clear_state } from './state'
 import { assert_pinned_release_is_latest, tbta_utils_binary, to_sources_complex } from './tbta_utils'
 import { validate_migration_output, type ValidationConfig } from './validate'
+import { PREFERRED_AUDIENCE } from '@tabitha/domain/target'
 
 const log = create_logger('Orchestrator')
 
-const AUDIENCE_NAME = 'Unchurched Adults'
 // Sources_Complex is a per-run generated artifact tightly date-locked to this run's other outputs,
 // not an independently-versioned raw input -- so it's always staged fresh and excluded from the
 // unchanged-content check.
@@ -292,7 +292,7 @@ async function run_tbta_utils(working_dir: string) {
 	if (cci_needed) {
 		log.step('Running tbta-utils bulk-generate up to Complex Concept Insertion (this processes the full Bible and can take ~10 minutes)...')
 		const bulk_generated = `${run_dir}/bulk-generate.sqlite`
-		await $`${tbta_utils} bulk-generate --language English.sqlite --audience-name ${AUDIENCE_NAME} --quit-after ComplexConceptInsertion --output-path ${bulk_generated}`.cwd(run_dir)
+		await $`${tbta_utils} bulk-generate --language English.sqlite --audience-name ${PREFERRED_AUDIENCE['English']} --quit-after ComplexConceptInsertion --output-path ${bulk_generated}`.cwd(run_dir)
 		to_sources_complex({ bulk_generated, sources_complex: `${working_dir}/Sources_Complex.sqlite` })
 		await assert_complete_cci(`${working_dir}/Sources_Complex.sqlite`)
 	} else {

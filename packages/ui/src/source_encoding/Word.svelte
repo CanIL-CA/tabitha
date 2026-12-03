@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Features from './Features.svelte'
 	import Concept from './Concept.svelte'
-	import { concepts_match } from '@tabitha/types/patterns'
+	import { concepts_match } from '@tabitha/domain/patterns'
 	import type { ConceptKey, SourceEntity } from '@tabitha/types'
 
 	type Props = {

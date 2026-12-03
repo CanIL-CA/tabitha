@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { PUBLIC_SOURCES_API_HOST } from '$app/env/public'
 import { build_filter_options, build_search_regex, filter_search_results, get_sources_url } from './helpers'
-import { book_order_index } from '@tabitha/types/patterns'
+import { compare_by_reference } from '@tabitha/domain'
 import type { TargetTextResult } from '@tabitha/types'
 
 const mockRealWorldResults: TargetTextResult[] = [
 	{
-		reference: { type: 'verse', id_primary: '1 Samuel', id_secondary: '21', id_tertiary: '1' },
+		reference: { type: 'Bible', id_primary: '1 Samuel', id_secondary: '2', id_tertiary: '1' },
 		texts: [
 			{ audience: 'Churched Adults', text: 'David went to Nob to meet Ahimelech the priest.' },
 			{ audience: 'Unchurched Adults', text: 'David went to Nob to meet Ahimelech the priest. When Ahimelech saw David, he was afraid.' },
 		],
 	},
 	{
-		reference: { type: 'verse', id_primary: 'Ruth', id_secondary: '4', id_tertiary: '17' },
+		reference: { type: 'Bible', id_primary: 'Ruth', id_secondary: '4', id_tertiary: '17' },
 		texts: [
 			{ audience: 'Churched Adults', text: 'The women named the child Obed. Obed became the father of Jesse, who was the father of David.' },
 		],
@@ -22,7 +22,7 @@ const mockRealWorldResults: TargetTextResult[] = [
 
 describe('search helpers', () => {
 	it('sorts results by canonical Bible book order', () => {
-		const sorted = mockRealWorldResults.slice().sort((a, b) => book_order_index(a) - book_order_index(b))
+		const sorted = mockRealWorldResults.slice().sort(compare_by_reference)
 		expect(sorted[0].reference.id_primary).toBe('Ruth')
 		expect(sorted[1].reference.id_primary).toBe('1 Samuel')
 	})

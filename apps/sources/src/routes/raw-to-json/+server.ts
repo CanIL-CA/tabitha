@@ -1,6 +1,6 @@
-import { FEATURES_SOURCE_TEXT } from '#lib/encoding/features.js'
 import { transform_semantic_encoding, transform_target_encoding } from '#lib/encoding/semantic_encoding.js'
 import { simplify_encoding } from '#lib/encoding/simplify.js'
+import { DEFAULT_SOURCE_TEXT } from '@tabitha/domain'
 import type { RequestHandler } from './$types'
 import type { EncodingEntity } from '@tabitha/types'
 
@@ -8,7 +8,7 @@ export async function GET({ locals: { source_db }, url: { searchParams } }: Para
 	const raw_encoding = searchParams.get('raw_encoding') ?? ''
 	const simple = searchParams.get('simple') === 'true'
 	const project = searchParams.get('project') ?? ''
-	const db = source_db(FEATURES_SOURCE_TEXT)
+	const db = source_db(DEFAULT_SOURCE_TEXT)
 	
 	const is_target = raw_encoding.includes('~\\z1')
 	const parsed_encoding: EncodingEntity[] = is_target

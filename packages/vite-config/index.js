@@ -67,7 +67,7 @@ export function create_app_vite_config({
 			...server,
 		},
 		ssr: {
-			noExternal: ['@tabitha/types', '@tabitha/api-client', '@tabitha/ui'],
+			noExternal: ['@tabitha/types', '@tabitha/domain', '@tabitha/api-client', '@tabitha/ui'],
 			...ssr,
 		},
 		// @ts-ignore - Vitest inline test configuration

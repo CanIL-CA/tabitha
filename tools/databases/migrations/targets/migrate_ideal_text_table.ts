@@ -5,6 +5,7 @@ const log = create_logger('Targets migration')
 import { Glob } from 'bun'
 import OfficeParser, { type OfficeContentNode } from 'officeparser'
 import { join, basename, extname } from 'path'
+import { PREFERRED_AUDIENCE, type TargetProject } from '@tabitha/domain/target'
 
 export async function migrate_ideal_text_table({ project, targets_db, dir }: {
 	project: string
@@ -76,13 +77,6 @@ type VerseTextData = {
 	text: string
 }
 
-const default_audiences: Record<string, string> = {
-	'English': 'Unchurched Adults',
-	'Indonesian': 'Unchurched Adults',
-	'Swahili': 'All Helps',
-	'Tagalog': 'Unchurched Adults',
-}
-
 const title_tags: Record<string, string> = {
 	'English': 'Title:',
 	'Indonesian': 'Judul:',
@@ -116,7 +110,7 @@ async function get_ideal_texts({ project, texts_dir }: {
 			book,
 			chapter: t.chapter,
 			verse: t.verse,
-			audience: audience || default_audiences[project] || '',
+			audience: audience || PREFERRED_AUDIENCE[project as TargetProject] || '',
 			text: t.text.replace('Title:', title_tags[project] || 'Title:'),
 		})))
 	}

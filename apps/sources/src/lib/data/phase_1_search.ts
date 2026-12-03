@@ -1,7 +1,7 @@
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
-import { book_order_index } from '@tabitha/types/patterns'
 import type { SourceStatus } from '@tabitha/types'
 import type { Phase1SearchResults, MatchSegment } from '#lib/types.js'
+import { compare_by_reference } from '@tabitha/domain/reference'
 
 /**
  * Common words can match most of the Bible; beyond this many hits a list stops being useful to
@@ -110,10 +110,7 @@ export async function search_phase_1({ db, q }: { db: D1DatabaseSession, q: stri
 			status: row.status || 'Not Started',
 			segments: to_match_segments({ text: row.phase_1_encoding, terms }),
 		}))
-		.sort((a, b) =>
-			book_order_index(a) - book_order_index(b)
-			|| Number(a.reference.id_secondary) - Number(b.reference.id_secondary)
-			|| Number(a.reference.id_tertiary) - Number(b.reference.id_tertiary))
+		.sort(compare_by_reference)
 
 	return {
 		terms,

@@ -4,7 +4,7 @@ import { create_cors_handle } from '@tabitha/cors'
 import { with_timeout } from '@tabitha/d1'
 import { noindex_handle } from '@tabitha/noindex'
 import { create_rate_limit_handle } from '@tabitha/rate-limit'
-import type { TargetProject } from '@tabitha/types/target'
+import type { TargetProject } from '@tabitha/domain/target'
 import { sequence, type Handle } from '@sveltejs/kit/hooks'
 import { env } from 'cloudflare:workers'
 

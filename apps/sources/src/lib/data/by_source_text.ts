@@ -1,5 +1,6 @@
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
-import { find_source_text, type Reference, type SourceText } from '@tabitha/types'
+import type { Reference } from '@tabitha/types'
+import { find_source_text, type SourceText } from '@tabitha/domain'
 
 /**
  * Runs `lookup` once per source text on that text's own database, over just its references, and

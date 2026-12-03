@@ -2,7 +2,7 @@
 	import { SvelteMap } from 'svelte/reactivity'
 	import { fade } from 'svelte/transition'
 	import { derive_filters } from '.'
-	import { testament } from '@tabitha/types/patterns'
+	import { get_grouping } from '@tabitha/domain/source'
 	import BibleFilter from './BibleFilter.svelte'
 	import Filter from './Filter.svelte'
 	import { filter_description } from './filter_descriptions'
@@ -39,7 +39,7 @@
 				if (option === 'Any') continue
 				if (example.context[name] === option) continue
 				if (example.reference.id_primary === option) continue
-				if (testament(example.reference.id_primary) === option) continue
+				if (get_grouping(example.reference) === option) continue
 				if (option === 'Present' && example.context[name]) continue
 				if (option === 'Not present' && !example.context[name]) continue
 				return false

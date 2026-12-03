@@ -2,7 +2,7 @@ import { $ } from 'bun'
 import { existsSync } from 'fs'
 import { unlink } from 'fs/promises'
 import { join } from 'path'
-import { strip_jsonc_comments } from '@tabitha/types/patterns'
+import { strip_jsonc_comments } from '@tabitha/domain/patterns'
 
 /**
  * The live Ontology D1 is the single source of truth (docs/decisions/0025-ontology-d1-single-source-of-truth.md):

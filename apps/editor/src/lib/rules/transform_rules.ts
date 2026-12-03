@@ -1,7 +1,7 @@
 import { add_tag_to_token, TOKEN_TYPE } from '#lib/token.js'
 import { create_context_filter, create_token_filter, create_token_transform, create_token_transforms, from_built_in_rule, simple_rule_action } from './rules_parser'
 import { find_alternate_coordinate_position, find_coordinate_position, is_coordinatable } from './coordination'
-import { IS_CARDINAL_NUMBER } from '@tabitha/types/patterns'
+import { IS_CARDINAL_NUMBER } from '@tabitha/domain/patterns'
 import type { Token, Tag } from '#lib/types.js'
 import type {
 	BuiltInRule,

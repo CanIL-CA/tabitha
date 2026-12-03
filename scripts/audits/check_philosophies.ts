@@ -108,6 +108,7 @@ async function audit_codebase() {
 		join(root_dir, 'packages/ui/src'),
 		join(root_dir, 'packages/api-client/src'),
 		join(root_dir, 'packages/types/src'),
+		join(root_dir, 'packages/domain/src'),
 	]
 
 	const all_files = (await Promise.all(search_dirs.map(get_source_files))).flat()

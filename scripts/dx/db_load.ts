@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { platform } from 'node:os'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { strip_jsonc_comments } from '@tabitha/types/patterns'
+import { strip_jsonc_comments } from '@tabitha/domain/patterns'
 import { LOCAL_D1_STATE_DIR, LOCAL_PERSIST_PATH, LOCAL_STATE_DIR } from '@tabitha/vite-config/local-state'
 import { resolve_workerd_hashes as resolve_workerd_hashes_impl } from './resolve_workerd_hashes.mjs'
 

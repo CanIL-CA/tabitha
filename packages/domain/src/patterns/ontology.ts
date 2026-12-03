@@ -1,4 +1,4 @@
-import type { ConceptKey, PartOfSpeech } from '../core'
+import type { ConceptKey, PartOfSpeech } from '@tabitha/types'
 
 /**
  * Matches linguistic concept-sense identifiers formatted as `<stem>-<SENSE_LETTER>`.

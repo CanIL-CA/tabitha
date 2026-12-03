@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parse_generate_request } from './generate_request'
 
-const RUTH_1_1 = { book: 8, chapter: 1, verse: 1, encoding: '~\\wd ~\\tg c-IDp00~\\lu {' }
+const RUTH_1_1 = { source: 4, book: 8, chapter: 1, verse: 1, encoding: '~\\wd ~\\tg c-IDp00~\\lu {' }
 
 describe('parse_generate_request', () => {
 	it('fills in the defaults for a minimal request', () => {

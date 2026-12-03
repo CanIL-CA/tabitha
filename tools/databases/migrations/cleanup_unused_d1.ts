@@ -13,7 +13,7 @@
 import { $ } from 'bun'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { strip_jsonc_comments } from '@tabitha/types/patterns'
+import { strip_jsonc_comments } from '@tabitha/domain/patterns'
 import { create_logger } from './log'
 
 const log = create_logger('D1 Cleanup')

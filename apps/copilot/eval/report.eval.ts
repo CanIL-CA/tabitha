@@ -2,7 +2,6 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, inject, test } from 'vitest'
 import { fetch_target_text } from '#lib/fetches.js'
-import { default_target_audience } from '#lib/lookups.js'
 import { EVAL_CASES, type EvalCase } from './cases'
 import { create_replay_fetch } from './cassette'
 import { compare_case, usage_totals, type UsageTotals } from './checks'
@@ -71,7 +70,7 @@ test('report', async () => {
 
 async function to_report_case({ eval_case, baseline_run, variant_run }: { eval_case: EvalCase, baseline_run: CaseRun, variant_run: CaseRun }): Promise<ReportCase> {
 	const { reference, settings } = eval_case
-	const english = await fetch_target_text({ reference, project: 'English', preferred_audience: default_target_audience['English'] })
+	const english = await fetch_target_text({ reference, project: 'English' })
 
 	return {
 		id: eval_case.id,

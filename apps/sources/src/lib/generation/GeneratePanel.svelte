@@ -2,7 +2,7 @@
 	import { browser_engine } from '#lib/generation/browser_engine.svelte.js'
 	import type { VerseGeneration } from '#lib/generation/verse_generation.js'
 	import Icon from '@iconify/svelte'
-	import { AUDIENCES } from '@tabitha/generator/engine'
+	import { audience_number, AUDIENCES_BY_PROJECT } from '@tabitha/domain/target'
 
 	let { generate_url, generation }: { generate_url: string, generation: VerseGeneration } = $props()
 
@@ -80,7 +80,8 @@
 				<label class="select select-sm w-auto">
 					<span class="label">Audience</span>
 					<select bind:value={audience} disabled={generating}>
-						{#each AUDIENCES as { number, name } (number)}
+						{#each AUDIENCES_BY_PROJECT['English'] as name}
+							{@const number = audience_number({ project: 'English', name }) ?? -1}
 							<option value={number}>{number} · {name}</option>
 						{/each}
 					</select>

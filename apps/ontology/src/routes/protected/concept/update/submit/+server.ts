@@ -2,7 +2,7 @@ import { apply_change_directly, edit_suggested_change, get_and_validate_change, 
 import { error } from '@sveltejs/kit'
 import type { RequestHandler } from './$types'
 import type { ConceptSubmission } from '#lib/types.js'
-import { concepts_match } from '@tabitha/types/patterns'
+import { concepts_match } from '@tabitha/domain/patterns'
 
 export async function POST({ request, locals }: Parameters<RequestHandler>[0]) {
 	const { change_id, ...data }: ConceptSubmission = await request.json()

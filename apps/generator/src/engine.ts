@@ -23,21 +23,8 @@ export const SEGMENTS = {
 
 export type Segment = keyof typeof SEGMENTS
 
-// TBTA's audiences for English, in the order of the English database's Properties.Audiences. The
-// number is what the engine takes; the name is how TBTA's own screens show it.
-export const AUDIENCES = [
-	{ number: 1, name: 'Churched Adults' },
-	{ number: 2, name: 'Unchurched Adults' },
-	{ number: 3, name: 'Unchurched Adults with Equivalent Statements' },
-	{ number: 4, name: 'Unchurched Children' },
-	{ number: 5, name: 'Literal - no implicit info' },
-]
-
-export const AUDIENCE_NUMBERS = AUDIENCES.map(audience => audience.number)
-
 // The engine's browser build opens every database under this folder (TBTA_BROWSER in TbtaLib).
 const DATA_DIR = '/persist'
-const BIBLE_SOURCE_TEXT = 4
 
 export function load_engine({ create_engine, wasm_module, databases, log }: {
 	create_engine: CreateEngine
@@ -62,10 +49,11 @@ export function load_engine({ create_engine, wasm_module, databases, log }: {
 	return create_engine(module_arg)
 }
 
-export function generate_verse({ engine, language, audience, book, chapter, verse, segment, encoding, previous_encoding }: {
+export function generate_verse({ engine, language, audience, source, book, chapter, verse, segment, encoding, previous_encoding }: {
 	engine: EngineModule
 	language: string
 	audience: number
+	source: number
 	book: number
 	chapter: number
 	verse: number
@@ -75,7 +63,7 @@ export function generate_verse({ engine, language, audience, book, chapter, vers
 }) {
 	const pointer = engine.ccall('GenerateVerseFromEncoding', 'number',
 		['string', 'number', 'number', 'number', 'number', 'number', 'number', 'string', 'string'],
-		[language, audience, BIBLE_SOURCE_TEXT, book, chapter, verse, SEGMENTS[segment], encoding, previous_encoding])
+		[language, audience, source, book, chapter, verse, SEGMENTS[segment], encoding, previous_encoding])
 	const text = engine.UTF8ToString(pointer)
 	engine._free(pointer)
 	return text.trim()

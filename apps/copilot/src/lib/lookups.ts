@@ -57,13 +57,6 @@ export const lwc_info: Record<string, LwcInfo> = {
 	},
 }
 
-export const default_target_audience: Record<string, string> = {
-	'English': 'Unchurched Adults',
-	'Indonesian': 'Unchurched Adults',
-	'Swahili': 'All Helps',
-	'Tagalog': 'Unchurched Adults',
-}
-
 type MttLevelInfo = {
 	code: string
 }

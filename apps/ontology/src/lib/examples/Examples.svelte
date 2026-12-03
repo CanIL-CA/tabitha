@@ -4,7 +4,7 @@
 	import { fade } from 'svelte/transition'
 	import Icon from '@iconify/svelte'
 	import { ExampleSummary, Filters, get_examples, SourceData, TargetData } from '#lib/examples/index.js'
-	import { book_order_index } from '@tabitha/types/patterns'
+	import { compare_by_reference } from '@tabitha/domain'
 	import type { Concept } from '#lib/types.js'
 	import type { ConceptKey, ConceptExample, PartOfSpeech } from '@tabitha/types'
 
@@ -22,7 +22,7 @@
 	let all_examples = $state<ConceptExample[]>([])
 	let filtered_examples = $state<ConceptExample[]>([])
 	let displayed_examples = $derived(
-		filtered_examples.toSorted((a, b) => book_order_index(a) - book_order_index(b)).slice(0, MAX_EXAMPLES_DISPLAYED),
+		filtered_examples.toSorted(compare_by_reference).slice(0, MAX_EXAMPLES_DISPLAYED),
 	)
 
 	async function load_examples() {

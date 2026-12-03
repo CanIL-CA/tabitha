@@ -20,10 +20,10 @@ const CORPUS: Reference[] = [
 	'Bible/Matthew/1/2',
 	'Bible/Revelation/22/1',
 	'Bible/Revelation/22/2',
-	'Grammar Introduction/Nouns/1/1',
-	'Grammar Introduction/Nouns/3/5',
-	'Grammar Introduction/Verbs/1/1',
-	'Grammar Introduction/Adjectives/1/1',
+	'GrammarIntroduction/Nouns/1/1',
+	'GrammarIntroduction/Nouns/3/5',
+	'GrammarIntroduction/Verbs/1/1',
+	'GrammarIntroduction/Adjectives/1/1',
 ].map(verse)
 
 // The read layer is the database boundary, so it's replaced by one that answers from the corpus.
@@ -71,12 +71,12 @@ describe('get_previous_reference', () => {
 	})
 
 	it("crosses a primary-id boundary for a non-Bible type, in the order the type's ids are stored", async () => {
-		expect(await get_previous_reference(at('Grammar Introduction/Verbs/1/1')))
-			.toEqual(verse('Grammar Introduction/Nouns/3/5'))
+		expect(await get_previous_reference(at('GrammarIntroduction/Verbs/1/1')))
+			.toEqual(verse('GrammarIntroduction/Nouns/3/5'))
 	})
 
 	it('returns null at the first primary id of a non-Bible type', async () => {
-		expect(await get_previous_reference(at('Grammar Introduction/Nouns/1/1'))).toBeNull()
+		expect(await get_previous_reference(at('GrammarIntroduction/Nouns/1/1'))).toBeNull()
 	})
 })
 
@@ -98,11 +98,11 @@ describe('get_next_reference', () => {
 	})
 
 	it("crosses a primary-id boundary for a non-Bible type, in the order the type's ids are stored", async () => {
-		expect(await get_next_reference(at('Grammar Introduction/Nouns/3/5')))
-			.toEqual(verse('Grammar Introduction/Verbs/1/1'))
+		expect(await get_next_reference(at('GrammarIntroduction/Nouns/3/5')))
+			.toEqual(verse('GrammarIntroduction/Verbs/1/1'))
 	})
 
 	it('returns null at the last primary id of a non-Bible type', async () => {
-		expect(await get_next_reference(at('Grammar Introduction/Adjectives/1/1'))).toBeNull()
+		expect(await get_next_reference(at('GrammarIntroduction/Adjectives/1/1'))).toBeNull()
 	})
 })

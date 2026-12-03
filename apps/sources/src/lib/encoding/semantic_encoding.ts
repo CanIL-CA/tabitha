@@ -2,7 +2,7 @@ import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import { CATEGORY_ABBREVIATIONS, CATEGORY_CODE_LOOKUP, CATEGORY_NAME_LOOKUP, WORD_ENTITY_CATEGORIES } from './lookups'
 import { load_source_feature_map, load_target_feature_map, decode_features, encode_features } from './features'
 import { structure_entities } from './structured'
-import { IS_CARDINAL_NUMBER } from '@tabitha/types/patterns'
+import { IS_CARDINAL_NUMBER } from '@tabitha/domain/patterns'
 import type { SourceEntityCategory, SourceConceptData, SourceEntity, TargetEntity, PairingType, PartOfSpeech, EncodingEntityCategory } from '@tabitha/types'
 import type { PageSourceEntity } from '#lib/types.js'
 

@@ -1,5 +1,4 @@
 import { get_semantic_notes } from '#lib/server/semantic_notes.js'
-import { default_target_audience } from '#lib/lookups.js'
 import { fetch_encoding, fetch_target_text } from '#lib/fetches.js'
 import { extract_flags } from './flag_extraction/flag_extraction'
 import { drop_hidden_alternate_flags } from './flag_extraction/hidden_alternates'
@@ -19,14 +18,14 @@ export async function get_copilot_result({ reference, settings, ai }: { referenc
 		return error_result({ error: `Verse reference ${ref_display} does not exist.`, retryable: false })
 	}
 
-	const english = await fetch_target_text({ reference, project: 'English', preferred_audience: default_target_audience['English'] })
+	const english = await fetch_target_text({ reference, project: 'English' })
 	if (!english) {
 		return error_result({ error: 'There is no English text saved yet for this verse.', retryable: false })
 	}
 	const english_text = english.ideal || english.text
 
 	const lwc_text_result = settings.lwc !== 'English'
-		? await fetch_target_text({ reference, project: settings.lwc, preferred_audience: default_target_audience[settings.lwc] || 'Unchurched Adults' })
+		? await fetch_target_text({ reference, project: settings.lwc })
 		: english
 
 	if (!lwc_text_result) {
