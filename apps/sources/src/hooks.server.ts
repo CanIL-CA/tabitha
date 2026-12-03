@@ -49,6 +49,7 @@ const db_config_handle: Handle = async function db_config_handle({ event, resolv
 		event.locals.db = event.locals.source_db(text)
 	}
 	event.locals.db_auth = env.DB_Auth && with_timeout({ db: env.DB_Auth.withSession() })
+	event.locals.ontology_db = env.DB_Ontology && with_timeout({ db: env.DB_Ontology.withSession() })
 
 	return resolve(event)
 }

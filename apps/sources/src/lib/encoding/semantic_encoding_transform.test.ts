@@ -10,7 +10,7 @@ const FEATURES: DbFeature[] = [
 	{ category: 'Clause', position: 1, feature: 'Type', code: 'I', value: 'Independent' },
 ]
 
-const db = {
+const ontology_db = {
 	prepare: () => ({ all: async () => ({ results: FEATURES }) }),
 } as unknown as D1DatabaseSession
 
@@ -34,7 +34,7 @@ afterEach(() => {
 
 describe('transform_semantic_encoding', () => {
 	it("decodes a word's category, concept and features", async () => {
-		const [god] = await transform_semantic_encoding({ db, semantic_encoding: word({ tag: 'N-1A1s', value: 'God' }) })
+		const [god] = await transform_semantic_encoding({ ontology_db, semantic_encoding: word({ tag: 'N-1A1s', value: 'God' }) })
 
 		expect(god).toMatchObject({
 			category: 'Noun',
@@ -54,7 +54,7 @@ describe('transform_semantic_encoding', () => {
 			word({ tag: 'R-', value: 'Paragraph' }),
 		].join('')
 
-		const entities = await transform_semantic_encoding({ db, semantic_encoding: encoding })
+		const entities = await transform_semantic_encoding({ ontology_db, semantic_encoding: encoding })
 
 		expect(entities.map(({ category, value }) => ({ category, value }))).toEqual([
 			{ category: 'Clause', value: '{' },
@@ -66,7 +66,7 @@ describe('transform_semantic_encoding', () => {
 
 	it('splits a paired concept into its two halves with the pairing type', async () => {
 		const [follower, literal] = await transform_semantic_encoding({
-			db,
+			ontology_db,
 			semantic_encoding: word({ tag: 'N-1A1s', value: 'follower/Adisciple' }) + word({ tag: 'V-1Au', value: 'take\\Bgrasp' }),
 		})
 
@@ -77,13 +77,13 @@ describe('transform_semantic_encoding', () => {
 	})
 
 	it('treats a word with no tag as having no category', async () => {
-		const [entity] = await transform_semantic_encoding({ db, semantic_encoding: '~\\wd ~\\tg ~\\lu )' })
+		const [entity] = await transform_semantic_encoding({ ontology_db, semantic_encoding: '~\\wd ~\\tg ~\\lu )' })
 
 		expect(entity).toMatchObject({ category: '', value: ')', feature_codes: '', features: [] })
 	})
 
 	it('finds nothing in text that has no encoded words', async () => {
-		expect(await transform_semantic_encoding({ db, semantic_encoding: 'just prose' })).toEqual([])
+		expect(await transform_semantic_encoding({ ontology_db, semantic_encoding: 'just prose' })).toEqual([])
 	})
 })
 
@@ -95,7 +95,7 @@ describe('transform_target_encoding', () => {
 
 	it('decodes a word with its target text', async () => {
 		const [god] = await transform_target_encoding({
-			db,
+			ontology_db,
 			project: '',
 			semantic_encoding: target_word({ tag: 'N-1A1s', value: 'God', target: 'Allah' }),
 		})
@@ -112,7 +112,7 @@ describe('transform_target_encoding', () => {
 
 	it(`reads a paragraph's target as "Paragraph"`, async () => {
 		const [paragraph] = await transform_target_encoding({
-			db,
+			ontology_db,
 			project: '',
 			semantic_encoding: target_word({ tag: 'R-', value: 'Paragraph', target: '|' }),
 		})
@@ -122,7 +122,7 @@ describe('transform_target_encoding', () => {
 
 	it('keeps a user-defined "&" category as given, with no features', async () => {
 		const [entity] = await transform_target_encoding({
-			db,
+			ontology_db,
 			project: '',
 			semantic_encoding: '~\\wd ~\\tg &Custom~\\lu hello~\\z1 hola',
 		})
@@ -132,7 +132,7 @@ describe('transform_target_encoding', () => {
 
 	it('leaves the target empty when a word has none', async () => {
 		const [entity] = await transform_target_encoding({
-			db,
+			ontology_db,
 			project: '',
 			semantic_encoding: `${word({ tag: 'N-1A1s', value: 'God' })}~\\z1`,
 		})

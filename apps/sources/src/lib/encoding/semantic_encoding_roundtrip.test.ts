@@ -10,7 +10,7 @@ const FEATURES: DbFeature[] = [
 	{ category: 'Clause', position: 1, feature: 'Type', code: 'I', value: 'Independent' },
 ]
 
-const db = {
+const ontology_db = {
 	prepare: () => ({ all: async () => ({ results: FEATURES }) }),
 } as unknown as D1DatabaseSession
 
@@ -26,7 +26,7 @@ function noun_list(entries: string[]) {
 	return `~|${slots.join('|')}|`
 }
 
-const decode = (semantic_encoding: string) => transform_semantic_encoding({ db, semantic_encoding })
+const decode = (semantic_encoding: string) => transform_semantic_encoding({ ontology_db, semantic_encoding })
 
 /**
  * Paste real-world encodings here. Each one is run through both round trips below, so it must be

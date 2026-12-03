@@ -30,15 +30,6 @@ function make_text_export({ dir, text, references }: { dir: string, text: string
 	return path
 }
 
-function make_sample_export(dir: string): string {
-	const path = join(dir, 'Sample_2026-11-30.tbta.sqlite')
-	const db = new Database(path)
-	db.run('CREATE TABLE Features_Source (ID INTEGER, SyntacticCategory INTEGER, FeatureName TEXT, FeatureValues TEXT, FeatureExamples TEXT)')
-	db.run("INSERT INTO Features_Source VALUES (1, 1, 'Number', 'Singular/S|Plural/P|', 'one|many|')")
-	db.close(true)
-	return path
-}
-
 async function migrate(args: string[]) {
 	return await $`LOG_LEVEL=quiet bun ${MIGRATE} ${args}`.quiet().nothrow()
 }
@@ -48,9 +39,8 @@ function read(path: string) {
 	const tables = db.query<{ name: string }, []>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map(row => row.name)
 	const sources = db.query('SELECT type, id_primary, id_secondary, id_tertiary FROM Sources').all()
 	const chapter_statuses = tables.includes('ChapterStatus') ? db.query('SELECT * FROM ChapterStatus').all() : null
-	const features = tables.includes('Features') ? db.query('SELECT category, feature, code, value FROM Features ORDER BY code').all() : null
 	db.close(true)
-	return { tables, sources, chapter_statuses, features }
+	return { tables, sources, chapter_statuses }
 }
 
 describe('sources/migrate.ts', () => {
@@ -70,18 +60,18 @@ describe('sources/migrate.ts', () => {
 		expect(built.chapter_statuses).toEqual([])
 	})
 
-	it('builds the Features table from Sample when Sample is passed', async () => {
+	it("drops a Features table that the text's prior output carried", async () => {
 		const dir = temp_dir()
-		const text_export = make_text_export({ dir, text: 'CommunityDevelopmentTexts', references: ['Wells 1:1'] })
-		const output = join(dir, 'Sources_CommunityDevelopmentTexts_2026-11-30.tabitha.sqlite')
+		const text_export = make_text_export({ dir, text: 'Bible', references: ['Genesis 1:1'] })
+		const output = join(dir, 'Sources_Bible_2026-12-04.tabitha.sqlite')
+		const prior_output = new Database(output)
+		prior_output.run('CREATE TABLE Features (category TEXT, feature TEXT, position INTEGER, code TEXT, value TEXT, example TEXT)')
+		prior_output.close(true)
 
-		const result = await migrate([text_export, make_sample_export(dir), output])
+		const result = await migrate([text_export, output])
 
 		expect(result.exitCode).toBe(0)
-		expect(read(output).features).toEqual([
-			{ category: 'Noun', feature: 'Number', code: 'P', value: 'Plural' },
-			{ category: 'Noun', feature: 'Number', code: 'S', value: 'Singular' },
-		])
+		expect(read(output).tables).not.toContain('Features')
 	})
 
 	it("refuses another text's export, so one text's rows never land in another's database", async () => {

@@ -14,15 +14,16 @@ import type {
 
 const targets_client = create_targets_client({ base_url: PUBLIC_TARGETS_API_HOST, cache: true })
 
-export async function get_source_features(db: D1DatabaseSession): Promise<DbFeature[]> {
-	const sql = 'SELECT * FROM Features'
-	const { results } = await db.prepare(sql).all<DbFeature>()
+// The Ontology owns Features (docs/decisions/0029-feature-definitions-in-the-ontology.md). Its migration
+// inserts each feature's values in TBTA's order, which is the order they're listed and defaulted in.
+export async function get_source_features(ontology_db: D1DatabaseSession): Promise<DbFeature[]> {
+	const sql = 'SELECT category, feature, position, code, value, example FROM Features ORDER BY rowid'
+	const { results } = await ontology_db.prepare(sql).all<DbFeature>()
 	return results
 }
 
-export async function load_source_feature_map(db: D1DatabaseSession): Promise<FeatureMap> {
-	const sql = 'SELECT * FROM Features'
-	const { results } = await db.prepare(sql).all<DbFeature>()
+export async function load_source_feature_map(ontology_db: D1DatabaseSession): Promise<FeatureMap> {
+	const results = await get_source_features(ontology_db)
 
 	const grouped_by_category = Map.groupBy(results, ({ category }) => category)
 	const feature_map_entries = [...grouped_by_category.entries().map(by_feature_name)]
@@ -141,8 +142,8 @@ export function fill_in_features({ source_entity, feature_map }: { source_entity
 	return { feature_codes, features: new_features }
 }
 
-export async function transform_features_to_codes({ db, source_entities }: { db: D1DatabaseSession, source_entities: SourceEntity[] }): Promise<SourceEntity[]> {
-	const feature_map = await load_source_feature_map(db)
+export async function transform_features_to_codes({ ontology_db, source_entities }: { ontology_db: D1DatabaseSession, source_entities: SourceEntity[] }): Promise<SourceEntity[]> {
+	const feature_map = await load_source_feature_map(ontology_db)
 
 	return source_entities.map(entity => {
 		const { feature_codes, features } =	fill_in_features({ source_entity: entity, feature_map })
