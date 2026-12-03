@@ -63,8 +63,9 @@ describe('sources/migrate.ts', () => {
 
 	it('stamps the database with the current schema version, which the plan reads', async () => {
 		const dir = temp_dir()
-		const text_export = make_text_export({ dir, text: 'Bible', references: ['Genesis 1:1'] })
-		const output = join(dir, 'Sources_Bible_2026-12-04.tabitha.sqlite')
+		// Not the Bible, whose build also loads every verse status and takes longer than the test timeout on Windows
+		const text_export = make_text_export({ dir, text: 'GrammarIntroduction', references: ['Nouns 1:1'] })
+		const output = join(dir, 'Sources_GrammarIntroduction_2026-12-04.tabitha.sqlite')
 
 		const result = await migrate([text_export, output])
 
