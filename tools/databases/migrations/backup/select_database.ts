@@ -1,4 +1,4 @@
-import { strip_jsonc_comments } from '@tabitha/types/patterns'
+import { strip_jsonc_comments } from '@tabitha/domain/patterns'
 
 export type ListedDatabase = {
 	readonly name: string

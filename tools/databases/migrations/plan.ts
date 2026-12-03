@@ -1,6 +1,6 @@
 import { Glob } from 'bun'
-import { SOURCE_TEXTS, type SourceText } from '@tabitha/types/source'
-import { TARGET_PROJECTS, type TargetProject } from '@tabitha/types/target'
+import { SOURCE_TEXTS, type SourceText } from '@tabitha/domain/source'
+import { TARGET_PROJECTS, type TargetProject } from '@tabitha/domain/target'
 import { resolve_dated_file } from './resolve_dated_file'
 
 // One task per source text (docs/decisions/0028-per-text-sources-databases.md) and per target-language

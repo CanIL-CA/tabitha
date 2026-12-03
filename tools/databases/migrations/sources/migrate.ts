@@ -1,5 +1,5 @@
 import Database from 'bun:sqlite'
-import { find_source_text } from '@tabitha/types/source'
+import { find_source_text } from '@tabitha/domain/source'
 import { migrate_source_features } from './migrate_source_features'
 import { migrate_source_texts } from './migrate_source_texts'
 import { basename, join } from 'path'

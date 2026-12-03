@@ -22,6 +22,7 @@
         "@tabitha/ai": "workspace:*",
         "@tabitha/api-client": "workspace:*",
         "@tabitha/cors": "workspace:*",
+        "@tabitha/domain": "workspace:*",
         "@tabitha/noindex": "workspace:*",
         "@tabitha/rate-limit": "workspace:*",
         "@tabitha/types": "workspace:*",
@@ -65,6 +66,7 @@
         "@tabitha/ai": "workspace:*",
         "@tabitha/api-client": "workspace:*",
         "@tabitha/cors": "workspace:*",
+        "@tabitha/domain": "workspace:*",
         "@tabitha/noindex": "workspace:*",
         "@tabitha/rate-limit": "workspace:*",
         "@tabitha/service-worker": "workspace:*",
@@ -99,6 +101,9 @@
     "apps/generator": {
       "name": "@tabitha/generator",
       "version": "1.0.0",
+      "dependencies": {
+        "@tabitha/domain": "workspace:*",
+      },
       "devDependencies": {
         "@cloudflare/workers-types": "^5.20261129.1",
         "@tabitha/eslint-config": "workspace:*",
@@ -120,6 +125,7 @@
         "@tabitha/complex-terms": "workspace:*",
         "@tabitha/cors": "workspace:*",
         "@tabitha/d1": "workspace:*",
+        "@tabitha/domain": "workspace:*",
         "@tabitha/noindex": "workspace:*",
         "@tabitha/rate-limit": "workspace:*",
         "@tabitha/service-worker": "workspace:*",
@@ -176,6 +182,7 @@
         "@tabitha/auth": "workspace:*",
         "@tabitha/cors": "workspace:*",
         "@tabitha/d1": "workspace:*",
+        "@tabitha/domain": "workspace:*",
         "@tabitha/generator": "workspace:*",
         "@tabitha/noindex": "workspace:*",
         "@tabitha/rate-limit": "workspace:*",
@@ -254,6 +261,7 @@
         "@tabitha/api-client": "workspace:*",
         "@tabitha/cors": "workspace:*",
         "@tabitha/d1": "workspace:*",
+        "@tabitha/domain": "workspace:*",
         "@tabitha/noindex": "workspace:*",
         "@tabitha/rate-limit": "workspace:*",
         "@tabitha/service-worker": "workspace:*",
@@ -334,6 +342,7 @@
       "name": "@tabitha/api-client",
       "version": "1.0.0",
       "dependencies": {
+        "@tabitha/domain": "workspace:*",
         "@tabitha/types": "workspace:*",
       },
       "devDependencies": {
@@ -482,6 +491,7 @@
       "version": "1.0.0",
       "dependencies": {
         "@tabitha/api-client": "workspace:*",
+        "@tabitha/domain": "workspace:*",
         "@tabitha/types": "workspace:*",
       },
       "devDependencies": {
@@ -550,9 +560,9 @@
       },
       "devDependencies": {
         "@tabitha/ai": "workspace:*",
+        "@tabitha/domain": "workspace:*",
         "@tabitha/eslint-config": "workspace:*",
         "@tabitha/tsconfig": "workspace:*",
-        "@tabitha/types": "workspace:*",
         "@tabitha/vite-config": "workspace:*",
         "@types/bun": "^1.4.5",
         "@types/node": "^26.6.11",
@@ -583,9 +593,9 @@
         "officeparser": "^8.9.0",
       },
       "devDependencies": {
+        "@tabitha/domain": "workspace:*",
         "@tabitha/eslint-config": "workspace:*",
         "@tabitha/tsconfig": "workspace:*",
-        "@tabitha/types": "workspace:*",
         "@types/bun": "^1.4.5",
         "@types/node": "^26.6.11",
         "eslint": "^10.16.0",

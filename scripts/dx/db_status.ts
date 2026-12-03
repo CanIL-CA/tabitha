@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { Database } from 'bun:sqlite'
-import { strip_jsonc_comments } from '@tabitha/types/patterns'
+import { strip_jsonc_comments } from '@tabitha/domain/patterns'
 import { LOCAL_PERSIST_PATH } from '@tabitha/vite-config/local-state'
 import { read_pinned_snapshots } from './db_load'
 

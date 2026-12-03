@@ -2,7 +2,7 @@ import { $, Glob } from 'bun'
 import Database from 'bun:sqlite'
 import { existsSync } from 'fs'
 import { unlink } from 'fs/promises'
-import { BIBLE_BOOKS } from '@tabitha/types/patterns'
+import { BIBLE_BOOKS } from '@tabitha/domain/source'
 import { create_logger } from './log'
 
 const log = create_logger('Validation')

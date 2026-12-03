@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ISO_DATE_REGEX, strip_jsonc_comments } from '@tabitha/types/patterns'
+import { ISO_DATE_REGEX, strip_jsonc_comments } from '@tabitha/domain/patterns'
 
 const script_dir = fileURLToPath(new URL('.', import.meta.url))
 const root_dir = resolve(script_dir, '../..')
