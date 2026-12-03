@@ -1,5 +1,5 @@
-import { Reference } from '@tabitha/types'
-import { primary_id_order_index, SOURCE_PRIMARY_IDS_BY_NAME, SOURCE_TEXTS_BY_NAME, SourceText } from './source'
+import type { Reference } from '@tabitha/types'
+import { primary_id_index, SOURCE_PRIMARY_IDS_BY_NAME, SOURCE_TEXTS_BY_NAME, type SourceText } from './source'
 
 const REFERENCE_REGEX = /^([\dA-Za-z\s]+?)\s*(\d+)?(?::(\d+))?$/
 
@@ -52,7 +52,7 @@ export function is_reference_query(input: string): boolean {
 
 export function compare_references(a: Reference, b: Reference) {
 	return (SOURCE_TEXTS_BY_NAME[a.type as SourceText] ?? 0) - (SOURCE_TEXTS_BY_NAME[b.type as SourceText] ?? 0)
-		|| primary_id_order_index(a) - primary_id_order_index(b)
+		|| primary_id_index(a) - primary_id_index(b)
 		|| Number(a.id_secondary) - Number(b.id_secondary)
 		|| Number(a.id_tertiary) - Number(b.id_tertiary)
 }

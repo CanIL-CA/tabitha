@@ -44,7 +44,7 @@
 
 	async function select_type(type: string) {
 		selected.type = type
-		options.primary_ids = await fetch_primary_ids(type)
+		options.primary_ids = fetch_primary_ids(type)
 		await select_primary_id(options.primary_ids[0] ?? '')
 	}
 

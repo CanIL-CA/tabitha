@@ -43,6 +43,7 @@
   },
   "dependencies": {
     "@tabitha/api-client": "workspace:*",
+    "@tabitha/domain": "workspace:*",
     "@tabitha/types": "workspace:*"
   }
 }

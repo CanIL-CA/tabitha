@@ -45,3 +45,20 @@ export const PREFERRED_AUDIENCE: Record<TargetProject, string> = {
 export function audience_numbers(project: TargetProject): number[] {
 	return AUDIENCES_BY_PROJECT[project]?.map((_name, index) => index + 1) ?? []
 }
+
+/** The name of a project's audience number, or undefined for a number the project doesn't have. */
+export function audience_name({ project, audience }: {
+	project: TargetProject
+	audience: number
+}): string | undefined {
+	return AUDIENCES_BY_PROJECT[project]?.[audience - 1]
+}
+
+/** The audience number of a project's audience name, or undefined for a name the project doesn't have. */
+export function audience_number({ project, name }: {
+	project: TargetProject
+	name: string
+}): number | undefined {
+	const index = AUDIENCES_BY_PROJECT[project]?.indexOf(name) ?? -1
+	return index === -1 ? undefined : index + 1
+}

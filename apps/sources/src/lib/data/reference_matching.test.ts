@@ -1,7 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
-import { find_source_text } from '@tabitha/types'
+import { find_source_text } from '@tabitha/domain'
 import { get_secondary_ids, get_source_data } from './read'
 import { get_verse_encoding_availability } from './encoded'
 import { get_book_status } from './status'

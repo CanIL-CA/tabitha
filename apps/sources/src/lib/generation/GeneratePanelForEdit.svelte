@@ -2,14 +2,13 @@
 	import { browser_engine } from '#lib/generation/browser_engine.svelte.js'
 	import Icon from '@iconify/svelte'
 	import { onMount } from 'svelte'
-	import { AUDIENCES } from '@tabitha/generator/engine'
+	import { audience_name, audience_number, AUDIENCES_BY_PROJECT } from '@tabitha/domain/target'
 	import { EXPORT_DATE, LANGUAGE, ONTOLOGY_VERSION } from '@tabitha/generator/engine_source'
 	import type { GenerateSettings } from '#lib/types.ts'
-	import type { GenerationJob } from './verse_generation'
+	import { verse_generation } from './verse_generation'
 	import type { Reference } from '@tabitha/types'
 	import type { Validation } from '#lib/edit/validation.svelte.js'
 	import { get_edit_history } from '#lib/edit/history.svelte.js'
-	import { book_order_index } from '@tabitha/types/patterns'
 	import { encode_source_entities } from '#lib/encoding/semantic_encoding.ts'
 
 	let { reference, validation }: { reference: Reference, validation: Validation } = $props()
@@ -18,13 +17,10 @@
 
 	const edit_history = get_edit_history()
 
-	let job = $derived<GenerationJob>({
-		book: book_order_index({ reference }) + 1,
-		chapter: Number(reference.id_secondary),
-		verse: Number(reference.id_tertiary),
+	let generation_data = $derived(verse_generation({
+		reference,
 		encoding: encode_source_entities(edit_history().current.source_entities),
-		previous_encoding: '',
-	})
+	}))
 
 	let waiting_for_engine = $derived(browser_engine.status !== 'ready')
 	let generating = $state(false)
@@ -64,8 +60,8 @@
 
 		results = []
 
-		if (edit_history().current.source_entities.length === 0) {
-			error_message = 'There is no encoding to generate.'
+		if ('error' in generation_data) {
+			error_message = generation_data.error
 			return
 		}
 
@@ -85,7 +81,7 @@
 		generating = true
 		const started = performance.now()
 		for (const audience of generate_settings.audiences) {
-			const result = await browser_engine.generate({ job, audience })
+			const result = await browser_engine.generate({ job: generation_data.job, audience })
 			results.push({
 				audience,
 				text: result.text ?? '',
@@ -116,7 +112,7 @@
 	<div class="card-body relative gap-3">
 		<div class="flex flex-wrap items-center gap-3">
 			<Icon icon="mdi:flask-outline" class="h-7 w-7 text-warning" aria-hidden="true" />
-			<h2 class="card-title text-base">Generated English text</h2>
+			<h2 class="card-title text-base">Generated {LANGUAGE} text</h2>
 			<span class="badge badge-warning">
 				<Icon icon="mdi:test-tube" class="h-4 w-4" aria-hidden="true" />
 				Experimental
@@ -142,7 +138,8 @@
 						<summary class="btn btn-primary {generating || waiting_for_engine ? 'btn-disabled' : ''} btn-sm px-2 join-item">&#709;</summary>
 						<div class="menu dropdown-content bg-base-100 rounded-box p-2 shadow-sm">
 							<ul class="overflow-y-auto">
-								{#each AUDIENCES as { number, name } (number)}
+								{#each AUDIENCES_BY_PROJECT[LANGUAGE] as name}
+									{@const number = audience_number({ project: LANGUAGE, name }) ?? -1}
 									<li>
 										<label class="label justify-start gap-2">
 											<input
@@ -177,8 +174,8 @@
 
 		{#if results.length > 0}
 			{#each results as { audience, text, error }}
-				{@const audience_name = AUDIENCES.find(({ number }) => number === audience)?.name ?? audience.toString()}
-				<span class="opacity-60 italic font-semibold">{audience_name}</span>
+				{@const name = audience_name({ project: LANGUAGE, audience }) ?? audience.toString()}
+				<span class="opacity-60 italic font-semibold">{name}</span>
 				{#if text}
 					<p class="text-base">{text}</p>
 				{:else if error}

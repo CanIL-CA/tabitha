@@ -1,5 +1,5 @@
 import { defineParams } from '@sveltejs/kit/params'
-import { find_source_text } from '@tabitha/types/source'
+import { find_source_text } from '@tabitha/domain'
 
 // Returns the registry's spelling, so routes and queries always see `Bible`, even for `/bible`.
 export const params = defineParams({

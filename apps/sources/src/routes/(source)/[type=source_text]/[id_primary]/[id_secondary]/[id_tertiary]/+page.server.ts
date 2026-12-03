@@ -14,9 +14,10 @@ export async function load({ locals: { db }, parent }: Parameters<PageServerLoad
 	if (workers.env.GENERATOR) waitUntil?.(warm_generator({ generator: workers.env.GENERATOR }))
 
 	const { nav_data } = await parent()
+	const reference = nav_data.current
 
 	// the source is already confirmed to exist by the layout loader
-	const source = (await get_source_data({ db, ...nav_data.current }))!
+	const source = (await get_source_data({ db, ...reference }))!
 
 	const transformed_semantic_encoding = await transform_semantic_encoding({ db, semantic_encoding: source.semantic_encoding })
 	const parsed_semantic_encoding = structure_semantic_encoding(transformed_semantic_encoding)
@@ -33,5 +34,5 @@ export async function load({ locals: { db }, parent }: Parameters<PageServerLoad
 	}
 	// Everything the browser needs to generate this verse itself, so it works offline once loaded.
 	const previous_source = nav_data.previous && await get_source_data({ db, ...nav_data.previous })
-	return { ...data, generation: verse_generation({ source, previous_source }) }
+	return { ...data, generation: verse_generation({ reference, encoding: source.semantic_encoding, previous_encoding: previous_source?.semantic_encoding }) }
 }

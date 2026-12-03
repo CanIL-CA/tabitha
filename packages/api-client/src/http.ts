@@ -1,4 +1,4 @@
-import { clean_trailing_slash } from '@tabitha/types/patterns'
+import { clean_trailing_slash } from '@tabitha/domain/patterns'
 import { tracked } from './request_tracking'
 import { find_service_fetch } from './service_bindings'
 

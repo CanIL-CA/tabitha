@@ -34,6 +34,7 @@
     "@tabitha/auth": "workspace:*",
     "@tabitha/cors": "workspace:*",
     "@tabitha/d1": "workspace:*",
+    "@tabitha/domain": "workspace:*",
     "@tabitha/generator": "workspace:*",
     "@tabitha/noindex": "workspace:*",
     "@tabitha/rate-limit": "workspace:*",

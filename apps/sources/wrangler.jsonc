@@ -55,7 +55,7 @@
 	],
 	"d1_databases": [
 		// One D1 database per source text (docs/decisions/0028-per-text-sources-databases.md). Binding
-		// names must match SOURCE_TEXTS in @tabitha/types/source. Each migration run mints a fresh dated
+		// names must match SOURCE_TEXTS in @tabitha/domain/source. Each migration run mints a fresh dated
 		// "Sources_<text>_<date>" database and repoints its binding here and under "previews".
 		{
 			"binding": "DB_Sources_Bible",

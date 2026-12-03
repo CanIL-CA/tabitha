@@ -172,13 +172,22 @@ function reverse_primary_id_map(record: SourcePrimaryIds): Record<string, number
 	return Object.fromEntries(Object.entries(record).map(([k, v]) => [v, Number(k)]))
 }
 
+/** A source text's primary ids in canonical order; integer keys make `Object.values` iterate in ascending order. */
+export function list_primary_ids(type: SourceText): string[] {
+	return Object.values(SOURCE_PRIMARY_IDS_BY_INDEX[type] ?? {})
+}
+
 /**
  * A reference's position in the canonical order, or -1 for a primary_id that doesn't exist, so
- * `(a, b) => primary_id_order_index(a) - primary_id_order_index(b)` sorts by order rather than the
+ * `(a, b) => primary_id_index(a) - primary_id_index(b)` sorts by order rather than the
  * natural alphabetical order.
  */
-export function primary_id_order_index({ type, id_primary }: PrimaryIdReference): number {
+export function primary_id_index({ type, id_primary }: PrimaryIdReference): number {
 	return SOURCE_PRIMARY_IDS_BY_NAME[type as SourceText]?.[id_primary] ?? -1
+}
+
+export function primary_id_name({ type, index }: { type: string, index: number }): string | undefined {
+	return SOURCE_PRIMARY_IDS_BY_INDEX[type as SourceText]?.[index]
 }
 
 /** Named inclusive ranges of a type's `primary_id_orders` positions, for the types that group their primary ids. */
@@ -190,7 +199,7 @@ const primary_id_groupings: Partial<Record<SourceText, Record<string, [number, n
 }
 
 export function get_grouping({ type, id_primary }: PrimaryIdReference): string | undefined {
-	const index = primary_id_order_index({ type, id_primary })
+	const index = primary_id_index({ type, id_primary })
 	if (index === -1) return undefined
 
 	const groupings = primary_id_groupings[type as SourceText]

@@ -10,16 +10,9 @@ import type {
 	FeatureName,
 	SourceEntity,
 	SourceFeaturesData,
-	SourceText,
 } from '@tabitha/types'
 
 const targets_client = create_targets_client({ base_url: PUBLIC_TARGETS_API_HOST, cache: true })
-
-/**
- * Every source text's database carries the same Features table, built from TBTA's Sample export.
- * Routes that aren't about one source text read it from this one's.
- */
-export const FEATURES_SOURCE_TEXT: SourceText = 'Bible'
 
 export async function get_source_features(db: D1DatabaseSession): Promise<DbFeature[]> {
 	const sql = 'SELECT * FROM Features'

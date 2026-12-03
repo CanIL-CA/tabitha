@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { audience_numbers, is_audience_number } from './target'
+import { audience_name, audience_number, audience_numbers } from './target'
 
 describe('audience_numbers', () => {
 	it("numbers a project's audiences from 1", () => {
@@ -9,23 +9,42 @@ describe('audience_numbers', () => {
 	})
 })
 
-describe('is_audience_number', () => {
-	it.each([1, 5])('accepts English audience %s', audience => {
-		expect(is_audience_number({ project: 'English', audience })).toBe(true)
+describe('audience_name', () => {
+	it("names a project's audience number", () => {
+		expect(audience_name({ project: 'English', audience: 1 })).toBe('Churched Adults')
+		expect(audience_name({ project: 'English', audience: 5 })).toBe('Literal - no implicit info')
+		expect(audience_name({ project: 'Swahili', audience: 3 })).toBe('All Helps')
 	})
 
 	it.each([
 		['zero', 0],
 		['past the last audience', 6],
 		['a fraction', 1.5],
-		['a numeric string', '1'],
-		['nothing', undefined],
-	])('rejects %s', (_label, audience) => {
-		expect(is_audience_number({ project: 'English', audience })).toBe(false)
+	])('is undefined for %s', (_label, audience) => {
+		expect(audience_name({ project: 'English', audience })).toBeUndefined()
+	})
+})
+
+describe('audience_number', () => {
+	it("numbers a project's audience name", () => {
+		expect(audience_number({ project: 'English', name: 'Churched Adults' })).toBe(1)
+		expect(audience_number({ project: 'Swahili', name: 'All Helps' })).toBe(3)
 	})
 
 	it('depends on the project', () => {
-		expect(is_audience_number({ project: 'English', audience: 4 })).toBe(true)
-		expect(is_audience_number({ project: 'Swahili', audience: 4 })).toBe(false)
+		expect(audience_number({ project: 'English', name: 'Unchurched Adults' })).toBe(2)
+		expect(audience_number({ project: 'Indonesian', name: 'Unchurched Adults' })).toBe(1)
+	})
+
+	it('is undefined for a name the project does not have', () => {
+		expect(audience_number({ project: 'English', name: 'All Helps' })).toBeUndefined()
+		expect(audience_number({ project: 'English', name: '' })).toBeUndefined()
+	})
+
+	it('round-trips with audience_name', () => {
+		for (const audience of audience_numbers('Tagalog')) {
+			const name = audience_name({ project: 'Tagalog', audience })!
+			expect(audience_number({ project: 'Tagalog', name })).toBe(audience)
+		}
 	})
 })

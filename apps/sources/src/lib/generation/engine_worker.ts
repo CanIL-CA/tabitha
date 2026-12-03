@@ -4,6 +4,7 @@
 import { generate_verse, load_engine, type CreateEngine, type EngineModule } from '@tabitha/generator/engine'
 import type { EngineRequest, EngineResponse } from '#lib/generation/browser_engine.svelte.js'
 import type { GenerationJob } from '#lib/generation/verse_generation.js'
+import { SOURCE_TEXTS_BY_NAME } from '@tabitha/domain'
 
 const FILES_PATH = '/generator'
 const LANGUAGE = 'English'
@@ -46,7 +47,8 @@ async function start_engine() {
 		log: line => engine_log.push(line),
 	})
 	// The engine loads its lexicons on the first generation, so do an empty one now.
-	generate_verse({ engine, language: LANGUAGE, audience: 1, book: 1, chapter: 1, verse: 1, segment: 'last', encoding: '', previous_encoding: '' })
+	const source = SOURCE_TEXTS_BY_NAME['Bible']
+	generate_verse({ engine, language: LANGUAGE, audience: 1, source, book: 1, chapter: 1, verse: 1, segment: 'last', encoding: '', previous_encoding: '' })
 	return engine
 }
 
