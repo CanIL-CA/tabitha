@@ -13,8 +13,6 @@ export function migrate_source_texts({ tabitha_sources_db, tbta_sources_from_inp
 	tabitha_sources_db.run(CREATE_SOURCES_TABLE)
 
 	tbta_sources_from_input.map(tbta_source_from_input => {
-		log.step(`Extracting relevant table names from ${tbta_source_from_input}...`)
-		const tbta_db = new Database(tbta_source_from_input, { readwrite: true, create: false }) // raw/Bible_YYYY-MM-DD.tbta.sqlite
 		// Safely extract just the source identity prefix out of the filename (i.e. 'raw/Bible_YYYY-MM-DD...' -> 'Bible')
 		const tbta_source_name = basename(tbta_source_from_input).split('_')[0]
 
@@ -23,29 +21,7 @@ export function migrate_source_texts({ tabitha_sources_db, tbta_sources_from_inp
 		// forward from a prior run's output.
 		tabitha_sources_db.run('DELETE FROM Sources WHERE type = ?', [tbta_source_name])
 
-		// https://bun.sh/docs/api/sqlite#reference
-		const tbta_source_tablenames = tbta_db.query<{ name: string }, []>(`
-			SELECT name
-			FROM sqlite_master
-			WHERE type = 'table'
-				AND name != 'Version'
-		`).all().map(({ name }) => name)
-
-		type SourceRow = {
-			Source: string
-			Reference: string
-			Verse: string
-			AnalyzedVerse: string
-			Notes: string
-		}
-		const rows_by_table = tbta_source_tablenames.map(tbta_table_name => ({
-			tbta_table_name,
-			// Map the raw TBTA data rows into our normalized schema
-			rows: tbta_db.query<SourceRow, []>(`
-				SELECT '${tbta_source_name}' AS Source, Reference, Verse, AnalyzedVerse, Notes
-				FROM '${tbta_table_name}'
-			`).all().filter(({ Reference }) => !!Reference).map(clean_row),
-		}))
+		const rows_by_table = read_tbta_rows({ tbta_source_from_input, tbta_source_name })
 
 		// A mistyped reference in a TBTA export can put a blank placeholder beside another reference's real
 		// row (GrammarIntroduction's "Clauses 1:11", meant to be "Clauses 1:111"). A blank row is kept only
@@ -86,13 +62,49 @@ export function migrate_source_texts({ tabitha_sources_db, tbta_sources_from_inp
 			log.finish_progress()
 			log.info(`${inserted.toLocaleString()} rows inserted from ${tbta_table_name}`)
 		}
+	})
+}
 
+type SourceRow = {
+	Source: string
+	Reference: string
+	Verse: string
+	AnalyzedVerse: string
+	Notes: string
+}
+
+// Reads the whole export, then closes it before anything is inserted, so a failed insert never leaves
+// the export open (Windows locks an open file, which blocks deleting it).
+function read_tbta_rows({ tbta_source_from_input, tbta_source_name }: {
+	tbta_source_from_input: string
+	tbta_source_name: string
+}): { tbta_table_name: string, rows: CleanRow[] }[] {
+	log.step(`Extracting relevant table names from ${tbta_source_from_input}...`)
+	const tbta_db = new Database(tbta_source_from_input, { readwrite: true, create: false }) // raw/Bible_YYYY-MM-DD.tbta.sqlite
+	try {
+		// https://bun.sh/docs/api/sqlite#reference
+		const tbta_source_tablenames = tbta_db.query<{ name: string }, []>(`
+			SELECT name
+			FROM sqlite_master
+			WHERE type = 'table'
+				AND name != 'Version'
+		`).all().map(({ name }) => name)
+
+		return tbta_source_tablenames.map(tbta_table_name => ({
+			tbta_table_name,
+			// Map the raw TBTA data rows into our normalized schema
+			rows: tbta_db.query<SourceRow, []>(`
+				SELECT '${tbta_source_name}' AS Source, Reference, Verse, AnalyzedVerse, Notes
+				FROM '${tbta_table_name}'
+			`).all().filter(({ Reference }) => !!Reference).map(clean_row),
+		}))
+	} finally {
 		// close(true) rather than close(): the default is sqlite3_close_v2, which only releases the
 		// connection once every statement (including the ones .query() caches) is finalized or
 		// garbage collected. Windows holds a real file lock until that actually happens, so a
 		// deferred release can still block deleting this file. true finalizes and closes immediately.
 		tbta_db.close(true)
-	})
+	}
 }
 
 type CleanRow = {

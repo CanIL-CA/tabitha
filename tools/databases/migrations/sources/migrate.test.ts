@@ -69,9 +69,10 @@ describe('sources/migrate.ts', () => {
 		const result = await migrate([text_export, output])
 
 		expect(result.exitCode).toBe(0)
-		const built = new Database(output)
-		expect(built.query('PRAGMA user_version').get()).toEqual({ user_version: SOURCES_SCHEMA_VERSION })
-		built.close(true)
+		// user_version as the plan reads it, from the file header (https://www.sqlite.org/fileformat.html#user_version_number),
+		// without opening the database
+		const header = new DataView(await Bun.file(output).slice(0, 64).arrayBuffer())
+		expect(header.getUint32(60)).toBe(SOURCES_SCHEMA_VERSION)
 	})
 
 	it("refuses another text's export, so one text's rows never land in another's database", async () => {
