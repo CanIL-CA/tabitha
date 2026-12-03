@@ -102,7 +102,7 @@ graph TD
 | Package | Purpose |
 | --- | --- |
 | **`@tabitha/types`** | Universal TypeScript interfaces for linguistic concepts, clauses, tokens, references, and API payloads. Type definitions only. |
-| **`@tabitha/domain`** | Shared domain data and helpers: source-text and target-project registries, primary ids and groupings, Bible books and USFM codes, audiences, reference parsing and ordering, and shared regex patterns. |
+| **`@tabitha/domain`** | Shared domain data and helpers: source-text and target-project registries, primary ids and groupings, Bible books and USFM codes, audiences, TBTA's syntactic category numbers, reference parsing and ordering, and shared regex patterns. |
 | **`@tabitha/ui`** | Shared Svelte 5 components (buttons, badges, concept cards, headers, layouts) styled with daisyUI 5. |
 | **`@tabitha/api-client`** | Typed HTTP client for inter-service communication across applications. Server-side calls go through service bindings ([ADR 0023](docs/decisions/0023-cross-app-calls-via-service-bindings.md)). |
 | **`@tabitha/auth`** | `DB_Auth`'s schema (D1 migrations in `packages/auth/migrations/`), the Better Auth configuration, and the per-app permission lookup, shared by every app that signs in ([ADR 0027](docs/decisions/0027-shared-auth-db-via-tabitha-auth.md)). |

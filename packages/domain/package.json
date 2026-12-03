@@ -11,7 +11,8 @@
     "./source": "./src/source.ts",
     "./target": "./src/target.ts",
     "./patterns": "./src/patterns/index.ts",
-    "./usfm": "./src/usfm.ts"
+    "./usfm": "./src/usfm.ts",
+    "./encoding": "./src/encoding.ts"
   },
   "scripts": {
     "check": "bun --check",
