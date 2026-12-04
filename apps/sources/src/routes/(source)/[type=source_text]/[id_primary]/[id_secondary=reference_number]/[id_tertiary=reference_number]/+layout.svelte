@@ -16,7 +16,7 @@
 </svelte:head>
 
 <SidebarContainer>
-	<div class="sticky top-0 z-10 bg-base-100">
+	<div class="sticky top-0 z-sticky bg-base-100">
 		<Header>
 			<div class="flex flex-wrap justify-between ml-5">
 				<Navigation nav_data={data.nav_data} />

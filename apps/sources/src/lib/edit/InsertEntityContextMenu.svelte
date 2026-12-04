@@ -260,7 +260,7 @@
 	onclick={e => e.stopPropagation()}
 	onkeydown={e => e.stopPropagation()}
 	style="left: {data.x}px; top: {data.y}px;"
-	class="card shadow-lg bg-base-100 min-w-40 fixed z-60"
+	class="card shadow-lg bg-base-100 min-w-40 fixed z-menu"
 >
 	<ul class="menu menu-paged menu-vertical w-full min-h-40">
 		{#if entity_clipboard.has_value()}
