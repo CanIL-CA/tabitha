@@ -382,7 +382,7 @@ jobs:
           retention-days: 7
 
   coverage_layers:
-    name: 🧩 Unit + E2E Coverage
+    name: 🧩 Coverage Merge
     needs: [plan, unit_tests, e2e_tests]
     # Its own job so neither test job waits on the other. Informational only: no threshold.
     if: always() && needs.unit_tests.result == 'success' && needs.e2e_tests.result == 'success'
@@ -571,7 +571,7 @@ jobs:
               ['ESLint', needs.eslint.outputs.eslint],
               ['Unit Tests', needs.unit_tests.outputs.coverage],
               ['Playwright E2E', needs.e2e_tests.outputs.e2e],
-              ['Unit + E2E Coverage', needs.coverage_layers.outputs.layers],
+              ['Coverage Merge', needs.coverage_layers.outputs.layers],
               ['Windows DX Smoke (db:load)', needs.windows_dx_smoke.outputs.windows_smoke],
               ['Windows Unit Tests', needs.windows_dx_smoke.outputs.windows_unit_tests],
             ]
