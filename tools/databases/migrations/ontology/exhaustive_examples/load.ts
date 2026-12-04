@@ -257,6 +257,8 @@ async function update_occurrences(db_ontology: Database) {
 }
 
 // Concepts without examples keep whatever occurrences they had, so callers zero it first.
+// Counts only the Bible, the only text the Ontology's concept page lists examples from, so the
+// count shown beside that list agrees with it.
 export const UPDATE_OCCURRENCES_SQL = `
 	UPDATE Concepts
 	SET occurrences = Examples.occurrences
@@ -266,6 +268,7 @@ export const UPDATE_OCCURRENCES_SQL = `
 					concept_part_of_speech AS part_of_speech,
 					COUNT(context_json) AS occurrences
 		FROM Exhaustive_Examples
+		WHERE ref_type = 'Bible'
 		GROUP BY stem, sense, part_of_speech
 	) AS Examples
 	WHERE Concepts.stem = Examples.stem AND Concepts.sense = Examples.sense AND Concepts.part_of_speech = Examples.part_of_speech

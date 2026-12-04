@@ -106,6 +106,22 @@ describe('load_examples', () => {
 		expect(lookup_rows(db_ontology)).toContainEqual({ type: 'GrammarIntroduction', id: 7, name: 'Noun Phrases' })
 	})
 
+	it('counts only Bible examples in occurrences', async () => {
+		const db_ontology = ontology_with({ rows: BIBLE_ROWS })
+
+		await load_examples({
+			db_ontology,
+			db_sources: [
+				sources_with({ rows: [['Bible', 'Genesis', JOHN_WALKED]] }),
+				sources_with({ rows: [['GrammarIntroduction', 'Noun Phrases', JOHN_WALKED]] }),
+			],
+			db_sources_complex: sources_with({ rows: [] }),
+		})
+
+		expect(db_ontology.query('SELECT COUNT(*) AS count FROM Exhaustive_Examples WHERE concept_stem = ?').get('John')).toEqual({ count: 2 })
+		expect(db_ontology.query('SELECT occurrences FROM Concepts WHERE stem = ?').get('John')).toEqual({ occurrences: 1 })
+	})
+
 	it('skips a primary TBTA does not list rather than guessing an id', async () => {
 		const db_ontology = ontology_with({ rows: BIBLE_ROWS })
 
