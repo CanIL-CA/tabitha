@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import Database from 'bun:sqlite'
-import { plan_migration } from './plan'
+import { old_inputs_message, plan_migration } from './plan'
 import { SOURCES_SCHEMA_VERSION } from './sources/schema'
 import { TARGETS_SCHEMA_VERSION } from './targets/schema'
 import { write_schema_version } from './schema_version'
@@ -284,5 +284,45 @@ describe('plan_migration', () => {
 		expect(indonesian.changed).toBe(true)
 		expect(indonesian.previous_output_file).toBe(`raw/Targets_Indonesian_${prior_date}.tabitha.sqlite`)
 		expect(indonesian.migrate_args).toEqual([`raw/Indonesian_${date}.tbta.sqlite`])
+	})
+
+	it("builds a day's later run on top of that day's latest earlier run", async () => {
+		touch('Tagalog_2026-12-04.tbta.sqlite')
+		touch('Targets_Tagalog_2026-12-04.tabitha.sqlite')
+		touch('Tagalog_2026-12-04-2.tbta.sqlite')
+		touch('Targets_Tagalog_2026-12-04-2.tabitha.sqlite')
+		touch('Tagalog_2026-12-04-3.tbta.sqlite')
+
+		const plan = await plan_migration('2026-12-04-3')
+
+		const tagalog = plan.tasks.find(t => t.id === 'Targets_Tagalog')!
+		expect(tagalog.changed).toBe(true)
+		expect(tagalog.previous_output_file).toBe('raw/Targets_Tagalog_2026-12-04-2.tabitha.sqlite')
+		expect(tagalog.migrate_args).toEqual(['raw/Tagalog_2026-12-04-3.tbta.sqlite'])
+		expect(tagalog.output_file).toBe('raw/Targets_Tagalog_2026-12-04-3.tabitha.sqlite')
+	})
+})
+
+describe('old_inputs_message', () => {
+	it("names a database rebuilt only from an earlier run's export", async () => {
+		touch('Tagalog_2026-07-31.tbta.sqlite')
+		const prior_output = new Database(join(temp_dir, 'raw', 'Targets_Tagalog_2026-07-31.tabitha.sqlite'))
+		write_schema_version({ db: prior_output, schema: '0.9' })
+		prior_output.close(true)
+
+		const message = old_inputs_message({ tasks: (await plan_migration('2026-12-04')).tasks })
+
+		expect(message).toContain('Targets_Tagalog')
+		expect(message).toContain('Tagalog_2026-07-31.tbta.sqlite')
+	})
+
+	it('says nothing when every rebuilt database has a new export', async () => {
+		touch('Tagalog_2026-07-31.tbta.sqlite')
+		touch('Targets_Tagalog_2026-07-31.tabitha.sqlite')
+		touch('Tagalog_2026-12-04.tbta.sqlite')
+
+		const message = old_inputs_message({ tasks: (await plan_migration('2026-12-04')).tasks })
+
+		expect(message).toBeUndefined()
 	})
 })

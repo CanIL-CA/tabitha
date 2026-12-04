@@ -1,4 +1,5 @@
 export * from './jsonc'
 export * from './dates'
+export * from './dated_names'
 export * from './ontology'
 export * from './urls'

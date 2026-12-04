@@ -107,7 +107,8 @@ async function extract({ csv_dir, date }: {
 	log.step('Getting verse statuses from the CSV files...')
 
 	async function get_latest_csv(prefix: string): Promise<string> {
-		const path = await resolve_dated_file({ dir: csv_dir, prefix, date, ext: 'csv' })
+		// The CSVs are dated by calendar day, so a day's runs all read the same ones.
+		const path = await resolve_dated_file({ dir: csv_dir, prefix, run: date, ext: 'csv' })
 		if (!path) {
 			throw new Error(`Critical Error: No fallback CSV found for ${prefix} in ${csv_dir}.`)
 		}

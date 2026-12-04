@@ -3,6 +3,7 @@ import { Glob } from 'bun'
 import { cp, mkdir, mkdtemp, readdir, rm } from 'fs/promises'
 import { tmpdir } from 'os'
 import { extname, join } from 'path'
+import { parse_dated_name } from '@tabitha/domain/patterns'
 import { create_logger } from './log'
 
 const log = create_logger('Intake')
@@ -43,12 +44,10 @@ export async function intake(source: string): Promise<IntakeResult> {
 	}
 }
 
-const DATED_EXPORT = /^(?<name>.+)_\d{4}-\d{2}-\d{2}\.tbta\.sqlite$/
-
-/** `English_2026-11-19.tbta.sqlite` -> `English.sqlite`; any other filename is returned unchanged. */
+/** `English_2026-11-19.tbta.sqlite` (or `_2026-11-19-2`) -> `English.sqlite`; any other filename is returned unchanged. */
 export function plain_name(filename: string): string {
-	const name = DATED_EXPORT.exec(filename)?.groups?.name
-	return name ? `${name}.sqlite` : filename
+	const parsed = parse_dated_name(filename)
+	return parsed?.extension === 'tbta.sqlite' ? `${parsed.family}.sqlite` : filename
 }
 
 async function copy_with_plain_names({ from, to }: { from: string, to: string }) {

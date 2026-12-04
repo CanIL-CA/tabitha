@@ -2,13 +2,16 @@ import { $, Glob } from 'bun'
 import { Database } from 'bun:sqlite'
 import { cp, mkdir, rename } from 'fs/promises'
 import { basename, join } from 'path'
+import { is_iso_date } from '@tabitha/domain/patterns'
+import { ask, ask_yes_no } from './ask'
 import { create_logger } from './log'
 import { deploy_to_d1 } from './deploy'
 import { intake } from './intake'
 import { rebuild_examples } from './ontology/examples'
 import { to_d1_importable } from './ontology/live'
-import { plan_migration, type TaskFamily, type TaskId } from './plan'
+import { old_inputs_message, plan_migration, type TaskFamily, type TaskId } from './plan'
 import { resolve_dated_file } from './resolve_dated_file'
+import { choose_run, find_taken_runs, find_unfinished_runs } from './run'
 import { download_ontology_backup, read_ontology_version } from './live_ontology_backup'
 import { stale_status_csvs, stale_status_message } from './sources/status_freshness'
 import { load_state, mark_done, clear_state } from './state'
@@ -34,31 +37,38 @@ if (!Bun.which('sqlite3')) {
 
 const can_prompt = !!process.stdin.isTTY
 
-const source_arg = Bun.argv[2] || (can_prompt ? prompt('Directory or zip containing all necessary TBTA dbs:') : null) // "~/Downloads/TBTA 9-25-25" or "~/Downloads/TBTA 9-25-25.zip"
+const source_arg = Bun.argv[2] || (can_prompt ? await ask({ question: 'Directory or zip containing all necessary TBTA dbs:' }) : null) // "~/Downloads/TBTA 9-25-25" or "~/Downloads/TBTA 9-25-25.zip"
 if (!source_arg) {
 	throw new Error(USAGE)
 }
 
 const today = new Date().toISOString().slice(0, 10)
-const date = Bun.argv[3] || (can_prompt ? prompt('Date for this migration run (YYYY-MM-DD):', today) : null) || today // 2025-09-25
-if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+const date = Bun.argv[3] || (can_prompt ? await ask({ question: 'Date for this migration run (YYYY-MM-DD):', fallback: today }) : null) || today // 2025-09-25
+if (!is_iso_date(date)) {
 	throw new Error(`Invalid date "${date}". Expected format YYYY-MM-DD.`)
 }
 
+// Before the long steps, and doubles as the check that wrangler can reach Cloudflare to deploy.
+const { run, resuming } = choose_run({ date, unfinished: find_unfinished_runs(), taken: await find_taken_runs({ date }) })
+if (run !== date && !resuming) {
+	log.warn(`${date} already has a migration run, so this one is named ${run} (e.g. Targets_English_${run}).`)
+	if (can_prompt && !await ask_yes_no({ question: `Continue as ${run}?` })) process.exit(1)
+}
+
 if (!process.env.LOG_LEVEL && can_prompt) {
-	const verbose = confirm('Show verbose output (per-item detail and sample data dumps)?')
+	const verbose = await ask_yes_no({ question: 'Show verbose output (per-item detail and sample data dumps)?' })
 	process.env.LOG_LEVEL = verbose ? 'verbose' : 'normal'
 }
 
 const { working_dir: dir_w_tbta_dbs, cleanup: cleanup_intake } = await intake(source_arg)
 
 try {
-	let completed_steps = await load_state(date)
+	let completed_steps = await load_state(run)
 	if (completed_steps.size > 0) {
-		log.step(`Found an incomplete run for ${date} (${completed_steps.size} step(s) already done).`)
-		const resume = can_prompt ? confirm('Resume from where it left off? (No = start this date over)') : true
+		log.step(`Found an incomplete run ${run} (${completed_steps.size} step(s) already done).`)
+		const resume = can_prompt ? await ask_yes_no({ question: 'Resume from where it left off? (No = start this run over)' }) : true
 		if (!resume) {
-			await clear_state(date)
+			await clear_state(run)
 			completed_steps = new Set()
 		}
 	}
@@ -67,7 +77,7 @@ try {
 		log.step('Skipping staging (already completed for this run).')
 	} else {
 		await stage_tbta_files(dir_w_tbta_dbs)
-		await mark_done({ date, step: 'staging', completed_steps })
+		await mark_done({ run, step: 'staging', completed_steps })
 	}
 
 	// Keyed by family, not task id -- every per-text Sources_<text> task and per-project
@@ -93,10 +103,20 @@ try {
 		Sources_Bible: { book_check: { table: 'Sources', book_column: 'id_primary', require_complete: true } },
 	}
 
-	// Resolves the full dependency graph for this date -- which raw inputs changed, which outputs
+	// Resolves the full dependency graph for this run -- which raw inputs changed, which outputs
 	// need rebuilding (and with which inputs), and which can be skipped entirely -- before anything
 	// is actually executed.
-	const plan = await plan_migration(date)
+	const plan = await plan_migration(run)
+
+	const old_inputs = old_inputs_message({ tasks: plan.tasks })
+	if (old_inputs) {
+		log.warn(old_inputs)
+		if (can_prompt && !await ask_yes_no({ question: 'Build them from these exports?' })) {
+			log.warn(`Stopped before building. Re-run with the newer export(s) in the delivery, and answer No to resuming ${run} so they get staged.`)
+			await cleanup_intake()
+			process.exit(1)
+		}
+	}
 
 	// Verse status CSVs are a manual export, so tell the operator before the long steps start, and again at the end.
 	const status_dir = join(import.meta.dir, '../data/status')
@@ -124,7 +144,7 @@ try {
 				await cp(task.previous_output_file, task.output_file)
 			}
 			await $`bun migrations/${task.family.toLowerCase()}/migrate.ts ${task.migrate_args} ${task.output_file}`
-			await mark_done({ date, step: migrated_step, completed_steps })
+			await mark_done({ run, step: migrated_step, completed_steps })
 		}
 
 		if (completed_steps.has(dumped_step)) {
@@ -133,18 +153,18 @@ try {
 			log.step(`Creating dump of ${task.id} database...`)
 			const raw_dump = await $`sqlite3 --escape off ${task.output_file} .dump`.text()
 			await Bun.write(dump_file, to_d1_importable(raw_dump))
-			await mark_done({ date, step: dumped_step, completed_steps })
+			await mark_done({ run, step: dumped_step, completed_steps })
 		}
 
 		// Always re-run validation, even on a resumed run -- this is the last gate before a D1 deploy,
 		// so it must reflect the actual state of output_file every time, not just the first pass.
-		await validate_migration_output({ key: task.id, db_path: task.output_file, date, config: { ...VALIDATIONS[task.family], ...TASK_VALIDATIONS[task.id] } })
+		await validate_migration_output({ key: task.id, db_path: task.output_file, run, config: { ...VALIDATIONS[task.family], ...TASK_VALIDATIONS[task.id] } })
 
 		if (completed_steps.has(deployed_step)) {
 			log.step(`Skipping ${task.id} D1 deploy (already completed for this run).`)
 		} else {
 			await deploy_to_d1({ task, dump_file, date })
-			await mark_done({ date, step: deployed_step, completed_steps })
+			await mark_done({ run, step: deployed_step, completed_steps })
 		}
 	}
 
@@ -155,9 +175,9 @@ try {
 	const sources_tasks = plan.tasks.filter(task => task.family === 'Sources')
 	if (sources_tasks.some(task => task.changed)) {
 		const sources_files = sources_tasks.map(task => task.output_file).filter(Boolean)
-		const sources_complex_file = await resolve_dated_file({ dir: 'raw', prefix: 'Sources_Complex', date, ext: 'tabitha.sqlite' })
+		const sources_complex_file = await resolve_dated_file({ dir: 'raw', prefix: 'Sources_Complex', run, ext: 'tabitha.sqlite' })
 		if (!sources_complex_file) {
-			throw new Error(`No Sources_Complex database found for ${date} (or any prior date). This is normally generated automatically via "tbta-utils bulk-generate" during staging.`)
+			throw new Error(`No Sources_Complex database found for ${run} (or any earlier run). This is normally generated automatically via "tbta-utils bulk-generate" during staging.`)
 		}
 
 		const examples_step = 'Ontology_examples:preview'
@@ -165,7 +185,7 @@ try {
 			log.step('Skipping the Previews Ontology examples rebuild (already completed for this run).')
 		} else {
 			await rebuild_examples({ target: 'preview', sources_files, sources_complex_file })
-			await mark_done({ date, step: examples_step, completed_steps })
+			await mark_done({ run, step: examples_step, completed_steps })
 		}
 
 		log.warn(`After this branch merges, rebuild production's Ontology examples: bun run examples:rebuild production ${sources_complex_file} ${sources_files.join(' ')}`)
@@ -173,7 +193,7 @@ try {
 
 	if (stale_status.length > 0) log.warn(stale_status_message({ stale: stale_status, date }))
 
-	await clear_state(date)
+	await clear_state(run)
 
 	log.summary()
 	await cleanup_intake()
@@ -216,9 +236,9 @@ async function stage_tbta_files(working_dir: string) {
 	function normalize_name(name: string) {
 		const src = `${working_dir}/${name}.sqlite`
 
-		let dest = `./raw/${name}_${date}.tbta.sqlite`
+		let dest = `./raw/${name}_${run}.tbta.sqlite`
 		if (name === 'Sources_Complex') {
-			dest = `./raw/Sources_Complex_${date}.tabitha.sqlite`
+			dest = `./raw/Sources_Complex_${run}.tabitha.sqlite`
 		}
 
 		return { name, src, dest }
@@ -233,7 +253,7 @@ async function is_changed({ name, src }: {
 	name: string
 	src: string
 }): Promise<boolean> {
-	const latest = await resolve_dated_file({ dir: 'raw', prefix: name, date, ext: 'tbta.sqlite', silent: true })
+	const latest = await resolve_dated_file({ dir: 'raw', prefix: name, run, ext: 'tbta.sqlite', silent: true })
 	if (!latest) return true
 
 	return await content_hash(src) !== await content_hash(latest)
@@ -320,7 +340,7 @@ async function run_tbta_utils(working_dir: string) {
 			return
 		}
 
-		const latest = await resolve_dated_file({ dir: 'raw', prefix: name, date, ext: 'tbta.sqlite', silent: true })
+		const latest = await resolve_dated_file({ dir: 'raw', prefix: name, run, ext: 'tbta.sqlite', silent: true })
 		if (!latest) throw new Error(`tbta_utils needs ${name}.sqlite, and neither the delivery nor raw/ has one (run "bun run r2:pull -- raw").`)
 
 		log.step(`Using ${basename(latest)} as ${name}.sqlite for tbta_utils (not in this delivery).`)
@@ -333,7 +353,7 @@ async function run_tbta_utils(working_dir: string) {
 		const books = complex_books(path)
 		if (books.size === 0) throw new Error(`tbta-utils bulk-generate produced no rows in ${path}; see TBTA.log in ${run_dir}.`)
 
-		const previous = await resolve_dated_file({ dir: 'raw', prefix: 'Sources_Complex', date, ext: 'tabitha.sqlite', silent: true })
+		const previous = await resolve_dated_file({ dir: 'raw', prefix: 'Sources_Complex', run, ext: 'tabitha.sqlite', silent: true })
 		if (!previous) return
 
 		const missing = [...complex_books(previous)].filter(book => !books.has(book))

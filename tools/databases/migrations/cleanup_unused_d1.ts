@@ -13,7 +13,7 @@
 import { $ } from 'bun'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { strip_jsonc_comments } from '@tabitha/domain/patterns'
+import { parse_dated_name, strip_jsonc_comments } from '@tabitha/domain/patterns'
 import { create_logger } from './log'
 
 const log = create_logger('D1 Cleanup')
@@ -21,7 +21,6 @@ const dry_run = process.argv.includes('--dry-run')
 
 const root_dir = join(import.meta.dir, '../../..')
 const APPS_WITH_D1 = ['ontology', 'sources', 'targets']
-const DATE_SUFFIX = /_\d{4}-\d{2}-\d{2}$/
 
 type LiveDb = {
 	uuid: string
@@ -61,7 +60,8 @@ async function list_live_databases(): Promise<LiveDb[]> {
 }
 
 function family_of(name: string): string | null {
-	return DATE_SUFFIX.test(name) ? name.replace(DATE_SUFFIX, '') : null
+	const parsed = parse_dated_name(name)
+	return parsed && !parsed.extension ? parsed.family : null
 }
 
 const bound_ids = get_bound_database_ids()
