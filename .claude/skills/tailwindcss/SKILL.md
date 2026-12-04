@@ -77,3 +77,11 @@ Place `class="..."` at the **end** of element attributes to prioritize accessibi
   </div>
   ```
 - Use daisyUI responsive modifiers: `modal-bottom sm:modal-middle`, `drawer lg:drawer-open`.
+
+---
+
+## 5. Stacking Layers
+
+- Never write a numeric `z-*` value (`z-10`, `z-[100]`). Use the named layers from `packages/ui/src/themes/theme.css`, lowest to highest: `z-raised`, `z-sticky`, `z-toolbar`, `z-popup`, `z-drag`, `z-menu`.
+- A `<dialog>` or `[popover]` renders in the top layer and needs no z-index at all.
+- daisyUI doc snippets often carry a numeric `z-1` on `dropdown-content`; swap it for a named layer when copying.
