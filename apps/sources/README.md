@@ -7,6 +7,8 @@
 
 ## 🔌 API
 
+In every request and response, `id_secondary` and `id_tertiary` (chapter and verse) are JSON numbers, e.g. `{ "type": "Bible", "id_primary": "Acts", "id_secondary": 10, "id_tertiary": 9 }`. A path segment that isn't a whole number, such as `/Bible/Acts/ten`, returns 404.
+
 ### 1. Hierarchical Navigation APIs
 
 - `GET /` — Returns list of available source types (e.g. `["Bible"]`).

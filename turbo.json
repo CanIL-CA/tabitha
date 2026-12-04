@@ -149,6 +149,9 @@
       "env": [
         "E2E_COVERAGE"
       ],
+      "passThroughEnv": [
+        "PLAYWRIGHT_BROWSERS_PATH"
+      ],
       "outputs": [
         "coverage/e2e/**",
         "coverage/e2e-server/**"

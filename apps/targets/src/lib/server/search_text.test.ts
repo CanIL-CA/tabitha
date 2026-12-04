@@ -31,7 +31,7 @@ describe('search_text', () => {
 		const results = await search_text({ db, project: 'English', parsed_q: parse_search_query('word') })
 
 		expect(results).toEqual([{
-			reference: { type: 'Bible', id_primary: 'Luke', id_secondary: '2', id_tertiary: '3' },
+			reference: { type: 'Bible', id_primary: 'Luke', id_secondary: 2, id_tertiary: 3 },
 			texts: [
 				{ text: 'a', audience: 'Unchurched Adults' },
 				{ text: 'b', audience: 'Church Adults' },

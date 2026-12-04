@@ -41,6 +41,16 @@
 	background-color: #4c4c4c;
 }
 
+/* Stacking layers, lowest to highest. Use these instead of numeric z-* values. */
+@theme {
+	--z-index-raised: 10;
+	--z-index-sticky: 20;
+	--z-index-toolbar: 30;
+	--z-index-popup: 40;
+	--z-index-drag: 50;
+	--z-index-menu: 60;
+}
+
 h1, h2, h3, h4, .text-balance {
 	text-wrap: balance;
 }

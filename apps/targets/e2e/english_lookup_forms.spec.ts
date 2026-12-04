@@ -107,3 +107,11 @@ test('POST /English/lookup/forms with a word too long for a LIKE pattern', async
 		expect.objectContaining({ stem: 'build', part_of_speech: 'Verb', form: 'Past' }),
 	]))
 })
+
+for (const { description, data } of [{ description: "isn't JSON", data: 'built' }, { description: "isn't an object", data: 'null' }]) {
+	test(`POST /English/lookup/forms rejects a body that ${description}`, async ({ request }) => {
+		const response = await request.post('/English/lookup/forms', { data, headers: { 'content-type': 'application/json' } })
+
+		expect(response.status()).toBe(400)
+	})
+}

@@ -26,9 +26,9 @@ type FindSourceOptions = {
 }
 
 
-function parse_index({ search_params, name }: { search_params: URLSearchParams; name: string }): number | null {
-	const NON_NEGATIVE_INTEGER = /^\d+$/
+const NON_NEGATIVE_INTEGER = /^\d+$/
 
+function parse_index({ search_params, name }: { search_params: URLSearchParams; name: string }): number | null {
 	const value = search_params.get(name)
 	if (value === null) return null
 	if (!NON_NEGATIVE_INTEGER.test(value)) throw error(400, `Expected '${name}' to be a number, like 2`)
@@ -38,9 +38,10 @@ function parse_index({ search_params, name }: { search_params: URLSearchParams; 
 
 function parse_reference(value: string): Reference {
 	const [type, id_primary, id_secondary, id_tertiary, ...rest] = value.split('/')
-	if (!type || !id_primary || !id_secondary || !id_tertiary || rest.length) throw error(400, "Expected 'reference' to look like Bible/Exodus/2/2")
+	const has_numeric_ids = NON_NEGATIVE_INTEGER.test(id_secondary ?? '') && NON_NEGATIVE_INTEGER.test(id_tertiary ?? '')
+	if (!type || !id_primary || !has_numeric_ids || rest.length) throw error(400, "Expected 'reference' to look like Bible/Exodus/2/2")
 
-	return { type, id_primary, id_secondary, id_tertiary }
+	return { type, id_primary, id_secondary: Number(id_secondary), id_tertiary: Number(id_tertiary) }
 }
 
 /** An encoded example becomes the entities to start from. The sentence is the one it was written with. */

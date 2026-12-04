@@ -40,9 +40,9 @@ describe('find_curated_example_source from a verse', () => {
 		const fetch_verse = vi.fn(async () => VERSE)
 		const source = await find({ search: 'reference=Bible/Exodus/2/3', fetch_verse })
 
-		expect(fetch_verse).toHaveBeenCalledWith({ type: 'Bible', id_primary: 'Exodus', id_secondary: '2', id_tertiary: '3' })
+		expect(fetch_verse).toHaveBeenCalledWith({ type: 'Bible', id_primary: 'Exodus', id_secondary: 2, id_tertiary: 3 })
 		expect(source).toMatchObject({
-			reference: { type: 'Bible', id_primary: 'Exodus', id_secondary: '2', id_tertiary: '3' },
+			reference: { type: 'Bible', id_primary: 'Exodus', id_secondary: 2, id_tertiary: 3 },
 			sentence: '',
 			replaces: null,
 			word_indexes: [5, 11],
@@ -56,6 +56,10 @@ describe('find_curated_example_source from a verse', () => {
 		const source = await find({ search: 'reference=Bible/Exodus/2/3&entity=11' })
 		expect(source.word_index).toBe(11)
 		expect(source.word_indexes).toEqual([5, 11])
+	})
+
+	it.each(['Bible/Exodus/two/3', 'Bible/Exodus/2/3a', 'Bible/Exodus/2.5/3', 'Bible/Exodus/2', 'Bible/Exodus/2/3/4'])('rejects the reference %s as not a chapter and verse', async reference => {
+		await expect(find({ search: `reference=${reference}` })).rejects.toMatchObject({ status: 400 })
 	})
 
 	it('says when the entity is not a use of the concept', async () => {
@@ -82,7 +86,7 @@ describe('find_curated_example_source from an encoded example', () => {
 	it('starts from the entities and the sentence of the example', async () => {
 		const source = await find({ search: `example=${encodeURIComponent('4,2,2,2|(NPA|John|)|(VP|give|)|~John gave Mary a book.')}` })
 
-		expect(source).toMatchObject({ reference: { type: 'Bible', id_primary: 'Exodus', id_secondary: '2', id_tertiary: '2' }, sentence: 'John gave Mary a book.', replaces: null, word_indexes: [], word_index: null })
+		expect(source).toMatchObject({ reference: { type: 'Bible', id_primary: 'Exodus', id_secondary: 2, id_tertiary: 2 }, sentence: 'John gave Mary a book.', replaces: null, word_indexes: [], word_index: null })
 		expect(source.encoding.map(({ value }) => value)).toEqual(['(', 'John', ')', '(', 'give', ')'])
 	})
 

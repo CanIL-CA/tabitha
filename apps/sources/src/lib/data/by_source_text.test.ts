@@ -10,7 +10,7 @@ const source_db = (text: SourceText) => ({ text }) as FakeDb as unknown as D1Dat
 
 function verse(path: string): Reference {
 	const [type, id_primary, id_secondary, id_tertiary] = path.split('/')
-	return { type, id_primary, id_secondary, id_tertiary }
+	return { type, id_primary, id_secondary: Number(id_secondary), id_tertiary: Number(id_tertiary) }
 }
 
 const answer_from_db = async ({ db, references }: { db: D1DatabaseSession, references: Reference[] }) =>

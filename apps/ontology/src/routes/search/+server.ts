@@ -1,5 +1,4 @@
-import { error } from '@sveltejs/kit'
-import { cached_json } from '@tabitha/api-client'
+import { cached_json, is_json_object, read_json_body, type BodyProblem } from '@tabitha/api-client'
 import { get_concepts, get_concepts_by_stems } from '#lib/server/ontology.js'
 import type { RequestHandler } from './$types'
 import type { Concept } from '#lib/types.js'
@@ -28,13 +27,7 @@ export async function GET({ url: { searchParams }, locals: { db_ontology } }: Pa
  * Responds with each requested term mapped to its concepts.
  */
 export async function POST({ request, locals: { db_ontology } }: Parameters<RequestHandler>[0]) {
-	const { terms } = await request.json()
-	if (!Array.isArray(terms) || !terms.every(term => typeof term === 'string')) {
-		error(400, '"terms" must be an array of strings')
-	}
-	if (terms.length > MAX_TERMS_PER_BATCH) {
-		error(400, `"terms" can hold at most ${MAX_TERMS_PER_BATCH} terms`)
-	}
+	const terms = await read_json_body({ request, parse: parse_terms })
 
 	const matches = (await get_concepts_by_stems({ db: db_ontology, stems: terms })).map(make_lite)
 
@@ -44,6 +37,14 @@ export async function POST({ request, locals: { db_ontology } }: Parameters<Requ
 	]))
 
 	return Response.json(results_by_term)
+}
+
+function parse_terms(body: unknown): string[] | BodyProblem {
+	const terms = is_json_object(body) ? body.terms : undefined
+	if (!Array.isArray(terms) || !terms.every(term => typeof term === 'string')) return { problem: '"terms" must be an array of strings' }
+	if (terms.length > MAX_TERMS_PER_BATCH) return { problem: `"terms" can hold at most ${MAX_TERMS_PER_BATCH} terms` }
+
+	return terms
 }
 
 function make_lite(concept: Concept): OntologyResult {

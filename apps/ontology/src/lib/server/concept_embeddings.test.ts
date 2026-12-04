@@ -50,7 +50,7 @@ function make_hint(overrides: Partial<SimplificationHint> = {}): SimplificationH
 
 function make_examples(sentences: string[]): Concept['curated_examples'] {
 	return sentences.map(sentence => ({
-		reference: { type: 'Bible', id_primary: 'Genesis', id_secondary: '1', id_tertiary: '1' },
+		reference: { type: 'Bible', id_primary: 'Genesis', id_secondary: 1, id_tertiary: 1 },
 		encoding: [],
 		sentence,
 	}))

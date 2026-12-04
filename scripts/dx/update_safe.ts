@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { sync_readme_badges } from '../audits/check_readme_badges'
 import { scan_missing_bin_deps } from '../audits/check_missing_bin_deps'
+import { target_compat_date } from './lib/compat_date'
 
 const script_dir = fileURLToPath(new URL('.', import.meta.url))
 const root_dir = resolve(script_dir, '../..')
@@ -20,7 +21,11 @@ function get_today_iso_date(): string {
 
 async function audit_and_update_cloudflare_compat_dates() {
 	console.log('☁️  Checking Cloudflare Workers compatibility dates...')
-	const today_date = get_today_iso_date()
+	const lockfile_text = await readFile(join(root_dir, 'bun.lock'), 'utf-8')
+	const { date: target_date, is_capped } = target_compat_date({ today: get_today_iso_date(), lockfile_text })
+	if (is_capped) {
+		console.log(`   ⏳ Capped at ${target_date}, the oldest workerd in bun.lock (a newer date would break local dev).`)
+	}
 	const app_entries = await readdir(apps_dir, { withFileTypes: true })
 	const app_dirs = app_entries.filter(d => d.isDirectory()).map(d => d.name)
 
@@ -36,13 +41,13 @@ async function audit_and_update_cloudflare_compat_dates() {
 		if (!date_match) continue
 
 		const current_date = date_match[1]
-		if (current_date < today_date) {
+		if (current_date < target_date) {
 			const updated_content = content.replace(
 				`"compatibility_date": "${current_date}"`,
-				`"compatibility_date": "${today_date}"`,
+				`"compatibility_date": "${target_date}"`,
 			)
 			await writeFile(wrangler_path, updated_content, 'utf-8')
-			console.log(`   ✨ ${app_name}: Advanced compatibility_date from ${current_date} -> ${today_date}`)
+			console.log(`   ✨ ${app_name}: Advanced compatibility_date from ${current_date} -> ${target_date}`)
 			updated_count++
 		} else {
 			console.log(`   ✓ ${app_name}: compatibility_date is up to date (${current_date})`)

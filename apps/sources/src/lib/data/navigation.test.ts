@@ -5,7 +5,7 @@ import type { Reference } from '@tabitha/types'
 // 'Bible/Genesis/1/1' reads as type/primary/secondary/tertiary
 function verse(path: string): Reference {
 	const [type, id_primary, id_secondary, id_tertiary] = path.split('/')
-	return { type, id_primary, id_secondary, id_tertiary } as Reference
+	return { type, id_primary, id_secondary: Number(id_secondary), id_tertiary: Number(id_tertiary) }
 }
 
 // A small corpus standing in for the Sources table: enough of the Bible to cross chapter, book and
@@ -38,7 +38,7 @@ vi.mock('./read', () => {
 			unique(text_of(db).map(v => v.id_primary)).map(id_primary => ({ id_primary })),
 		get_secondary_ids: async ({ db, id_primary }: { db: unknown, id_primary: string }) =>
 			unique(text_of(db).filter(v => same({ a: v.id_primary, b: id_primary })).map(v => v.id_secondary)).map(id_secondary => ({ id_secondary })),
-		get_tertiary_ids: async ({ db, id_primary, id_secondary }: { db: unknown, id_primary: string, id_secondary: string }) =>
+		get_tertiary_ids: async ({ db, id_primary, id_secondary }: { db: unknown, id_primary: string, id_secondary: number }) =>
 			unique(text_of(db).filter(v => same({ a: v.id_primary, b: id_primary }) && v.id_secondary === id_secondary).map(v => v.id_tertiary)).map(id_tertiary => ({ id_tertiary })),
 		get_source_data: async ({ db, ...reference }: Omit<Reference, 'type'> & { db: unknown }) =>
 			text_of(db).find(v => same({ a: v.id_primary, b: reference.id_primary }) && v.id_secondary === reference.id_secondary && v.id_tertiary === reference.id_tertiary) ?? null,

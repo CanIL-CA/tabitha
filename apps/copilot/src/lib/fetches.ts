@@ -23,7 +23,7 @@ export async function fetch_chapters_for_book({ book }: Pick<ChapterReference, '
 }
 
 export async function fetch_verses_for_chapter({ book, chapter }: ChapterReference): Promise<number | null> {
-	return sources_client.get_chapter_verses_count({ type: 'Bible', id_primary: book, id_secondary: chapter.toString() })
+	return sources_client.get_chapter_verses_count({ type: 'Bible', id_primary: book, id_secondary: chapter })
 }
 
 export async function fetch_batch_cautions({ reference, start_verse, end_verse, settings, on_progress }: {
@@ -107,5 +107,5 @@ export async function fetch_brief_headings(lwc: string): Promise<CopilotBriefHea
 }
 
 function verse_to_source_ref({ book, chapter, verse }: VerseReference): Reference {
-	return { type: 'Bible', id_primary: book, id_secondary: chapter.toString(), id_tertiary: verse.toString() }
+	return { type: 'Bible', id_primary: book, id_secondary: chapter, id_tertiary: verse }
 }

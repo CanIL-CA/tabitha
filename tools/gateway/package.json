@@ -16,7 +16,7 @@
     "verify:embedding": "bun verify_embedding.ts"
   },
   "devDependencies": {
-    "@google/genai": "^3.6.1",
+    "@google/genai": "^3.7.0",
     "@tabitha/ai": "workspace:*",
     "@tabitha/eslint-config": "workspace:*",
     "@tabitha/tsconfig": "workspace:*",

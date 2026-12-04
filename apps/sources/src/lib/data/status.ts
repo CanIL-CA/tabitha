@@ -54,12 +54,12 @@ export function combine_statuses(status_array: { status: SourceStatus }[]) {
 
 export async function get_chapter_statuses_for_book({ db, reference }: { db: D1DatabaseSession, reference: PrimaryIdReference }): Promise<SecondaryIdSourceStatusResult[]> {
 	const sql = `
-		SELECT CAST(id_secondary AS TEXT) AS id_secondary, status
+		SELECT id_secondary, status
 		FROM ChapterStatus
 		WHERE id_primary = ? COLLATE NOCASE
 	`
 
-	const { results } = await db.prepare(sql).bind(reference.id_primary).all<{ id_secondary: string, status: SourceStatus }>()
+	const { results } = await db.prepare(sql).bind(reference.id_primary).all<{ id_secondary: number, status: SourceStatus }>()
 	return results.map(({ id_secondary, status }) => ({
 		level: 'secondary',
 		reference: { ...reference, id_secondary },
@@ -75,7 +75,7 @@ export async function get_chapter_status({ db, reference }: { db: D1DatabaseSess
 			AND id_secondary = ?
 	`
 
-	const prepared_statement = db.prepare(sql).bind(reference.id_primary, reference.id_secondary!.toString())
+	const prepared_statement = db.prepare(sql).bind(reference.id_primary, reference.id_secondary)
 	const result = await prepared_statement.first<{ status: SourceStatus }>()
 
 	return {
@@ -95,7 +95,7 @@ export async function get_verse_statuses({ db, references }: { db: D1DatabaseSes
 
 	const prepared_statement = db.prepare(sql)
 	const bound_statements = references.map(({ id_primary, id_secondary, id_tertiary }) =>
-		prepared_statement.bind(id_primary, id_secondary.toString(), id_tertiary.toString()),
+		prepared_statement.bind(id_primary, id_secondary, id_tertiary),
 	)
 
 	const batch_result = await db.batch<{ status: SourceStatus }>(bound_statements)

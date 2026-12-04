@@ -26,8 +26,8 @@ describe('transformers', () => {
 			expect(result[0].reference).toEqual({
 				type: 'Bible',
 				id_primary: 'Exodus',
-				id_secondary: '2',
-				id_tertiary: '2',
+				id_secondary: 2,
+				id_tertiary: 2,
 			})
 			expect(result[0].sentence).toBe('The baby was beautiful.')
 			expect(result[0].encoding).toEqual([
@@ -67,7 +67,7 @@ describe('transformers', () => {
 	})
 
 	describe('encode_curated_example', () => {
-		const reference = { type: 'Bible', id_primary: 'Exodus', id_secondary: '2', id_tertiary: '2' }
+		const reference = { type: 'Bible', id_primary: 'Exodus', id_secondary: 2, id_tertiary: 2 }
 
 		const encode_options = (overrides: Partial<Parameters<typeof encode_curated_example>[0]> = {}) => ({
 			reference,
@@ -118,7 +118,7 @@ describe('transformers', () => {
 			['a sentence with a line break', { sentence: 'a\nb' }, 'The English sentence cannot contain "|" or a line break.'],
 			['an unknown book', { reference: { ...reference, id_primary: 'Hezekiah' } }, 'The reference Bible Hezekiah 2:2 cannot be used in a curated example.'],
 			['an unknown source type', { reference: { ...reference, type: 'Scroll' } }, 'The reference Scroll Exodus 2:2 cannot be used in a curated example.'],
-			['a non-numeric chapter', { reference: { ...reference, id_secondary: 'two' } }, 'The reference Bible Exodus two:2 cannot be used in a curated example.'],
+			['a fractional chapter', { reference: { ...reference, id_secondary: 2.5 } }, 'The reference Bible Exodus 2.5:2 cannot be used in a curated example.'],
 			['an empty encoding', { encoding: [] }, 'There is nothing to encode.'],
 			['an unknown category', { encoding: [entity({ category: 'Section', value: '(' }), entity({ value: ')' })] }, 'A Section cannot be used in a curated example.'],
 			['a word that cannot be in an example', { encoding: [entity({ category: 'period', value: '.' })] }, 'A period cannot be used in a curated example.'],

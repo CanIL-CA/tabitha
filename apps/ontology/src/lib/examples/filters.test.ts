@@ -34,8 +34,8 @@ function make_example({ book, context = {} }: {
 		reference: {
 			type: 'Bible',
 			id_primary: book,
-			id_secondary: '1',
-			id_tertiary: '1',
+			id_secondary: 1,
+			id_tertiary: 1,
 		},
 		context,
 		book_status: 'Ready to Translate',

@@ -1,11 +1,12 @@
 import { apply_change_directly, edit_suggested_change, get_and_validate_change, suggest_change } from '#lib/server/changes/changes.js'
 import { get_concept_for_update } from '#lib/server/changes/concepts.js'
+import { parse_concept_submission } from '#lib/server/changes/concept_submission.js'
 import { error } from '@sveltejs/kit'
+import { read_json_body } from '@tabitha/api-client'
 import type { RequestHandler } from './$types'
-import type { ConceptSubmission } from '#lib/types.js'
 
 export async function POST({ request, locals }: Parameters<RequestHandler>[0]) {
-	const { change_id, ...data }: ConceptSubmission = await request.json()
+	const { change_id, ...data } = await read_json_body({ request, parse: parse_concept_submission })
 
 	const existing = await get_concept_for_update({ db: locals.db_ontology, concept_key: data })
 	if (existing) {

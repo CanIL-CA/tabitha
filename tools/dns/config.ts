@@ -83,6 +83,13 @@ const scanner_path_expression = [
 	...SCANNER_PATH_SUFFIXES.map(suffix => `ends_with(lower(http.request.uri.path), "${suffix}")`),
 ].join(' or ')
 
+/** Cloudflare also proxies HTTP(S) on alternate ports (8443, 2053, 8080, ...). No TaBiThA app is served
+ * on one, and a request that arrives there carries the port in its host, which Better Auth's
+ * `allowedHosts` rejects with a 500 on every path. Scanners probe these ports, so only 80 (for the
+ * https redirect) and 443 pass. */
+const standard_ports_expression = '(not cf.edge.server_port in {80 443})'
+
 export const desired_block_rules: DesiredBlockRule[] = [
 	{ ref: 'scanner-paths', expression: scanner_path_expression },
+	{ ref: 'non-standard-ports', expression: standard_ports_expression },
 ]

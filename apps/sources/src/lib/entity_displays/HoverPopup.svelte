@@ -26,7 +26,7 @@
 		role="none"
 		class="card dropdown dropdown-hover dropdown-bottom {align_end ? 'dropdown-end' : ''}"
 	>
-		<div class="overflow-x-auto dropdown-content z-50 text-sm p-2 shadow-xl rounded-box w-96 text-base-content bg-base-100 max-w-[calc(100vw-2rem)] tracking-normal mt-2 -ms-1">
+		<div class="overflow-x-auto dropdown-content z-popup text-sm p-2 shadow-xl rounded-box w-96 text-base-content bg-base-100 max-w-[calc(100vw-2rem)] tracking-normal mt-2 -ms-1">
 			{@render dropdown_content()}
 		</div>
 		<div>

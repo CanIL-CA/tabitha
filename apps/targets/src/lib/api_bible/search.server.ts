@@ -119,8 +119,8 @@ export function to_reference(verse: ApiBibleVerse): Reference | null {
 	return {
 		type: 'Bible',
 		id_primary: book,
-		id_secondary: chapter,
-		id_tertiary: verse_number,
+		id_secondary: Number(chapter),
+		id_tertiary: Number(verse_number),
 	}
 }
 
