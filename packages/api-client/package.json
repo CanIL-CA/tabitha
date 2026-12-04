@@ -20,11 +20,15 @@
     "test:unit": "vitest run src",
     "test:unit:coverage": "vitest run --coverage"
   },
+  "peerDependencies": {
+    "@sveltejs/kit": "^3.4.1"
+  },
   "dependencies": {
     "@tabitha/domain": "workspace:*",
     "@tabitha/types": "workspace:*"
   },
   "devDependencies": {
+    "@sveltejs/kit": "^3.4.1",
     "@tabitha/eslint-config": "workspace:*",
     "@tabitha/tsconfig": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",
