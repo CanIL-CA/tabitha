@@ -259,7 +259,7 @@
 </script>
 
 {#snippet insert_slot({ i, side }: { i: number, side: 'left' | 'right' })}
-	<div data-drop-slot={i} class="absolute inset-y-0 z-10 w-0 {side === 'left' ? 'left-0' : 'right-0'}">
+	<div data-drop-slot={i} class="absolute inset-y-0 z-raised w-0 {side === 'left' ? 'left-0' : 'right-0'}">
 		<!-- keyboard users reach the same action through the button inside -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<div
@@ -324,7 +324,7 @@
 				{/snippet}
 				<ul
 					out:fade={{ duration: 150 }}
-					class="menu menu-horizontal flex-nowrap shadow-lg inset-shadow-sm bg-base-100 rounded-box p-0 absolute left-[65%] -top-2 z-40"
+					class="menu menu-horizontal flex-nowrap shadow-lg inset-shadow-sm bg-base-100 rounded-box p-0 absolute left-[65%] -top-2 z-toolbar"
 				>
 					{@render toolbar_item(() => copy_entity(i), 'material-symbols:content-copy-outline')}
 					{@render toolbar_item(() => delete_entity(i), 'material-symbols:delete-outline-rounded', 'text-error')}
@@ -337,7 +337,7 @@
 		<div
 			aria-hidden="true"
 			style:transform="translate({entity_drag.ghost_position.x}px, {entity_drag.ghost_position.y}px)"
-			class="fixed top-0 left-0 z-50 pointer-events-none flex items-center h-18 px-2 rounded-box border-2 border-base-content/50 bg-base-100 shadow-xl"
+			class="fixed top-0 left-0 z-drag pointer-events-none flex items-center h-18 px-2 rounded-box border-2 border-base-content/50 bg-base-100 shadow-xl"
 		>
 			{#each drag_ghost.shown_entities as ghost_entity (ghost_entity.id)}
 				{@render entity_component(ghost_entity)}
