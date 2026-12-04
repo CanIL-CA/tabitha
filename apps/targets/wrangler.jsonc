@@ -39,23 +39,23 @@
 	"d1_databases": [
 		{
 			"binding": "DB_Targets_English",
-			"database_name": "Targets_English_2026-11-19",
-			"database_id": "94882419-dd61-4601-bce8-a5b28aa170c0"
+			"database_name": "Targets_English_2026-12-04",
+			"database_id": "ac100278-a8f4-4965-9c3a-c2a91eaa0f5f"
 		},
 		{
 			"binding": "DB_Targets_Swahili",
-			"database_name": "Targets_Swahili_2026-07-31",
-			"database_id": "ef94ce5e-a99c-40c2-ab55-402d17bf4326"
+			"database_name": "Targets_Swahili_2026-12-04",
+			"database_id": "cfdc505e-2258-47c6-8aac-a7a6039899ee"
 		},
 		{
 			"binding": "DB_Targets_Indonesian",
-			"database_name": "Targets_Indonesian_2026-10-06",
-			"database_id": "3d2efd35-291a-46df-a349-f1965898a0aa"
+			"database_name": "Targets_Indonesian_2026-12-04",
+			"database_id": "cd1894e7-284f-4576-b421-763b7b95bb56"
 		},
 		{
 			"binding": "DB_Targets_Tagalog",
-			"database_name": "Targets_Tagalog_2026-07-31",
-			"database_id": "8c9b556c-c434-48d3-a8bc-a2b48f336328"
+			"database_name": "Targets_Tagalog_2026-12-04",
+			"database_id": "186c869c-b083-4019-a849-a99e4c76f1f9"
 		}
 	],
 	// Anonymous feature-usage events -- see docs/decisions/0017-usage-analytics-engine.md for the
@@ -90,23 +90,23 @@
 		"d1_databases": [
 			{
 				"binding": "DB_Targets_English",
-				"database_name": "Targets_English_2026-11-19",
-				"database_id": "94882419-dd61-4601-bce8-a5b28aa170c0"
+				"database_name": "Targets_English_2026-12-04",
+				"database_id": "ac100278-a8f4-4965-9c3a-c2a91eaa0f5f"
 			},
 			{
 				"binding": "DB_Targets_Swahili",
-				"database_name": "Targets_Swahili_2026-07-31",
-				"database_id": "ef94ce5e-a99c-40c2-ab55-402d17bf4326"
+				"database_name": "Targets_Swahili_2026-12-04",
+				"database_id": "cfdc505e-2258-47c6-8aac-a7a6039899ee"
 			},
 			{
 				"binding": "DB_Targets_Indonesian",
-				"database_name": "Targets_Indonesian_2026-10-06",
-				"database_id": "3d2efd35-291a-46df-a349-f1965898a0aa"
+				"database_name": "Targets_Indonesian_2026-12-04",
+				"database_id": "cd1894e7-284f-4576-b421-763b7b95bb56"
 			},
 			{
 				"binding": "DB_Targets_Tagalog",
-				"database_name": "Targets_Tagalog_2026-07-31",
-				"database_id": "8c9b556c-c434-48d3-a8bc-a2b48f336328"
+				"database_name": "Targets_Tagalog_2026-12-04",
+				"database_id": "186c869c-b083-4019-a849-a99e4c76f1f9"
 			}
 		]
 	}

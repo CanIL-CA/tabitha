@@ -59,18 +59,18 @@
 		// "Sources_<text>_<date>" database and repoints its binding here and under "previews".
 		{
 			"binding": "DB_Sources_Bible",
-			"database_name": "Sources_Bible_2026-11-30",
-			"database_id": "57ce5dc1-409f-427e-b0f0-ba0d6ec7c28c"
+			"database_name": "Sources_Bible_2026-12-04",
+			"database_id": "e224eb8f-21b5-4781-9c1c-097d59769c95"
 		},
 		{
 			"binding": "DB_Sources_GrammarIntroduction",
-			"database_name": "Sources_GrammarIntroduction_2026-11-30",
-			"database_id": "f73aede3-c5fe-4a59-8e55-5035fc1e50c9"
+			"database_name": "Sources_GrammarIntroduction_2026-12-04",
+			"database_id": "b2c5d751-7d96-417c-b342-d6c8071c1d4f"
 		},
 		{
 			"binding": "DB_Sources_CommunityDevelopmentTexts",
-			"database_name": "Sources_CommunityDevelopmentTexts_2026-11-30",
-			"database_id": "c5f7927d-ad17-4206-bae2-74166eae90a2"
+			"database_name": "Sources_CommunityDevelopmentTexts_2026-12-04",
+			"database_id": "0dce32dc-36db-4885-ad83-f26e2fbf0802"
 		},
 		{
 			"binding": "DB_Auth",
@@ -143,18 +143,18 @@
 		"d1_databases": [
 			{
 				"binding": "DB_Sources_Bible",
-				"database_name": "Sources_Bible_2026-11-30",
-				"database_id": "57ce5dc1-409f-427e-b0f0-ba0d6ec7c28c"
+				"database_name": "Sources_Bible_2026-12-04",
+				"database_id": "e224eb8f-21b5-4781-9c1c-097d59769c95"
 			},
 			{
 				"binding": "DB_Sources_GrammarIntroduction",
-				"database_name": "Sources_GrammarIntroduction_2026-11-30",
-				"database_id": "f73aede3-c5fe-4a59-8e55-5035fc1e50c9"
+				"database_name": "Sources_GrammarIntroduction_2026-12-04",
+				"database_id": "b2c5d751-7d96-417c-b342-d6c8071c1d4f"
 			},
 			{
 				"binding": "DB_Sources_CommunityDevelopmentTexts",
-				"database_name": "Sources_CommunityDevelopmentTexts_2026-11-30",
-				"database_id": "c5f7927d-ad17-4206-bae2-74166eae90a2"
+				"database_name": "Sources_CommunityDevelopmentTexts_2026-12-04",
+				"database_id": "0dce32dc-36db-4885-ad83-f26e2fbf0802"
 			},
 			// Shared with production, as ontology's Previews do: a Preview sign-in writes its Better Auth
 			// user and session rows there.
