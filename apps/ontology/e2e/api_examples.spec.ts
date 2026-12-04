@@ -12,8 +12,8 @@ test('check API contract, e.g., /examples?concept=love-A&part_of_speech=Verb', a
 			reference: {
 				type: expect.any(String),
 				id_primary: expect.any(String),
-				id_secondary: expect.any(String),
-				id_tertiary: expect.any(String),
+				id_secondary: expect.any(Number),
+				id_tertiary: expect.any(Number),
 			},
 			context: expect.any(Object),
 			book_status: expect.any(String),
