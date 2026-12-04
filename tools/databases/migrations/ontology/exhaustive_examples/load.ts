@@ -1,5 +1,5 @@
 import type Database from 'bun:sqlite'
-import { SOURCE_PRIMARY_IDS_BY_INDEX, SOURCE_PRIMARY_IDS_BY_NAME, SOURCE_TEXTS, type SourceText } from '@tabitha/domain/source'
+import { primary_id_index, primary_id_name } from '@tabitha/domain/source'
 import { find_word_context, encoding_warnings } from './example_context'
 import { transform_semantic_encoding } from './semantic_encoding'
 import { create_logger, is_verbose } from '../../log'
@@ -12,7 +12,6 @@ export async function load_examples({ db_ontology, db_sources, db_sources_comple
 	db_sources_complex: Database
 }) {
 	clear_examples_table(db_ontology)
-	add_missing_lookup_rows(db_ontology)
 	await find_exhaustive_occurrences({ db_ontology, db_sources, db_sources_complex })
 	update_occurrences(db_ontology)
 
@@ -21,50 +20,6 @@ export async function load_examples({ db_ontology, db_sources, db_sources_comple
 }
 
 type ExampleSourceReference = SourceReference & { ref_id_primary: number }
-
-export type LookupRow = {
-	type: string
-	id: number
-	name: string
-}
-
-/** TBTA's id for a primary (book, section), which is unique only within its source text. */
-export function primary_lookup_id({ type, id_primary }: Pick<SourceReference, 'type' | 'id_primary'>): number | undefined {
-	return SOURCE_PRIMARY_IDS_BY_NAME[type as SourceText]?.[id_primary]
-}
-
-/** Every primary of every source text, with TBTA's ids and names. */
-export function expected_lookup_rows(): LookupRow[] {
-	return SOURCE_TEXTS.flatMap(type => Object.entries(SOURCE_PRIMARY_IDS_BY_INDEX[type]).map(([id, name]) => ({ type, id: Number(id), name })))
-}
-
-export function missing_lookup_rows({ existing, expected }: {
-	existing: LookupRow[]
-	expected: LookupRow[]
-}): LookupRow[] {
-	const known = new Set(existing.map(({ type, id }) => `${type}|${id}`))
-	return expected.filter(({ type, id }) => !known.has(`${type}|${id}`))
-}
-
-/** Statements for the live Ontology, safe to run again: a row already there is left alone. */
-export function lookup_rows_sql(rows: LookupRow[]): string {
-	return rows.map(({ type, id, name }) => {
-		const [type_sql, name_sql] = [type, name].map(value => `'${value.replaceAll("'", "''")}'`)
-		return `INSERT INTO Reference_Primary_Lookup (type, id, name) SELECT ${type_sql}, ${id}, ${name_sql} WHERE NOT EXISTS (SELECT 1 FROM Reference_Primary_Lookup WHERE type = ${type_sql} AND id = ${id});`
-	}).join('\n')
-}
-
-function add_missing_lookup_rows(db_ontology: Database) {
-	const existing = db_ontology.query<LookupRow, []>('SELECT type, id, name FROM Reference_Primary_Lookup').all()
-	const added = missing_lookup_rows({ existing, expected: expected_lookup_rows() })
-
-	db_ontology.transaction(() => {
-		for (const { type, id, name } of added) {
-			db_ontology.query('INSERT INTO Reference_Primary_Lookup (type, id, name) VALUES (?, ?, ?)').run(type, id, name)
-		}
-	})()
-	if (added.length > 0) log.info(`Added ${added.length} reference primaries: ${added.map(({ type, name }) => `${type} ${name}`).join(', ')}`)
-}
 
 function clear_examples_table(db_ontology: Database) {
 	log.step(`Clearing Exhaustive_Examples table in ${db_ontology.filename}...`)
@@ -117,8 +72,8 @@ async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources
 	for (const { semantic_encoding, type, id_primary, id_secondary, id_tertiary } of all_sources) {
 		current_index++
 
-		const ref_id_primary = primary_lookup_id({ type, id_primary })
-		if (ref_id_primary === undefined) {
+		const ref_id_primary = primary_id_index({ type, id_primary })
+		if (ref_id_primary === -1) {
 			if (!unknown_primaries.has(`${type} ${id_primary}`)) log.warn(`Skipping ${type} ${id_primary}: it has no id in SOURCE_PRIMARY_IDS_BY_INDEX.`)
 			unknown_primaries.add(`${type} ${id_primary}`)
 			continue
@@ -257,8 +212,6 @@ async function update_occurrences(db_ontology: Database) {
 }
 
 // Concepts without examples keep whatever occurrences they had, so callers zero it first.
-// Counts only the Bible, the only text the Ontology's concept page lists examples from, so the
-// count shown beside that list agrees with it.
 export const UPDATE_OCCURRENCES_SQL = `
 	UPDATE Concepts
 	SET occurrences = Examples.occurrences
@@ -268,25 +221,12 @@ export const UPDATE_OCCURRENCES_SQL = `
 					concept_part_of_speech AS part_of_speech,
 					COUNT(context_json) AS occurrences
 		FROM Exhaustive_Examples
-		WHERE ref_type = 'Bible'
 		GROUP BY stem, sense, part_of_speech
 	) AS Examples
 	WHERE Concepts.stem = Examples.stem AND Concepts.sense = Examples.sense AND Concepts.part_of_speech = Examples.part_of_speech
 `
 
-function load_book_map(db_ontology: Database): Map<number, string> {
-	// load book names into a map for easy lookup
-	const books = db_ontology.query<{ id: number, name: string }, []>(`
-		SELECT id, name
-		FROM Reference_Primary_Lookup
-		WHERE type = 'Bible'
-	`).all()
-	return new Map(books.map(book => [book.id, book.name]))
-}
-
 function show_examples(db_ontology: Database) {
-	const books = load_book_map(db_ontology)
-
 	log.verbose('======= Noun Examples =======')
 	// destination role; outer noun & adposition; destination role & adposition
 	show_examples({ concept: { stem: 'Moab', sense: 'A', part_of_speech: 'Noun' }, reference: { type: 'Bible', ref_id_primary: 8, ref_id_secondary: 1, ref_id_tertiary: 1 } })
@@ -360,7 +300,7 @@ function show_examples(db_ontology: Database) {
 			WHERE concept_stem = ? AND concept_sense = ? AND concept_part_of_speech = ? AND ref_id_primary = ? AND ref_id_secondary = ? AND ref_id_tertiary = ?
 		`).all(stem, sense, part_of_speech, ref_id_primary, ref_id_secondary, ref_id_tertiary)
 
-		log.verbose(`––– ${stem}-${sense} in ${books.get(ref_id_primary)} ${ref_id_secondary}:${ref_id_tertiary} –––`)
+		log.verbose(`––– ${stem}-${sense} in ${primary_id_name({ type: 'Bible', index: ref_id_primary })} ${ref_id_secondary}:${ref_id_tertiary} –––`)
 		for (const { context_json } of examples) {
 			log.verbose(context_json)
 		}

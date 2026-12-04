@@ -1,4 +1,5 @@
 import { compare_by_reference } from '@tabitha/domain'
+import { DEFAULT_SOURCE_TEXT, SOURCE_TEXTS, type SourceText } from '@tabitha/domain/source'
 import type {
 	Concept,
 	ContextArgumentMap,
@@ -8,6 +9,25 @@ import type {
 } from '#lib/types.js'
 
 import type { ContextArgumentName, ConceptExample } from '@tabitha/types'
+
+export type SourceCount = {
+	source: SourceText
+	count: number
+}
+
+/** The source texts the examples come from, in registry order, each with how many examples it has. */
+export function count_examples_by_source(examples: ConceptExample[]): SourceCount[] {
+	return SOURCE_TEXTS.flatMap(source => {
+		const count = examples.filter(({ reference }) => reference.type === source).length
+		return count > 0 ? [{ source, count }] : []
+	})
+}
+
+/** The Bible when it has examples, since that is what most users look for; otherwise the first text that does. */
+export function default_source(source_counts: SourceCount[]): SourceText {
+	if (source_counts.some(({ source }) => source === DEFAULT_SOURCE_TEXT)) return DEFAULT_SOURCE_TEXT
+	return source_counts[0]?.source ?? DEFAULT_SOURCE_TEXT
+}
 
 export const context_argument_map: ContextArgumentMap = new Map([
 	['Noun', [

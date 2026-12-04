@@ -28,7 +28,7 @@
 	async function load_examples() {
 		loading = true
 		try {
-			all_examples = await get_examples({ concept: concept_key, source: 'Bible' }) ?? []
+			all_examples = await get_examples({ concept: concept_key }) ?? []
 		} finally {
 			loading = false
 		}
@@ -56,7 +56,7 @@
 </script>
 
 <article class="bg-base-200 p-4 flex flex-col gap-4">
-	<h3 class="text-lg font-bold">Bible</h3>
+	<h3 class="text-lg font-bold">Examples</h3>
 
 	{#if loading}
 		<span class="loading loading-spinner text-warning"></span>
