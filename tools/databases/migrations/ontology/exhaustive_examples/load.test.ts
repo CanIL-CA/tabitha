@@ -40,15 +40,8 @@ describe('primary_lookup_id', () => {
 		expect(primary_lookup_id({ type, id_primary })).toBe(id)
 	})
 
-	it.each([
-		['NounPhrases', 7],
-		['Theta Grid Adjustments', 10],
-	])('maps the Sources spelling %s to its TBTA section %d', (id_primary, id) => {
-		expect(primary_lookup_id({ type: 'GrammarIntroduction', id_primary })).toBe(id)
-	})
-
 	it('has no id for a primary TBTA does not list', () => {
-		expect(primary_lookup_id({ type: 'GrammarIntroduction', id_primary: 'Adjective' })).toBeUndefined()
+		expect(primary_lookup_id({ type: 'GrammarIntroduction', id_primary: 'NounPhrases' })).toBeUndefined()
 	})
 })
 
@@ -59,7 +52,7 @@ describe('expected_lookup_rows', () => {
 
 		expect(new Set(keys).size).toBe(rows.length)
 		expect(rows).toContainEqual({ type: 'Bible', id: 66, name: 'Revelation' })
-		expect(rows).toContainEqual({ type: 'GrammarIntroduction', id: 7, name: 'Noun_Phrases' })
+		expect(rows).toContainEqual({ type: 'GrammarIntroduction', id: 7, name: 'Noun Phrases' })
 		expect(rows).toContainEqual({ type: 'CommunityDevelopmentTexts', id: 3, name: 'Avian Influenza' })
 	})
 })
@@ -101,7 +94,7 @@ describe('load_examples', () => {
 
 		await load_examples({
 			db_ontology,
-			db_sources: [sources_with({ rows: [['GrammarIntroduction', 'NounPhrases', JOHN_WALKED]] })],
+			db_sources: [sources_with({ rows: [['GrammarIntroduction', 'Noun Phrases', JOHN_WALKED]] })],
 			db_sources_complex: sources_with({ rows: [] }),
 		})
 
@@ -110,7 +103,7 @@ describe('load_examples', () => {
 			{ concept_stem: 'John', ref_type: 'GrammarIntroduction', ref_id_primary: 7 },
 			{ concept_stem: 'walk', ref_type: 'GrammarIntroduction', ref_id_primary: 7 },
 		])
-		expect(lookup_rows(db_ontology)).toContainEqual({ type: 'GrammarIntroduction', id: 7, name: 'Noun_Phrases' })
+		expect(lookup_rows(db_ontology)).toContainEqual({ type: 'GrammarIntroduction', id: 7, name: 'Noun Phrases' })
 	})
 
 	it('skips a primary TBTA does not list rather than guessing an id', async () => {
@@ -118,7 +111,7 @@ describe('load_examples', () => {
 
 		await load_examples({
 			db_ontology,
-			db_sources: [sources_with({ rows: [['GrammarIntroduction', 'Adjective', JOHN_WALKED]] })],
+			db_sources: [sources_with({ rows: [['GrammarIntroduction', 'NounPhrases', JOHN_WALKED]] })],
 			db_sources_complex: sources_with({ rows: [] }),
 		})
 

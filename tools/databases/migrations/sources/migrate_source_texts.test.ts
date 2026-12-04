@@ -45,6 +45,22 @@ function read_sources_rows(db: Database) {
 }
 
 describe('migrate_source_texts', () => {
+	it("renames Grammar Introduction sections whose Reference column doesn't use our name", () => {
+		const db = new Database(':memory:')
+		const path = make_tbta_source_db({ source_name: 'GrammarIntroduction', rows: [
+			{ table: 'Noun_Phrases', reference: 'NounPhrases 1:1', analyzed_verse: '[a]' },
+			{ table: 'Theta_Grid', reference: 'Theta Grid Adjustments 1:1', analyzed_verse: '[b]' },
+			{ table: 'Adjectives', reference: 'Adjective 1:26', verse: 'A stray row.' },
+			{ table: 'Nouns', reference: 'Nouns 1:1', analyzed_verse: '[c]' },
+		] })
+
+		migrate_source_texts({ tabitha_sources_db: db, tbta_sources_from_input: [path] })
+
+		expect(read_sources_rows(db).map(({ id_primary, id_secondary, id_tertiary }) => `${id_primary} ${id_secondary}:${id_tertiary}`).toSorted()).toEqual([
+			'Adjectives 1:26', 'Noun Phrases 1:1', 'Nouns 1:1', 'Theta Grid 1:1',
+		])
+	})
+
 	it('parses "Book Chapter:Verse" references into id_primary/id_secondary/id_tertiary', () => {
 		const db = new Database(':memory:')
 		const path = make_tbta_source_db({ source_name: 'Bible', rows: [

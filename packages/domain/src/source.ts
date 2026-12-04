@@ -134,10 +134,10 @@ const GRAMMAR_INTRODUCTION_PRIMARY_IDS: SourcePrimaryIds = {
 	4: 'Adverbs',
 	5: 'Adpositions',
 	6: 'Pronouns',
-	7: 'Noun_Phrases',
+	7: 'Noun Phrases',
 	8: 'Clauses',
 	9: 'Discourse',
-	10: 'Theta_Grids',
+	10: 'Theta Grid',
 }
 
 /**

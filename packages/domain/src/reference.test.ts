@@ -124,8 +124,8 @@ describe('parse_reference', () => {
 
 	it.each([
 		["Kande's Story 1:2", 'CommunityDevelopmentTexts', "Kande's Story"],
-		['Noun_Phrases 1:1', 'GrammarIntroduction', 'Noun_Phrases'],
-	])('parses primary ids with apostrophes and underscores: %s', (input, type, id_primary) => {
+		['Noun Phrases 1:1', 'GrammarIntroduction', 'Noun Phrases'],
+	])('parses primary ids with apostrophes and spaces: %s', (input, type, id_primary) => {
 		expect(parse_reference(input)).toMatchObject({ type, id_primary })
 	})
 

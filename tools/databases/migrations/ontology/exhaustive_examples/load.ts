@@ -28,19 +28,9 @@ export type LookupRow = {
 	name: string
 }
 
-/**
- * Sources spellings of a primary that differ from TBTA's name for it in SOURCE_PRIMARY_IDS_BY_INDEX.
- */
-const TBTA_PRIMARY_NAMES: Partial<Record<SourceText, Record<string, string>>> = {
-	GrammarIntroduction: {
-		'NounPhrases': 'Noun_Phrases',
-		'Theta Grid Adjustments': 'Theta_Grids',
-	},
-}
-
 /** TBTA's id for a primary (book, section), which is unique only within its source text. */
 export function primary_lookup_id({ type, id_primary }: Pick<SourceReference, 'type' | 'id_primary'>): number | undefined {
-	return SOURCE_PRIMARY_IDS_BY_NAME[type as SourceText]?.[TBTA_PRIMARY_NAMES[type as SourceText]?.[id_primary] ?? id_primary]
+	return SOURCE_PRIMARY_IDS_BY_NAME[type as SourceText]?.[id_primary]
 }
 
 /** Every primary of every source text, with TBTA's ids and names. */
