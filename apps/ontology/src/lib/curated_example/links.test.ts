@@ -6,12 +6,12 @@ const GIVE: ConceptKey = { stem: 'give', sense: 'A', part_of_speech: 'Verb' }
 
 describe('make_curated_example_url', () => {
 	it('names the concept and the verse', () => {
-		const reference = { type: 'Bible', id_primary: 'Exodus', id_secondary: '2', id_tertiary: '3' }
+		const reference = { type: 'Bible', id_primary: 'Exodus', id_secondary: 2, id_tertiary: 3 }
 		expect(make_curated_example_url({ concept: GIVE, reference })).toBe('/protected/concept/curated_example?concept=give-A-Verb&reference=Bible/Exodus/2/3')
 	})
 
 	it('keeps a name that has a space or other character that needs escaping', () => {
-		const reference = { type: 'Bible', id_primary: '1 Samuel', id_secondary: '2', id_tertiary: '3' }
+		const reference = { type: 'Bible', id_primary: '1 Samuel', id_secondary: 2, id_tertiary: 3 }
 		const url = make_curated_example_url({ concept: { stem: 'cat', sense: 'A', part_of_speech: 'Noun' }, reference })
 		const search_params = new URL(url, 'http://localhost').searchParams
 

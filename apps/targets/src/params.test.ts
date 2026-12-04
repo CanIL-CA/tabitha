@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { is_book_name, is_integer, is_target_project } from './params'
+import { is_book_name, is_integer, is_target_project, params } from './params'
 
 describe('Route param matchers', () => {
 	describe('integer matcher', () => {
 		it('accepts valid non-negative integers', () => {
 			expect(is_integer('1')).toBe(true)
 			expect(is_integer('123')).toBe(true)
+		})
+
+		it('hands the route a number', () => {
+			expect(params.integer['~standard'].validate('12')).toEqual({ value: 12 })
 		})
 
 		it('rejects non-digit strings', () => {

@@ -23,7 +23,7 @@ export async function get_verse_encoding_availability({ db, references }: { db: 
 
 	const prepared_statement = db.prepare(sql)
 	const bound_statements = references.map(({ id_primary, id_secondary, id_tertiary }) =>
-		prepared_statement.bind(id_primary, id_secondary.toString(), id_tertiary.toString()),
+		prepared_statement.bind(id_primary, id_secondary, id_tertiary),
 	)
 
 	const batch_result = await db.batch<{ has_encoding: number }>(bound_statements)

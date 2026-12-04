@@ -494,7 +494,7 @@ describe('@tabitha/api-client', () => {
 		})
 
 		test('get_examples queries examples endpoint with concept, part of speech, and source', async () => {
-			const mock_examples = [{ reference: { type: 'Bible', id_primary: 'Genesis', id_secondary: '1', id_tertiary: '1' } }]
+			const mock_examples = [{ reference: { type: 'Bible', id_primary: 'Genesis', id_secondary: 1, id_tertiary: 1 } }]
 			const mock_fetch = vi.fn().mockResolvedValue({
 				ok: true,
 				json: async () => mock_examples,
@@ -543,7 +543,7 @@ describe('@tabitha/api-client', () => {
 				fetch: mock_fetch as unknown as typeof fetch,
 			})
 
-			const data = await client.get_source({ type: 'Bible', id_primary: 'Genesis', id_secondary: '1', id_tertiary: '1' })
+			const data = await client.get_source({ type: 'Bible', id_primary: 'Genesis', id_secondary: 1, id_tertiary: 1 })
 			expect(mock_fetch).toHaveBeenCalledWith(`${SOURCES_URL}/Bible/Genesis/1/1`)
 			expect(data).toEqual(mock_data)
 		})
@@ -561,7 +561,7 @@ describe('@tabitha/api-client', () => {
 				cache: true,
 			})
 
-			await client.get_source({ type: 'Bible', id_primary: 'Genesis', id_secondary: '1', id_tertiary: '1' })
+			await client.get_source({ type: 'Bible', id_primary: 'Genesis', id_secondary: 1, id_tertiary: 1 })
 			expect(mock_fetch).toHaveBeenCalledWith(`${SOURCES_URL}/Bible/Genesis/1/1?v=1`)
 		})
 
@@ -622,7 +622,7 @@ describe('@tabitha/api-client', () => {
 
 	describe('create_targets_client', () => {
 		test('get_target_text queries project verse path and selects preferred audience', async () => {
-			const ref = { type: 'Bible', id_primary: 'Genesis', id_secondary: '1', id_tertiary: '1' }
+			const ref = { type: 'Bible', id_primary: 'Genesis', id_secondary: 1, id_tertiary: 1 }
 			const mock_results = {
 				reference: ref,
 				texts: [

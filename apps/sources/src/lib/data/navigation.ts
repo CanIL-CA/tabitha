@@ -20,19 +20,19 @@ export async function get_previous_reference({ db, reference }: { db: D1Database
 	// try decrementing id_tertiary
 	let previous: Reference = {
 		...reference,
-		id_tertiary: `${Number(reference.id_tertiary) - 1}`,
+		id_tertiary: reference.id_tertiary - 1,
 	}
-	if (previous.id_tertiary !== '0' && await get_source_data({ db, ...previous })) {
+	if (previous.id_tertiary > 0 && await get_source_data({ db, ...previous })) {
 		return previous
 	}
 
 	// try decrementing id_secondary
-	const previous_chapter = `${Number(reference.id_secondary) - 1}`
-	if (previous_chapter !== '0') {
+	const previous_chapter = reference.id_secondary - 1
+	if (previous_chapter > 0) {
 		previous = {
 			...reference,
 			id_secondary: previous_chapter,
-			id_tertiary: await get_last_verse({ db, book_name: reference.id_primary, chapter: previous_chapter }) || '1',
+			id_tertiary: await get_last_verse({ db, book_name: reference.id_primary, chapter: previous_chapter }) ?? 1,
 		}
 		if (await get_source_data({ db, ...previous })) {
 			return previous
@@ -50,8 +50,8 @@ export async function get_previous_reference({ db, reference }: { db: D1Database
 		return null
 	}
 
-	const last_chapter = await get_last_chapter({ db, book_name: previous_book }) || '1'
-	const last_verse = await get_last_verse({ db, book_name: previous_book, chapter: last_chapter }) || '1'
+	const last_chapter = await get_last_chapter({ db, book_name: previous_book }) ?? 1
+	const last_verse = await get_last_verse({ db, book_name: previous_book, chapter: last_chapter }) ?? 1
 	previous = {
 		...reference,
 		id_primary: previous_book,
@@ -65,7 +65,7 @@ export async function get_next_reference({ db, reference }: { db: D1DatabaseSess
 	// try incrementing id_tertiary
 	let next: Reference = {
 		...reference,
-		id_tertiary: `${Number(reference.id_tertiary) + 1}`,
+		id_tertiary: reference.id_tertiary + 1,
 	}
 	if (await get_source_data({ db, ...next })) {
 		return next
@@ -74,8 +74,8 @@ export async function get_next_reference({ db, reference }: { db: D1DatabaseSess
 	// try incrementing id_secondary
 	next = {
 		...reference,
-		id_secondary: `${Number(reference.id_secondary) + 1}`,
-		id_tertiary: '1',
+		id_secondary: reference.id_secondary + 1,
+		id_tertiary: 1,
 	}
 	if (await get_source_data({ db, ...next })) {
 		return next
@@ -95,24 +95,24 @@ export async function get_next_reference({ db, reference }: { db: D1DatabaseSess
 	next = {
 		...reference,
 		id_primary: next_book,
-		id_secondary: '1',
-		id_tertiary: '1',
+		id_secondary: 1,
+		id_tertiary: 1,
 	}
 	return await get_source_data({ db, ...next }) ? next : null
 }
 
-async function get_last_chapter({ db, book_name }: { db: D1DatabaseSession, book_name: string }): Promise<string | null> {
+async function get_last_chapter({ db, book_name }: { db: D1DatabaseSession, book_name: string }): Promise<number | null> {
 	const secondary_ids = await get_secondary_ids({ db, id_primary: book_name })
 	if (secondary_ids.length === 0) {
 		return null
 	}
-	return Math.max(...secondary_ids.map(({ id_secondary }) => Number(id_secondary))).toString()
+	return Math.max(...secondary_ids.map(({ id_secondary }) => id_secondary))
 }
 
-async function get_last_verse({ db, book_name, chapter }: { db: D1DatabaseSession, book_name: string, chapter: string }): Promise<string | null> {
+async function get_last_verse({ db, book_name, chapter }: { db: D1DatabaseSession, book_name: string, chapter: number }): Promise<number | null> {
 	const tertiary_ids = await get_tertiary_ids({ db, id_primary: book_name, id_secondary: chapter })
 	if (tertiary_ids.length === 0) {
 		return null
 	}
-	return Math.max(...tertiary_ids.map(({ id_tertiary }) => Number(id_tertiary))).toString()
+	return Math.max(...tertiary_ids.map(({ id_tertiary }) => id_tertiary))
 }

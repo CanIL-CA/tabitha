@@ -32,7 +32,7 @@ export type SourcesClientOptions = ClientOptions
  *   cache: true, // Enables transparent Edge CDN caching on GET requests
  * })
  *
- * const verse = await sources.get_source({ type: 'Bible', id_primary: 'Genesis', id_secondary: '1', id_tertiary: '1' })
+ * const verse = await sources.get_source({ type: 'Bible', id_primary: 'Genesis', id_secondary: 1, id_tertiary: 1 })
  * const status = await sources.get_book_status({ type: 'Bible', id_primary: 'Genesis' })
  * ```
  */
@@ -75,7 +75,7 @@ export function create_sources_client(options: SourcesClientOptions) {
 		/**
 		 * List the secondary ids (e.g. chapters) of a book.
 		 */
-		async get_secondary_ids(ref: PrimaryIdReference): Promise<string[]> {
+		async get_secondary_ids(ref: PrimaryIdReference): Promise<number[]> {
 			const entries = await http.get<SecondaryId[]>(`/${ref.type}/${ref.id_primary}`)
 			return entries?.map(({ id_secondary }) => id_secondary) ?? []
 		},
@@ -83,7 +83,7 @@ export function create_sources_client(options: SourcesClientOptions) {
 		/**
 		 * List the tertiary ids (e.g. verses) of a chapter.
 		 */
-		async get_tertiary_ids(ref: SecondaryIdReference): Promise<string[]> {
+		async get_tertiary_ids(ref: SecondaryIdReference): Promise<number[]> {
 			const entries = await http.get<TertiaryId[]>(`/${ref.type}/${ref.id_primary}/${ref.id_secondary}`)
 			return entries?.map(({ id_tertiary }) => id_tertiary) ?? []
 		},
@@ -94,7 +94,7 @@ export function create_sources_client(options: SourcesClientOptions) {
 		async get_book_chapters_count(ref: PrimaryIdReference): Promise<number | null> {
 			const entries = await http.get<SecondaryId[]>(`/${ref.type}/${ref.id_primary}`)
 			if (!entries || entries.length === 0) return null
-			return Math.max(...entries.map(e => parseInt(e.id_secondary, 10)))
+			return Math.max(...entries.map(e => e.id_secondary))
 		},
 
 		/**
@@ -103,7 +103,7 @@ export function create_sources_client(options: SourcesClientOptions) {
 		async get_chapter_verses_count(ref: SecondaryIdReference): Promise<number | null> {
 			const entries = await http.get<TertiaryId[]>(`/${ref.type}/${ref.id_primary}/${ref.id_secondary}`)
 			if (!entries || entries.length === 0) return null
-			return Math.max(...entries.map(e => parseInt(e.id_tertiary, 10)))
+			return Math.max(...entries.map(e => e.id_tertiary))
 		},
 
 		/**

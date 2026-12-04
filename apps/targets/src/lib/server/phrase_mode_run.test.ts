@@ -13,7 +13,7 @@ function api_bible_verse(verse_number: number) {
 // from the set of verses it holds an encoding for
 function stub_services({ verses, encoded_verses = [], api_bible_status = 200 }: {
 	readonly verses: readonly ReturnType<typeof api_bible_verse>[]
-	readonly encoded_verses?: readonly string[]
+	readonly encoded_verses?: readonly number[]
 	readonly api_bible_status?: number
 }) {
 	vi.stubGlobal('fetch', vi.fn(async (input: string, init?: RequestInit) => {
@@ -35,11 +35,11 @@ afterEach(() => {
 
 describe('run_phrase_mode', () => {
 	it('keeps only the matching verses that have an encoding, and passes on the FUMS token', async () => {
-		stub_services({ verses: [api_bible_verse(1), api_bible_verse(2), api_bible_verse(3)], encoded_verses: ['1', '3'] })
+		stub_services({ verses: [api_bible_verse(1), api_bible_verse(2), api_bible_verse(3)], encoded_verses: [1, 3] })
 
 		const result = await run()
 
-		expect(result.hits.map(({ reference }) => reference.id_tertiary)).toEqual(['1', '3'])
+		expect(result.hits.map(({ reference }) => reference.id_tertiary)).toEqual([1, 3])
 		expect(result).toMatchObject({ complete: true, fums_token: 'fums-1', notice: null })
 	})
 

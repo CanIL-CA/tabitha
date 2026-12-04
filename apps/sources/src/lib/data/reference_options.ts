@@ -4,8 +4,8 @@ import type { PrimaryIdReference, SecondaryIdReference } from '@tabitha/types'
 
 const sources_client = create_sources_client({ base_url: '/' })
 
-function sort_numerically(ids: string[]): string[] {
-	return ids.toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+function sort_numerically(ids: number[]): number[] {
+	return ids.toSorted((a, b) => a - b)
 }
 
 export function fetch_types(): SourceText[] {
@@ -16,10 +16,10 @@ export function fetch_primary_ids(type: string): string[] {
 	return list_primary_ids(type as SourceText)
 }
 
-export async function fetch_secondary_ids(ref: PrimaryIdReference): Promise<string[]> {
+export async function fetch_secondary_ids(ref: PrimaryIdReference): Promise<number[]> {
 	return sort_numerically(await sources_client.get_secondary_ids(ref))
 }
 
-export async function fetch_tertiary_ids(ref: SecondaryIdReference): Promise<string[]> {
+export async function fetch_tertiary_ids(ref: SecondaryIdReference): Promise<number[]> {
 	return sort_numerically(await sources_client.get_tertiary_ids(ref))
 }

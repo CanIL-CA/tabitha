@@ -51,8 +51,8 @@ export async function search_text({ db, project, parsed_q }: {
 				reference: {
 					type: 'Bible',
 					id_primary: group[0].book,
-					id_secondary: group[0].chapter.toString(),
-					id_tertiary: group[0].verse.toString(),
+					id_secondary: group[0].chapter,
+					id_tertiary: group[0].verse,
 				},
 				texts: group.map(({ text, audience }) => ({ text, audience })),
 			})).toArray()

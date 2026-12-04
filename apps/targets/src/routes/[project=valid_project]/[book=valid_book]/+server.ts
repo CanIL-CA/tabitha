@@ -13,7 +13,7 @@ export async function GET({ locals: { db }, params: { project, book } }: Paramet
 	const { results } = await db.prepare(sql).bind(project, book).all<QueryChapterResult>()
 
 	if (results.length) {
-		return Response.json(results.map(({ chapter }) => chapter.toString()))
+		return Response.json(results.map(({ chapter }) => chapter))
 	}
 
 	return error(404, 'Not found')

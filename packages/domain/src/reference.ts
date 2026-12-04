@@ -8,7 +8,7 @@ const WORD = String.raw`[A-Za-z][A-Za-z_']*`
 const NAME = String.raw`(?:\d )?${WORD}(?: ${WORD})*`
 const REFERENCE_REGEX = new RegExp(String.raw`^(?<id_primary>${NAME})(?: (?<id_secondary>\d+)(?::(?<id_tertiary>\d+))?)?$`)
 
-function match_reference(input: string): Partial<Omit<Reference, 'type'>> {
+function match_reference(input: string): { id_primary?: string, id_secondary?: string, id_tertiary?: string } {
 	return input.trim().replace(/\s+/g, ' ').match(REFERENCE_REGEX)?.groups ?? {}
 }
 
@@ -40,8 +40,8 @@ export function parse_reference(input: string): Reference | undefined {
 	const ref: Reference = {
 		type,
 		id_primary: id_primary_match,
-		id_secondary: id_secondary ? id_secondary : '1',
-		id_tertiary: id_tertiary ? id_tertiary : '1',
+		id_secondary: id_secondary ? Number(id_secondary) : 1,
+		id_tertiary: id_tertiary ? Number(id_tertiary) : 1,
 	}
 
 	return ref
@@ -63,8 +63,8 @@ export function is_reference_query(input: string): boolean {
 export function compare_references(a: Reference, b: Reference) {
 	return (SOURCE_TEXTS_BY_NAME[a.type as SourceText] ?? 0) - (SOURCE_TEXTS_BY_NAME[b.type as SourceText] ?? 0)
 		|| primary_id_index(a) - primary_id_index(b)
-		|| Number(a.id_secondary) - Number(b.id_secondary)
-		|| Number(a.id_tertiary) - Number(b.id_tertiary)
+		|| a.id_secondary - b.id_secondary
+		|| a.id_tertiary - b.id_tertiary
 }
 
 // eslint-disable-next-line tabitha/one-parameter -- a sort comparator, passed straight to .toSorted()

@@ -16,7 +16,7 @@ export type TargetsClientOptions = ClientOptions
  *   cache: true, // Enables transparent Edge CDN caching on GET requests
  * })
  *
- * const ref = { type: 'Bible', id_primary: 'Genesis', id_secondary: '1', id_tertiary: '1' }
+ * const ref = { type: 'Bible', id_primary: 'Genesis', id_secondary: 1, id_tertiary: 1 }
  * const text = await targets.get_target_text({ ref, project: 'English', preferred_audience: 'Unchurched Adults' })
  * const forms = await targets.lookup_forms({ word: 'loved', project: 'English' })
  * ```

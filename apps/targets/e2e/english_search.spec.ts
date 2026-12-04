@@ -1,6 +1,6 @@
 import { expect, test } from '@tabitha/vite-config/playwright'
 
-const JOHN_3_16 = { type: 'Bible', id_primary: 'John', id_secondary: '3', id_tertiary: '16' }
+const JOHN_3_16 = { type: 'Bible', id_primary: 'John', id_secondary: 3, id_tertiary: 16 }
 
 test('/English/search?q=<a phrase too long for a LIKE pattern>', async ({ request }) => {
 	// Longer than D1's 50-byte limit on a LIKE pattern once wrapped as `%phrase%`

@@ -31,10 +31,10 @@ function api_response({ verses, total, fums_token = 'tok' }: {
 
 describe('to_reference', () => {
 	test.each([
-		['Matt. 3:2', 'MAT', 'Matthew', '3', '2'],
-		['Mark 11:10', 'MRK', 'Mark', '11', '10'],
-		['1 Cor. 8:3', '1CO', '1 Corinthians', '8', '3'],
-		['Song of Solomon 1:1', 'SNG', 'Song of Solomon', '1', '1'],
+		['Matt. 3:2', 'MAT', 'Matthew', 3, 2],
+		['Mark 11:10', 'MRK', 'Mark', 11, 10],
+		['1 Cor. 8:3', '1CO', '1 Corinthians', 8, 3],
+		['Song of Solomon 1:1', 'SNG', 'Song of Solomon', 1, 1],
 	])('maps %j to a reference our services resolve', (reference, book_id, book, chapter, verse_number) => {
 		expect(to_reference(verse({ bookId: book_id, reference }))).toEqual({
 			type: 'Bible',
@@ -129,12 +129,12 @@ describe('search_phrase', () => {
 			fums_token: 'tok',
 			matches: [
 				{
-					reference: { type: 'Bible', id_primary: 'Matthew', id_secondary: '3', id_tertiary: '2' },
+					reference: { type: 'Bible', id_primary: 'Matthew', id_secondary: 3, id_tertiary: 2 },
 					text: verse().text,
 					source_label: 'NIV',
 				},
 				{
-					reference: { type: 'Bible', id_primary: 'Mark', id_secondary: '11', id_tertiary: '10' },
+					reference: { type: 'Bible', id_primary: 'Mark', id_secondary: 11, id_tertiary: 10 },
 					text: scattered.text,
 					source_label: 'NIV',
 				},
@@ -162,7 +162,7 @@ describe('search_phrase', () => {
 
 		expect(result).toMatchObject({
 			matches: [{
-				reference: { type: 'Bible', id_primary: 'Matthew', id_secondary: '3', id_tertiary: '2' },
+				reference: { type: 'Bible', id_primary: 'Matthew', id_secondary: 3, id_tertiary: 2 },
 			}],
 		})
 
