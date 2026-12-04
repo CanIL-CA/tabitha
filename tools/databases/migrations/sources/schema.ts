@@ -59,16 +59,3 @@ export const CREATE_CHANGE_BATCHES_TABLE = `
 		version				TEXT		-- NULL if not yet applied
 	) STRICT
 `
-
-export const CREATE_VERSION_TABLE = `
-	CREATE TABLE IF NOT EXISTS Version (
-		version	TEXT
-	) STRICT
-`
-
-// Only seeds an empty table, so a database that already has a version keeps it.
-export const INSERT_INITIAL_VERSION = `
-	INSERT INTO Version (version)
-	SELECT '1.0.0'
-	WHERE NOT EXISTS (SELECT 1 FROM Version)
-`
