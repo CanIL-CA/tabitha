@@ -54,8 +54,8 @@
 		},
 		{
 			"binding": "DB_Targets_Tagalog",
-			"database_name": "Targets_Tagalog_2026-12-04",
-			"database_id": "186c869c-b083-4019-a849-a99e4c76f1f9"
+			"database_name": "Targets_Tagalog_2026-12-05",
+			"database_id": "9d570bcd-794c-4136-88ab-cdaef409f306"
 		}
 	],
 	// Anonymous feature-usage events -- see docs/decisions/0017-usage-analytics-engine.md for the
@@ -105,8 +105,8 @@
 			},
 			{
 				"binding": "DB_Targets_Tagalog",
-				"database_name": "Targets_Tagalog_2026-12-04",
-				"database_id": "186c869c-b083-4019-a849-a99e4c76f1f9"
+				"database_name": "Targets_Tagalog_2026-12-05",
+				"database_id": "9d570bcd-794c-4136-88ab-cdaef409f306"
 			}
 		]
 	}
