@@ -72,7 +72,7 @@ describe('sources/migrate.ts', () => {
 
 		expect(result.exitCode).toBe(0)
 		// As the plan reads it, from the finished file opened read-only
-		expect(read_schema_version(output)).toBe(SOURCES_SCHEMA_VERSION)
+		expect(read_schema_version(output)).toBe(`${SOURCES_SCHEMA_VERSION}.0`)
 	})
 
 	it("refuses another text's export, so one text's rows never land in another's database", async () => {

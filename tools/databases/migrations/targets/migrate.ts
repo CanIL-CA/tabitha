@@ -81,7 +81,7 @@ for (const tbta_db_name of tbta_db_names) {
 create_indexes(targets_db)
 
 // Read by the plan, which fully rebuilds an output of a different schema version
-write_schema_version({ db: targets_db, version: TARGETS_SCHEMA_VERSION })
+write_schema_version({ db: targets_db, schema: TARGETS_SCHEMA_VERSION })
 
 log.step(`Optimizing ${targets_db_name}...`)
 targets_db.run('VACUUM')

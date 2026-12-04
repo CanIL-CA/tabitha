@@ -51,7 +51,7 @@ if (text === STATUS_SOURCE_TEXT) {
 create_indexes(tabitha_sources_db)
 
 // Read by the plan, which fully rebuilds an output of a different schema version
-write_schema_version({ db: tabitha_sources_db, version: SOURCES_SCHEMA_VERSION })
+write_schema_version({ db: tabitha_sources_db, schema: SOURCES_SCHEMA_VERSION })
 
 log.step(`Optimizing ${tabitha_db_name}...`)
 tabitha_sources_db.run('VACUUM')

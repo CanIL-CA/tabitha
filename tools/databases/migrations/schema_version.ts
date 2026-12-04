@@ -1,19 +1,29 @@
 import Database from 'bun:sqlite'
 
-// An output database's schema version, as one row in the same `Version (version TEXT)` table the
-// Ontology uses. Unlike PRAGMA user_version, a row survives the SQL dump that loads outputs into D1,
-// so live databases carry it too. Semver, like the Ontology: MAJOR for a breaking schema change,
-// MINOR for an additive one. Copying a prior output forward keeps its tables as they were, so the
-// plan fully rebuilds any output whose version differs from the one the code builds.
+// An output database's version, as one row in the same `Version (version TEXT)` table the Ontology
+// uses, and with the same meaning (docs/decisions/0025-ontology-d1-single-source-of-truth.md):
+// MAJOR.MINOR is the schema, PATCH is the content. A schema change bumps MINOR (additive) or MAJOR
+// (breaking) and resets PATCH; applied content changes bump PATCH. Unlike PRAGMA user_version, the
+// row survives the SQL dump that loads outputs into D1, so live databases carry it too.
+//
+// Copying a prior output forward keeps its tables as they were, so the plan fully rebuilds any
+// output whose MAJOR.MINOR differs from the schema the code builds. PATCH never triggers a rebuild.
 export const CREATE_VERSION_TABLE = 'CREATE TABLE IF NOT EXISTS Version (version TEXT NOT NULL) STRICT'
 
-export function write_schema_version({ db, version }: {
+// Seeds only an empty table, so a copied-forward output keeps the PATCH it has accumulated.
+export function write_schema_version({ db, schema }: {
 	db: Database
-	version: string
+	schema: string
 }) {
 	db.run(CREATE_VERSION_TABLE)
-	db.run('DELETE FROM Version')
-	db.run('INSERT INTO Version (version) VALUES (?)', [version])
+	db.run('INSERT INTO Version (version) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM Version)', [`${schema}.0`])
+}
+
+export function is_schema_version({ version, schema }: {
+	version: string | undefined
+	schema: string
+}): boolean {
+	return version?.split('.').slice(0, 2).join('.') === schema
 }
 
 // Opened read-only, so the output needs journal_mode DELETE: a WAL-mode database can't be opened

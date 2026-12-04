@@ -29,7 +29,7 @@ function touch(name: string) {
 		return
 	}
 	const output = new Database(join(temp_dir, 'raw', name))
-	write_schema_version({ db: output, version: name.startsWith('Targets_') ? TARGETS_SCHEMA_VERSION : SOURCES_SCHEMA_VERSION })
+	write_schema_version({ db: output, schema: name.startsWith('Targets_') ? TARGETS_SCHEMA_VERSION : SOURCES_SCHEMA_VERSION })
 	output.close(true)
 }
 
@@ -149,7 +149,7 @@ describe('plan_migration', () => {
 		const prior_date = '2026-08-01'
 		touch(`Bible_${prior_date}.tbta.sqlite`)
 		const prior_output = new Database(join(temp_dir, 'raw', `Sources_Bible_${prior_date}.tabitha.sqlite`))
-		write_schema_version({ db: prior_output, version: '0.9.0' })
+		write_schema_version({ db: prior_output, schema: '0.9' })
 		prior_output.close(true)
 
 		const plan = await plan_migration('2026-08-29')
@@ -161,11 +161,26 @@ describe('plan_migration', () => {
 		expect(bible.output_file).toBe('raw/Sources_Bible_2026-08-29.tabitha.sqlite')
 	})
 
+	it('keeps an output whose content version has moved on, since only a schema change forces a rebuild', async () => {
+		const prior_date = '2026-08-01'
+		touch(`Bible_${prior_date}.tbta.sqlite`)
+		const prior_output = new Database(join(temp_dir, 'raw', `Sources_Bible_${prior_date}.tabitha.sqlite`))
+		write_schema_version({ db: prior_output, schema: SOURCES_SCHEMA_VERSION })
+		prior_output.run(`UPDATE Version SET version = '${SOURCES_SCHEMA_VERSION}.37'`)
+		prior_output.close(true)
+
+		const plan = await plan_migration('2026-08-29')
+
+		const bible = plan.tasks.find(t => t.id === 'Sources_Bible')!
+		expect(bible.changed).toBe(false)
+		expect(bible.output_file).toBe(`raw/Sources_Bible_${prior_date}.tabitha.sqlite`)
+	})
+
 	it('fully rebuilds an output whose schema version is newer than the code builds', async () => {
 		const prior_date = '2026-08-01'
 		touch(`Bible_${prior_date}.tbta.sqlite`)
 		const prior_output = new Database(join(temp_dir, 'raw', `Sources_Bible_${prior_date}.tabitha.sqlite`))
-		write_schema_version({ db: prior_output, version: '99.0.0' })
+		write_schema_version({ db: prior_output, schema: '99.0' })
 		prior_output.close(true)
 
 		const plan = await plan_migration('2026-08-29')
@@ -187,14 +202,14 @@ describe('plan_migration', () => {
 		const bible = plan.tasks.find(t => t.id === 'Sources_Bible')!
 		expect(bible.changed).toBe(true)
 		expect(bible.previous_output_file).toBeUndefined()
-		expect(bible.reason).toContain('has schema version none')
+		expect(bible.reason).toContain('has version none')
 	})
 
 	it('fully rebuilds a target-language project whose prior output has another schema version, even with its export unchanged', async () => {
 		const prior_date = '2026-08-01'
 		touch(`English_${prior_date}.tbta.sqlite`)
 		const prior_output = new Database(join(temp_dir, 'raw', `Targets_English_${prior_date}.tabitha.sqlite`))
-		write_schema_version({ db: prior_output, version: '0.9.0' })
+		write_schema_version({ db: prior_output, schema: '0.9' })
 		prior_output.close(true)
 
 		const plan = await plan_migration('2026-08-29')

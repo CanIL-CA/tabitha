@@ -4,7 +4,7 @@ import { TARGET_PROJECTS, type TargetProject } from '@tabitha/domain/target'
 import { resolve_dated_file } from './resolve_dated_file'
 import { SOURCES_SCHEMA_VERSION } from './sources/schema'
 import { TARGETS_SCHEMA_VERSION } from './targets/schema'
-import { read_schema_version } from './schema_version'
+import { is_schema_version, read_schema_version } from './schema_version'
 
 // One task per source text (docs/decisions/0028-per-text-sources-databases.md) and per target-language
 // project (docs/decisions/0012-per-project-targets-databases.md), each independently
@@ -61,7 +61,7 @@ async function plan_rebuild_task({ id, family, input_names, schema_version, date
 	id: TaskId
 	family: TaskFamily
 	input_names: string[]
-	// The schema version a fresh build writes into the output's Version table
+	// MAJOR.MINOR of the schema a fresh build writes into the output's Version table
 	schema_version: string
 	date: string
 	hard_required: string[]
@@ -83,7 +83,7 @@ async function plan_rebuild_task({ id, family, input_names, schema_version, date
 	const latest_schema_version = latest_output_file ? read_schema_version(latest_output_file) : undefined
 	// An output of another schema version, or with none, can't be built on, since copying it forward
 	// keeps its old tables, so the task rebuilds from every input as though there were no prior output.
-	const outdated = latest_output_file !== undefined && latest_schema_version !== schema_version
+	const outdated = latest_output_file !== undefined && !is_schema_version({ version: latest_schema_version, schema: schema_version })
 	const previous_output_file = outdated ? undefined : latest_output_file
 	// !buildable means no raw input has ever been staged for this task -- distinct from
 	// "no prior output exists", which without this check would otherwise read as "do a full build"
@@ -107,7 +107,7 @@ async function plan_rebuild_task({ id, family, input_names, schema_version, date
 		if (!buildable) return 'no raw input has ever been staged for this task'
 		if (!changed) return `no inputs changed since ${previous_output_file}`
 		if (previous_output_file) return `${changed_inputs.length}/${all_inputs.length} input(s) changed`
-		if (outdated) return `${latest_output_file} has schema version ${latest_schema_version ?? 'none'}, not ${schema_version} -- full build`
+		if (outdated) return `${latest_output_file} has version ${latest_schema_version ?? 'none'}, not schema ${schema_version} -- full build`
 		return 'no prior output exists -- full build'
 	}
 }
