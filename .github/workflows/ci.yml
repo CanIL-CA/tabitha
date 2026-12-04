@@ -32,6 +32,7 @@ jobs:
       run_windows_smoke: ${{ steps.plan.outputs.run_windows_smoke }}
       turbo_filter: ${{ steps.plan.outputs.turbo_filter }}
       reason: ${{ steps.plan.outputs.reason }}
+      playwright_version: ${{ steps.playwright.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -46,6 +47,15 @@ jobs:
       - name: Compute change scope
         id: plan
         run: bun scripts/ci/plan.ts
+
+      # Tags the Playwright image the e2e and coverage jobs run in. Reading it from bun.lock keeps the
+      # image's browsers on the same version as the installed Playwright, which fails to launch any other.
+      - name: Resolve Playwright Version
+        id: playwright
+        run: |
+          version=$(grep -oP '^    "playwright-core": \["playwright-core@\K[^"]+' bun.lock)
+          [ -n "$version" ] || { echo '::error::No playwright-core version found in bun.lock'; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   # ============================================================================
   # STAGE 1: HARD BLOCKERS (Fast-Fail Gates)
@@ -282,6 +292,10 @@ jobs:
     needs: [plan, security_compliance, production_build]
     if: needs.plan.outputs.run_e2e == 'true'
     runs-on: ubuntu-latest
+    # Chromium and its OS libraries come baked into Playwright's image, so no run apt-installs them.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright_version }}-noble
+      options: --ipc=host
     outputs:
       e2e: ${{ steps.e2e.outcome }}
     steps:
@@ -289,6 +303,10 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      # The image lacks both: Setup Workspace unzips Bun, and db:load shells out to sqlite3.
+      - name: Install unzip & sqlite3
+        run: apt-get update && apt-get install -y --no-install-recommends unzip sqlite3
 
       - name: Setup Workspace
         uses: ./.github/actions/setup-workspace
@@ -307,46 +325,6 @@ jobs:
         run: |
           echo "=== 🗄️ D1 Miniflare Database Storage Inventory ==="
           ls -lh .wrangler/state/v3/d1/miniflare-D1DatabaseObject/ 2>/dev/null || true
-
-      # Chromium only changes with Playwright, so key the cache on its version: keying on bun.lock
-      # missed the cache (and re-downloaded the browser) on every unrelated dependency bump.
-      - name: Resolve Playwright Version
-        id: playwright_version
-        run: echo "version=$(bunx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright Chromium
-        id: playwright_cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright_version.outputs.version }}
-
-      - name: Install Playwright Chromium & System Dependencies
-        if: steps.playwright_cache.outputs.cache-hit != 'true'
-        # Retries because `playwright install --with-deps` shells out to apt-get, which
-        # occasionally hits a "Hash Sum mismatch" against a Google/Ubuntu mirror mid-sync --
-        # unrelated to this repo. Each attempt reruns apt-get update from scratch, so it has
-        # a real chance of landing on a different mirror node; backoff increases since this
-        # can be a longer-lived stale-mirror window rather than a single blip. Each attempt is
-        # capped at 5 minutes (`timeout`) because apt can also hang outright, which once held the
-        # job for 53 minutes without ever retrying.
-        run: |
-          for attempt in 1 2 3 4 5; do
-            timeout 300 bun run test:e2e:install && exit 0
-            echo "Attempt $attempt/5 failed, retrying in $((attempt * 10))s..." >&2
-            sleep $((attempt * 10))
-          done
-          exit 1
-
-      - name: Install Playwright OS Dependencies on Cache Hit
-        if: steps.playwright_cache.outputs.cache-hit == 'true'
-        run: |
-          for attempt in 1 2 3 4 5; do
-            timeout 300 bunx playwright install-deps chromium && exit 0
-            echo "Attempt $attempt/5 failed, retrying in $((attempt * 10))s..." >&2
-            sleep $((attempt * 10))
-          done
-          exit 1
 
       - name: Execute Playwright End-to-End Suite
         id: e2e
@@ -394,16 +372,24 @@ jobs:
 
   coverage_layers:
     name: 🧩 Unit + E2E Coverage
-    needs: [unit_tests, e2e_tests]
+    needs: [plan, unit_tests, e2e_tests]
     # Its own job so neither test job waits on the other. Informational only: no threshold.
     if: always() && needs.unit_tests.result == 'success' && needs.e2e_tests.result == 'success'
     runs-on: ubuntu-latest
+    # The e2e raw coverage holds absolute paths, which only match a job checked out to the same
+    # workspace path. A container job checks out to /__w/, not the runner's /home/runner/work/.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright_version }}-noble
     outputs:
       layers: ${{ steps.layers.outcome }}
       layers_report: ${{ steps.layers_report.outputs.markdown }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      # Setup Workspace unzips Bun, and the image lacks unzip.
+      - name: Install unzip
+        run: apt-get update && apt-get install -y --no-install-recommends unzip
 
       - name: Setup Workspace
         uses: ./.github/actions/setup-workspace
@@ -414,8 +400,6 @@ jobs:
           pattern: '{unit,e2e}-coverage'
           merge-multiple: true
 
-      # The e2e raw data holds absolute paths, which match here because every runner checks out
-      # to the same workspace path.
       - name: Merge Unit & E2E Coverage
         id: layers
         run: |
