@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { usage_info } from '#lib/lookups.js'
-	import { usage_gaps } from '#lib/usage_gaps.js'
 	import type { PartOfSpeech } from '@tabitha/types'
 
 	type Props = {
@@ -34,7 +33,10 @@
 
 	// every usage always has an answer, so the stored categories have no holes
 	$effect(() => {
-		for (const { slot, value } of usage_gaps({ categories, usages, offset })) categories[slot] = value
+		usages.forEach((usage, position) => {
+			const slot = position + offset
+			if (!categories[slot]) categories[slot] = `never ${usage}`
+		})
 	})
 </script>
 
