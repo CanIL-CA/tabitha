@@ -1,5 +1,5 @@
 import Database from 'bun:sqlite'
-import { find_source_text } from '@tabitha/domain/source'
+import { find_source_text, STATUS_SOURCE_TEXT } from '@tabitha/domain/source'
 import { migrate_source_texts } from './migrate_source_texts'
 import { basename, join } from 'path'
 import { create_chapter_status_table, migrate_source_status } from './migrate_source_status'
@@ -9,9 +9,6 @@ import { SOURCES_SCHEMA_VERSION } from './schema'
 import { finish_output_journal, write_schema_version } from '../schema_version'
 
 const log = create_logger('Sources migration')
-
-// The verse-status CSVs (data/status/) cover only the Bible.
-const STATUS_SOURCE_TEXT = 'Bible'
 
 // One source text per database (docs/decisions/0028-per-text-sources-databases.md), built from the
 // text's own TBTA export.

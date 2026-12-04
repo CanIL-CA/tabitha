@@ -1,6 +1,7 @@
 import { PUBLIC_SOURCES_API_HOST } from '$app/env/public'
 import { error } from '@sveltejs/kit'
 import { cached_json, create_sources_client } from '@tabitha/api-client'
+import { STATUS_SOURCE_TEXT } from '@tabitha/domain/source'
 import { get_examples } from '#lib/server/ontology.js'
 import type { RequestHandler } from './$types'
 import type { ConceptExample, SourceStatus } from '@tabitha/types'
@@ -44,6 +45,9 @@ async function fetch_statuses_by_book(examples: ConceptExample[]): Promise<Conce
 	const book_statuses: [string, SourceStatus][] = await Promise.all(
 		book_refs.map(async ({ type, id_primary }): Promise<[string, SourceStatus]> => {
 			const book = `${type}/${id_primary}`
+			// A text without status data would always answer 'Not Started' and flag every example.
+			if (type !== STATUS_SOURCE_TEXT) return [book, 'Ready to Translate']
+
 			const cached = book_status_isolate_cache.get(book)
 			if (cached && now - cached.cached_at < ISOLATE_STATUS_CACHE_TTL_MS) {
 				return [book, cached.status]
