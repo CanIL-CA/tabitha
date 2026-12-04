@@ -5,7 +5,7 @@ import type { ConceptKey } from '@tabitha/types'
 import type { CuratedExampleEntityStructured } from '#lib/types.js'
 
 const GIVE: ConceptKey = { stem: 'give', sense: 'A', part_of_speech: 'Verb' }
-const reference = { type: 'Bible', id_primary: 'Exodus', id_secondary: '2', id_tertiary: '2' }
+const reference = { type: 'Bible', id_primary: 'Exodus', id_secondary: 2, id_tertiary: 2 }
 
 //         0    1     2  3   4    5  6    7     8  9     10   11
 const TOKENS = '(NPA|John|)|(VP|give|)|(NPP|book|)|(NPd|Mary|)'

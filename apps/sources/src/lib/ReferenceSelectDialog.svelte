@@ -17,22 +17,30 @@
 	}
 	let { current, create_url, onclose }: Props = $props()
 
+	// A book with no chapters (or a chapter with no verses) leaves the later ids unset.
+	type Selection = Omit<Reference, 'id_secondary' | 'id_tertiary'> & Partial<Pick<Reference, 'id_secondary' | 'id_tertiary'>>
+
 	let dialog: HTMLDialogElement
-	let selected = $state<Reference>(untrack(() => ({ ...current })))
+	let selected = $state<Selection>(untrack(() => ({ ...current })))
 	let options = $state({
 		types: [] as string[],
 		primary_ids: [] as string[],
-		secondary_ids: [] as string[],
-		tertiary_ids: [] as string[],
+		secondary_ids: [] as number[],
+		tertiary_ids: [] as number[],
 	})
 
 	let book_groups = $derived(group_primary_ids({ type: selected.type, ids: options.primary_ids }))
-	let is_complete =$derived(Object.values(selected).every(id => id !== ''))
+	let selected_reference = $derived(to_reference(selected))
+
+	function to_reference({ type, id_primary, id_secondary, id_tertiary }: Selection): Reference | undefined {
+		if (!type || !id_primary || id_secondary === undefined || id_tertiary === undefined) return undefined
+		return { type, id_primary, id_secondary, id_tertiary }
+	}
 
 	onMount(async () => {
 		dialog.showModal()
 
-		const { type, id_primary, id_secondary } = selected
+		const { type, id_primary, id_secondary } = current
 		const [types, primary_ids, secondary_ids, tertiary_ids] = await Promise.all([
 			fetch_types(),
 			fetch_primary_ids(type),
@@ -51,13 +59,13 @@
 	async function select_primary_id(id_primary: string) {
 		selected.id_primary = id_primary
 		options.secondary_ids = await fetch_secondary_ids({ type: selected.type, id_primary })
-		await select_secondary_id(options.secondary_ids[0] ?? '')
+		await select_secondary_id(options.secondary_ids[0])
 	}
 
-	async function select_secondary_id(id_secondary: string) {
+	async function select_secondary_id(id_secondary: number | undefined) {
 		selected.id_secondary = id_secondary
-		options.tertiary_ids = await fetch_tertiary_ids({ type: selected.type, id_primary: selected.id_primary, id_secondary })
-		selected.id_tertiary = options.tertiary_ids[0] ?? ''
+		options.tertiary_ids = id_secondary === undefined ? [] : await fetch_tertiary_ids({ type: selected.type, id_primary: selected.id_primary, id_secondary })
+		selected.id_tertiary = options.tertiary_ids[0]
 	}
 </script>
 
@@ -126,12 +134,12 @@
 
 				<section class="card-actions mt-4 justify-end">
 					<a
-						href={create_url(selected)}
+						href={selected_reference && create_url(selected_reference)}
 						target="_self"
-						aria-disabled={!is_complete}
+						aria-disabled={!selected_reference}
 						onclick={() => dialog.close()}
 						class="btn btn-primary btn-md"
-						class:btn-disabled={!is_complete}
+						class:btn-disabled={!selected_reference}
 					>
 						GO
 					</a>

@@ -5,7 +5,7 @@ import type { ConceptKey, SourceEntity } from '@tabitha/types'
 
 type Features = Record<string, string>
 
-const reference = { type: 'Bible', id_primary: 'Exodus', id_secondary: '2', id_tertiary: '2' }
+const reference = { type: 'Bible', id_primary: 'Exodus', id_secondary: 2, id_tertiary: 2 }
 
 const concept = ({ stem, part_of_speech = 'Noun' }: { stem: string; part_of_speech?: ConceptKey['part_of_speech'] }): ConceptKey => ({ stem, sense: 'A', part_of_speech })
 

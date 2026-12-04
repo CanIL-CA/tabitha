@@ -15,7 +15,7 @@ export function is_target_project(param: string): boolean {
 }
 
 export const params = defineParams({
-	integer: param => is_integer(param) ? param : undefined,
+	integer: param => is_integer(param) ? Number(param) : undefined,
 	valid_book: param => is_book_name(param) ? param : undefined,
 	valid_project: param => is_target_project(param) ? param : undefined,
 })

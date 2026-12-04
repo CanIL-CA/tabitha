@@ -1,8 +1,8 @@
 export type Reference = {
 	type: string
 	id_primary: string
-	id_secondary: string
-	id_tertiary: string
+	id_secondary: number
+	id_tertiary: number
 }
 
 export type SecondaryIdReference = Pick<Reference, 'type' | 'id_primary' | 'id_secondary'>

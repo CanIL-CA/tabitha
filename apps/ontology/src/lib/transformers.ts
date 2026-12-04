@@ -75,8 +75,8 @@ function decode_reference(encoded_reference: string): Reference {
 	return {
 		type,
 		id_primary: primary_id_name({ type, index: primary_key }) ?? '',
-		id_secondary: String(id_secondary),
-		id_tertiary: String(id_tertiary),
+		id_secondary,
+		id_tertiary,
 	}
 }
 
@@ -127,19 +127,17 @@ function validate_sentence(sentence: string): string {
  * @returns e.g., '4,2,2,2'
  */
 function encode_reference(reference: Reference): string {
-	const NON_NEGATIVE_INTEGER = /^\d+$/
-
 	const type = reference.type as SourceText
 
 	const type_key = SOURCE_TEXTS_BY_NAME[type]
 	const primary_key = primary_id_index(reference)
-	const has_numeric_ids = NON_NEGATIVE_INTEGER.test(reference.id_secondary) && NON_NEGATIVE_INTEGER.test(reference.id_tertiary)
+	const has_numeric_ids = [reference.id_secondary, reference.id_tertiary].every(id => Number.isInteger(id) && id >= 0)
 	if (primary_key === -1 || !has_numeric_ids) {
 		const reference_label = `${reference.type} ${reference.id_primary} ${reference.id_secondary}:${reference.id_tertiary}`
 		throw new CuratedExampleEncodingError(`The reference ${reference_label} cannot be used in a curated example.`)
 	}
 
-	return [type_key, primary_key, Number(reference.id_secondary), Number(reference.id_tertiary)].join(',')
+	return [type_key, primary_key, reference.id_secondary, reference.id_tertiary].join(',')
 }
 
 function encode_entity(entity: CuratedExampleEntity): string {

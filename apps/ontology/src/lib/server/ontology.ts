@@ -202,8 +202,8 @@ export const get_examples = (db: D1DatabaseSession) => async (
 		reference: {
 			type: ref_type,
 			id_primary: ref_id_primary,
-			id_secondary: ref_id_secondary.toString(),
-			id_tertiary: ref_id_tertiary.toString(),
+			id_secondary: ref_id_secondary,
+			id_tertiary: ref_id_tertiary,
 		},
 		context: JSON.parse(context_json),
 		book_status: 'Ready to Translate', // this will be updated after the API call to Sources

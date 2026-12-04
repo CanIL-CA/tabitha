@@ -77,22 +77,22 @@ describe('get_chapter_statuses_for_book', () => {
 		const reference = { type: 'Bible', id_primary: 'Luke' }
 		const db = fake_db({
 			rows: [
-				{ id_secondary: '1', status: 'Ready to Translate' },
-				{ id_secondary: '2', status: 'Not Started' },
+				{ id_secondary: 1, status: 'Ready to Translate' },
+				{ id_secondary: 2, status: 'Not Started' },
 			],
 		})
 
 		const result = await get_chapter_statuses_for_book({ db, reference })
 
 		expect(result).toEqual([
-			{ level: 'secondary', reference: { ...reference, id_secondary: '1' }, status: 'Ready to Translate' },
-			{ level: 'secondary', reference: { ...reference, id_secondary: '2' }, status: 'Not Started' },
+			{ level: 'secondary', reference: { ...reference, id_secondary: 1 }, status: 'Ready to Translate' },
+			{ level: 'secondary', reference: { ...reference, id_secondary: 2 }, status: 'Not Started' },
 		])
 	})
 })
 
 describe('get_chapter_status', () => {
-	const reference = { type: 'Bible', id_primary: 'Luke', id_secondary: '3' }
+	const reference = { type: 'Bible', id_primary: 'Luke', id_secondary: 3 }
 
 	it('returns the stored status', async () => {
 		const db = fake_db({ first_row: { status: 'Final Review in Progress' } })
@@ -111,8 +111,8 @@ describe('get_chapter_status', () => {
 
 describe('get_verse_statuses', () => {
 	const references = [
-		{ type: 'Bible', id_primary: 'Luke', id_secondary: '1', id_tertiary: '1' },
-		{ type: 'Bible', id_primary: 'Luke', id_secondary: '1', id_tertiary: '2' },
+		{ type: 'Bible', id_primary: 'Luke', id_secondary: 1, id_tertiary: 1 },
+		{ type: 'Bible', id_primary: 'Luke', id_secondary: 1, id_tertiary: 2 },
 	]
 
 	it('pairs each reference with its own status', async () => {

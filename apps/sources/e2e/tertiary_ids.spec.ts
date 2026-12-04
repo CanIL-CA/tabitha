@@ -13,6 +13,6 @@ test('get all verses of Psalm 119', async ({ request }) => {
 
 	// https://playwright.dev/docs/api/class-genericassertions#generic-assertions-to-contain-equal
 	expect(verses).toContainEqual({
-		id_tertiary: '21',
+		id_tertiary: 21,
 	})
 })

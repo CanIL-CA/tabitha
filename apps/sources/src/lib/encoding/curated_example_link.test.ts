@@ -6,7 +6,7 @@ import type { ConceptKey } from '@tabitha/types'
 
 const GIVE: ConceptKey = { stem: 'give', sense: 'A', part_of_speech: 'Verb' }
 const HAND_OVER: ConceptKey = { stem: 'hand over', sense: 'A', part_of_speech: 'Verb' }
-const reference = { type: 'Bible', id_primary: 'Exodus', id_secondary: '2', id_tertiary: '3' }
+const reference = { type: 'Bible', id_primary: 'Exodus', id_secondary: 2, id_tertiary: 3 }
 const ontology_host = 'https://ontology.example'
 
 const entity = (overrides: Partial<PageSourceEntity>): PageSourceEntity => ({

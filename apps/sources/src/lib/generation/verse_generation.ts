@@ -22,8 +22,8 @@ export function verse_generation({ reference, encoding, previous_encoding }: { r
 		job: {
 			source: type_number,
 			book,
-			chapter: Number(reference.id_secondary),
-			verse: Number(reference.id_tertiary),
+			chapter: reference.id_secondary,
+			verse: reference.id_tertiary,
 			encoding,
 			previous_encoding: previous_encoding ?? '',
 		},

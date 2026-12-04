@@ -13,6 +13,6 @@ test('get all chapters of Psalms', async ({ request }) => {
 
 	// https://playwright.dev/docs/api/class-genericassertions#generic-assertions-to-contain-equal
 	expect(chapters).toContainEqual({
-		id_secondary: '121',
+		id_secondary: 121,
 	})
 })

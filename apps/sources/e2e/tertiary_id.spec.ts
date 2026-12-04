@@ -11,8 +11,8 @@ test('get data for Daniel 3:9', async ({ request }) => {
 	// https://playwright.dev/docs/api/class-genericassertions#generic-assertions-to-equal
 	expect(type).toBe('Bible')
 	expect(id_primary).toBe('Daniel')
-	expect(id_secondary).toBe('3')
-	expect(id_tertiary).toBe('9')
+	expect(id_secondary).toBe(3)
+	expect(id_tertiary).toBe(9)
 	expect(phase_1_encoding).toBeTruthy()
 	expect(semantic_encoding).toBeTruthy()
 })

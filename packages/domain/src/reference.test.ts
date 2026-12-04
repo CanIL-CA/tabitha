@@ -4,7 +4,7 @@ import { compare_by_reference, compare_references, is_reference_query, parse_ref
 
 function reference(text: string): Reference {
 	const [type, id_primary, id_secondary, id_tertiary] = text.split('|')
-	return { type, id_primary, id_secondary, id_tertiary }
+	return { type, id_primary, id_secondary: Number(id_secondary), id_tertiary: Number(id_tertiary) }
 }
 
 const as_text = (ref: Reference) => [ref.type, ref.id_primary, ref.id_secondary, ref.id_tertiary].join('|')
@@ -50,8 +50,8 @@ describe('parse_reference', () => {
 		expect(ref).toEqual({
 			type: 'Bible',
 			id_primary: 'Genesis',
-			id_secondary: '1',
-			id_tertiary: '1',
+			id_secondary: 1,
+			id_tertiary: 1,
 		})
 	})
 
@@ -60,8 +60,8 @@ describe('parse_reference', () => {
 		expect(ref).toEqual({
 			type: 'Bible',
 			id_primary: 'John',
-			id_secondary: '3',
-			id_tertiary: '16',
+			id_secondary: 3,
+			id_tertiary: 16,
 		})
 	})
 
@@ -70,8 +70,8 @@ describe('parse_reference', () => {
 		expect(ref).toEqual({
 			type: 'Bible',
 			id_primary: 'Psalms',
-			id_secondary: '23',
-			id_tertiary: '1',
+			id_secondary: 23,
+			id_tertiary: 1,
 		})
 	})
 
@@ -80,8 +80,8 @@ describe('parse_reference', () => {
 		expect(ref).toEqual({
 			type: 'Bible',
 			id_primary: '1 Corinthians',
-			id_secondary: '13',
-			id_tertiary: '4',
+			id_secondary: 13,
+			id_tertiary: 4,
 		})
 	})
 
@@ -90,8 +90,8 @@ describe('parse_reference', () => {
 		expect(ref).toEqual({
 			type: 'Bible',
 			id_primary: 'Matthew',
-			id_secondary: '5',
-			id_tertiary: '7',
+			id_secondary: 5,
+			id_tertiary: 7,
 		})
 	})
 
@@ -100,8 +100,8 @@ describe('parse_reference', () => {
 		expect(ref).toEqual({
 			type: 'Bible',
 			id_primary: 'Romans',
-			id_secondary: '1',
-			id_tertiary: '1',
+			id_secondary: 1,
+			id_tertiary: 1,
 		})
 	})
 
@@ -117,8 +117,8 @@ describe('parse_reference', () => {
 		expect(parse_reference('Song  of\tSolomon   2:1')).toEqual({
 			type: 'Bible',
 			id_primary: 'Song of Solomon',
-			id_secondary: '2',
-			id_tertiary: '1',
+			id_secondary: 2,
+			id_tertiary: 1,
 		})
 	})
 
