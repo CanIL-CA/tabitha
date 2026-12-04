@@ -35,6 +35,7 @@
 		"Swahili_2026-07-31.tbta.sqlite",
 		"Tagalog_2026-07-30.tbta.sqlite",
 		"Tagalog_2026-07-31.tbta.sqlite",
+		"Tagalog_2026-12-05.tbta.sqlite",
 		"Targets_2026-07-30.tabitha.sqlite",
 		"Targets_2026-07-31.tabitha.sqlite",
 		"Targets_English_2026-07-31.tabitha.sqlite",
@@ -46,7 +47,8 @@
 		"Targets_Swahili_2026-07-31.tabitha.sqlite",
 		"Targets_Swahili_2026-12-04.tabitha.sqlite",
 		"Targets_Tagalog_2026-07-31.tabitha.sqlite",
-		"Targets_Tagalog_2026-12-04.tabitha.sqlite"
+		"Targets_Tagalog_2026-12-04.tabitha.sqlite",
+		"Targets_Tagalog_2026-12-05.tabitha.sqlite"
 	],
 	"snapshots": [
 		"Ontology_3-0-9533_fixture.tabitha.sqlite.sql",
@@ -70,6 +72,7 @@
 		"Targets_Swahili_2026-07-31.tabitha.sqlite.sql",
 		"Targets_Swahili_2026-12-04.tabitha.sqlite.sql",
 		"Targets_Tagalog_2026-07-31.tabitha.sqlite.sql",
-		"Targets_Tagalog_2026-12-04.tabitha.sqlite.sql"
+		"Targets_Tagalog_2026-12-04.tabitha.sqlite.sql",
+		"Targets_Tagalog_2026-12-05.tabitha.sqlite.sql"
 	]
 }

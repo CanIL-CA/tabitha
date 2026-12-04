@@ -177,7 +177,8 @@ async function load_prior_snapshot_row_count({ key, date, table }: {
 	await cleanup()
 
 	try {
-		await $`cat snapshots/${prior_file} | sqlite3 ${temp_db_path}`.quiet()
+		// sqlite3 reads the dump itself: a `cat | sqlite3` pipe crashes Bun's shell on Windows.
+		await $`sqlite3 ${temp_db_path} ${`.read snapshots/${prior_file}`}`.quiet()
 		const temp_db = new Database(temp_db_path, { readonly: true })
 		try {
 			return temp_db.query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM ${table}`).get()?.count ?? null
