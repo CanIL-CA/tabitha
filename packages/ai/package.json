@@ -17,7 +17,7 @@
     "test:unit:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@google/genai": "^3.6.1",
+    "@google/genai": "^3.7.0",
     "@tabitha/eslint-config": "workspace:*",
     "@tabitha/tsconfig": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",

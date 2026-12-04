@@ -1,5 +1,4 @@
-import { error } from '@sveltejs/kit'
-import { cached_json } from '@tabitha/api-client'
+import { cached_json, is_json_object, read_json_body, type BodyProblem } from '@tabitha/api-client'
 import { normalize_wildcards } from '@tabitha/domain/patterns'
 import { decode_lexicon_features, load_lexical_feature_map, type LexicalFeatureMap } from '#lib/server/features.js'
 import type { RequestHandler } from './$types'
@@ -61,13 +60,7 @@ export async function GET({ locals: { db }, params: { project }, url: { searchPa
  * Responds with each requested word mapped to its forms.
  */
 export async function POST({ locals: { db }, params: { project }, request }: Parameters<RequestHandler>[0]) {
-	const { words } = await request.json()
-	if (!Array.isArray(words) || !words.every(word => typeof word === 'string')) {
-		error(400, '"words" must be an array of strings')
-	}
-	if (words.length > MAX_WORDS_PER_BATCH) {
-		error(400, `"words" can hold at most ${MAX_WORDS_PER_BATCH} words`)
-	}
+	const words = await read_json_body({ request, parse: parse_words })
 
 	const unique_words: string[] = [...new Set(words.map(word => word.toLowerCase()))]
 	const word_chunks = chunk({ items: unique_words, size: MAX_WORDS_PER_QUERY })
@@ -93,6 +86,14 @@ export async function POST({ locals: { db }, params: { project }, request }: Par
 	}))
 
 	return Response.json(forms_by_word)
+}
+
+function parse_words(body: unknown): string[] | BodyProblem {
+	const words = is_json_object(body) ? body.words : undefined
+	if (!Array.isArray(words) || !words.every(word => typeof word === 'string')) return { problem: '"words" must be an array of strings' }
+	if (words.length > MAX_WORDS_PER_BATCH) return { problem: `"words" can hold at most ${MAX_WORDS_PER_BATCH} words` }
+
+	return words
 }
 
 async function select_by_stems({ db, project, words }: { db: D1DatabaseSession, project: string, words: string[] }): Promise<DbRowLexicon[]> {
