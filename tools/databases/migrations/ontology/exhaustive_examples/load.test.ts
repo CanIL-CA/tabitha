@@ -1,15 +1,21 @@
 import Database from 'bun:sqlite'
 import { describe, expect, it } from 'bun:test'
-import { lookup_rows_sql, missing_lookup_rows, register_primaries, type LookupRow } from './load'
+import { expected_lookup_rows, load_examples, lookup_rows_sql, missing_lookup_rows, primary_lookup_id, type LookupRow } from './load'
 
 const BIBLE_ROWS: LookupRow[] = [
 	{ type: 'Bible', id: 1, name: 'Genesis' },
 	{ type: 'Bible', id: 2, name: 'Exodus' },
 ]
 
+// Grammar Introduction, Noun Phrases 1:1
+const JOHN_WALKED = '~\\wd ~\\tg c-IDp00NNNNNNPNNNNNN.............~\\lu {~\\wd ~\\tg n-SAN.N........~\\lu (~\\wd ~\\tg N-1A1SDAnK3NN........~\\lu John~\\wd ~\\tg ~\\lu )~\\wd ~\\tg v-S.....~\\lu (~\\wd ~\\tg V-1ArUINAN...........~\\lu walk~\\wd ~\\tg ~\\lu )~\\wd ~\\tg .-~\\lu .~\\wd ~\\tg ~\\lu }~|AJohn|||||||||||||||||||||||||||||||||||'
+
 function ontology_with({ rows }: { rows: LookupRow[] }): Database {
 	const db = new Database(':memory:')
 	db.run('CREATE TABLE Reference_Primary_Lookup (type TEXT, id INTEGER, name TEXT)')
+	db.run('CREATE TABLE Concepts (stem TEXT, sense TEXT, part_of_speech TEXT, occurrences INTEGER, level INTEGER)')
+	db.run('CREATE TABLE Exhaustive_Examples (concept_stem TEXT, concept_sense TEXT, concept_part_of_speech TEXT, ref_type TEXT, ref_id_primary INTEGER, ref_id_secondary INTEGER, ref_id_tertiary INTEGER, context_json TEXT)')
+	db.run(`INSERT INTO Concepts VALUES ('John', 'A', 'Noun', 0, 1), ('walk', 'A', 'Verb', 0, 1)`)
 	for (const { type, id, name } of rows) db.run('INSERT INTO Reference_Primary_Lookup VALUES (?, ?, ?)', [type, id, name])
 	return db
 }
@@ -17,119 +23,105 @@ function ontology_with({ rows }: { rows: LookupRow[] }): Database {
 function sources_with({ rows }: { rows: [type: string, id_primary: string, semantic_encoding: string][] }): Database {
 	const db = new Database(':memory:')
 	db.run('CREATE TABLE Sources (type TEXT NOT NULL, id_primary TEXT NOT NULL, id_secondary INTEGER NOT NULL, id_tertiary INTEGER NOT NULL, semantic_encoding TEXT NOT NULL)')
-	rows.forEach(([type, id_primary, semantic_encoding], index) => {
-		db.run('INSERT INTO Sources VALUES (?, ?, 1, ?, ?)', [type, id_primary, index + 1, semantic_encoding])
-	})
+	for (const [type, id_primary, semantic_encoding] of rows) db.run('INSERT INTO Sources VALUES (?, ?, 1, 1, ?)', [type, id_primary, semantic_encoding])
 	return db
 }
 
 function lookup_rows(db: Database): LookupRow[] {
-	return db.query<LookupRow, []>('SELECT type, id, name FROM Reference_Primary_Lookup ORDER BY id').all()
+	return db.query<LookupRow, []>('SELECT type, id, name FROM Reference_Primary_Lookup ORDER BY type, id').all()
 }
 
+describe('primary_lookup_id', () => {
+	it.each([
+		['Bible', 'Genesis', 1],
+		['GrammarIntroduction', 'Nouns', 1],
+		['CommunityDevelopmentTexts', "Kande's Story", 2],
+	])('gives %s %s its TBTA id %d', (type, id_primary, id) => {
+		expect(primary_lookup_id({ type, id_primary })).toBe(id)
+	})
+
+	it.each([
+		['NounPhrases', 7],
+		['Theta Grid Adjustments', 10],
+	])('maps the Sources spelling %s to its TBTA section %d', (id_primary, id) => {
+		expect(primary_lookup_id({ type: 'GrammarIntroduction', id_primary })).toBe(id)
+	})
+
+	it('has no id for a primary TBTA does not list', () => {
+		expect(primary_lookup_id({ type: 'GrammarIntroduction', id_primary: 'Adjective' })).toBeUndefined()
+	})
+})
+
+describe('expected_lookup_rows', () => {
+	it('lists every primary of every source text once per text', () => {
+		const rows = expected_lookup_rows()
+		const keys = rows.map(({ type, id }) => `${type}|${id}`)
+
+		expect(new Set(keys).size).toBe(rows.length)
+		expect(rows).toContainEqual({ type: 'Bible', id: 66, name: 'Revelation' })
+		expect(rows).toContainEqual({ type: 'GrammarIntroduction', id: 7, name: 'Noun_Phrases' })
+		expect(rows).toContainEqual({ type: 'CommunityDevelopmentTexts', id: 3, name: 'Avian Influenza' })
+	})
+})
+
 describe('missing_lookup_rows', () => {
-	it('numbers new primaries after the highest existing id, in source order', () => {
+	it('treats the same id in another source text as a different primary', () => {
 		const missing = missing_lookup_rows({
 			existing: BIBLE_ROWS,
-			primaries: [
-				{ type: 'GrammarIntroduction', id_primary: 'Clauses' },
-				{ type: 'GrammarIntroduction', id_primary: 'Nouns' },
-			],
+			expected: [...BIBLE_ROWS, { type: 'GrammarIntroduction', id: 1, name: 'Nouns' }],
 		})
 
-		expect(missing).toEqual([
-			{ type: 'GrammarIntroduction', id: 3, name: 'Clauses' },
-			{ type: 'GrammarIntroduction', id: 4, name: 'Nouns' },
-		])
-	})
-
-	it('leaves primaries the Ontology already has alone, so their ids stay put', () => {
-		const missing = missing_lookup_rows({
-			existing: BIBLE_ROWS,
-			primaries: [{ type: 'Bible', id_primary: 'Exodus' }, { type: 'Bible', id_primary: 'Genesis' }],
-		})
-
-		expect(missing).toEqual([])
-	})
-
-	it('treats the same name in two source texts as two primaries', () => {
-		const missing = missing_lookup_rows({
-			existing: [],
-			primaries: [{ type: 'GrammarIntroduction', id_primary: 'Verbs' }, { type: 'CommunityDevelopmentTexts', id_primary: 'Verbs' }],
-		})
-
-		expect(missing.map(({ type, id }) => [type, id])).toEqual([['GrammarIntroduction', 1], ['CommunityDevelopmentTexts', 2]])
-	})
-
-	it('adds a primary listed more than once a single time', () => {
-		const missing = missing_lookup_rows({
-			existing: [],
-			primaries: [{ type: 'GrammarIntroduction', id_primary: 'Verbs' }, { type: 'GrammarIntroduction', id_primary: 'Verbs' }],
-		})
-
-		expect(missing).toHaveLength(1)
+		expect(missing).toEqual([{ type: 'GrammarIntroduction', id: 1, name: 'Nouns' }])
 	})
 })
 
 describe('lookup_rows_sql', () => {
 	it('adds a row once, however many times the statements run', () => {
 		const live = ontology_with({ rows: BIBLE_ROWS })
-		const sql = lookup_rows_sql([...BIBLE_ROWS, { type: 'GrammarIntroduction', id: 3, name: 'Clauses' }])
+		const sql = lookup_rows_sql([...BIBLE_ROWS, { type: 'GrammarIntroduction', id: 1, name: 'Nouns' }])
 
 		live.run(sql)
 		live.run(sql)
 
-		expect(lookup_rows(live)).toEqual([...BIBLE_ROWS, { type: 'GrammarIntroduction', id: 3, name: 'Clauses' }])
+		expect(lookup_rows(live)).toEqual([...BIBLE_ROWS, { type: 'GrammarIntroduction', id: 1, name: 'Nouns' }])
 	})
 
 	it('keeps a name with an apostrophe whole', () => {
 		const live = ontology_with({ rows: [] })
 
-		live.run(lookup_rows_sql([{ type: 'CommunityDevelopmentTexts', id: 1, name: "Kande's Story" }]))
+		live.run(lookup_rows_sql([{ type: 'CommunityDevelopmentTexts', id: 2, name: "Kande's Story" }]))
 
-		expect(lookup_rows(live)).toEqual([{ type: 'CommunityDevelopmentTexts', id: 1, name: "Kande's Story" }])
+		expect(lookup_rows(live)).toEqual([{ type: 'CommunityDevelopmentTexts', id: 2, name: "Kande's Story" }])
 	})
 })
 
-describe('register_primaries', () => {
-	it('adds the primaries of every source text and returns what it added', () => {
+describe('load_examples', () => {
+	it('records a Grammar Introduction example under its TBTA section id', async () => {
 		const db_ontology = ontology_with({ rows: BIBLE_ROWS })
-		const db_sources = [
-			sources_with({ rows: [['Bible', 'Genesis', 'x'], ['Bible', 'Exodus', 'x']] }),
-			sources_with({ rows: [['GrammarIntroduction', 'Clauses', 'x'], ['GrammarIntroduction', 'Clauses', 'x'], ['GrammarIntroduction', 'Nouns', 'x']] }),
-			sources_with({ rows: [['CommunityDevelopmentTexts', 'Kande', 'x']] }),
-		]
 
-		const added = register_primaries({ db_ontology, db_sources })
+		await load_examples({
+			db_ontology,
+			db_sources: [sources_with({ rows: [['GrammarIntroduction', 'NounPhrases', JOHN_WALKED]] })],
+			db_sources_complex: sources_with({ rows: [] }),
+		})
 
-		expect(added.map(({ name }) => name)).toEqual(['Clauses', 'Nouns', 'Kande'])
-		expect(lookup_rows(db_ontology).map(({ type, id, name }) => `${type} ${id} ${name}`)).toEqual([
-			'Bible 1 Genesis',
-			'Bible 2 Exodus',
-			'GrammarIntroduction 3 Clauses',
-			'GrammarIntroduction 4 Nouns',
-			'CommunityDevelopmentTexts 5 Kande',
+		const examples = db_ontology.query('SELECT concept_stem, ref_type, ref_id_primary FROM Exhaustive_Examples ORDER BY concept_stem').all()
+		expect(examples).toEqual([
+			{ concept_stem: 'John', ref_type: 'GrammarIntroduction', ref_id_primary: 7 },
+			{ concept_stem: 'walk', ref_type: 'GrammarIntroduction', ref_id_primary: 7 },
 		])
+		expect(lookup_rows(db_ontology)).toContainEqual({ type: 'GrammarIntroduction', id: 7, name: 'Noun_Phrases' })
 	})
 
-	it('keeps the same ids when run again on the result', () => {
+	it('skips a primary TBTA does not list rather than guessing an id', async () => {
 		const db_ontology = ontology_with({ rows: BIBLE_ROWS })
-		const db_sources = [sources_with({ rows: [['GrammarIntroduction', 'Clauses', 'x']] })]
-		register_primaries({ db_ontology, db_sources })
-		const after_first_run = lookup_rows(db_ontology)
 
-		const added = register_primaries({ db_ontology, db_sources })
+		await load_examples({
+			db_ontology,
+			db_sources: [sources_with({ rows: [['GrammarIntroduction', 'Adjective', JOHN_WALKED]] })],
+			db_sources_complex: sources_with({ rows: [] }),
+		})
 
-		expect(added).toEqual([])
-		expect(lookup_rows(db_ontology)).toEqual(after_first_run)
-	})
-
-	it('skips a primary that has no encoded rows, since it can have no examples', () => {
-		const db_ontology = ontology_with({ rows: BIBLE_ROWS })
-		const db_sources = [sources_with({ rows: [['GrammarIntroduction', 'Clauses', ''], ['GrammarIntroduction', 'Nouns', 'x']] })]
-
-		register_primaries({ db_ontology, db_sources })
-
-		expect(lookup_rows(db_ontology).map(({ name }) => name)).toEqual(['Genesis', 'Exodus', 'Nouns'])
+		expect(db_ontology.query('SELECT COUNT(*) AS count FROM Exhaustive_Examples').get()).toEqual({ count: 0 })
 	})
 })

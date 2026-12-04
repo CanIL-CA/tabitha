@@ -28,7 +28,7 @@
 	async function load_examples() {
 		loading = true
 		try {
-			all_examples = await get_examples(concept_key) ?? []
+			all_examples = await get_examples({ concept: concept_key, source: 'Bible' }) ?? []
 		} finally {
 			loading = false
 		}

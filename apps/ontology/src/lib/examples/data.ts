@@ -1,5 +1,6 @@
 import { PUBLIC_SOURCES_API_HOST, PUBLIC_TARGETS_API_HOST } from '$app/env/public'
 import { create_ontology_client, create_sources_client, create_targets_client } from '@tabitha/api-client'
+import type { SourceText } from '@tabitha/domain/source'
 import { PREFERRED_AUDIENCE } from '@tabitha/domain/target'
 import type { ConceptExample, ConceptKey, Reference, SourceResult, TargetTextData } from '@tabitha/types'
 
@@ -15,8 +16,8 @@ export async function get_source_data(reference: Reference): Promise<SourceResul
 	return await sources_client.get_source(reference)
 }
 
-export async function get_examples(concept: ConceptKey): Promise<ConceptExample[] | null> {
-	return await ontology_client.get_examples({ concept })
+export async function get_examples({ concept, source }: { concept: ConceptKey, source?: SourceText }): Promise<ConceptExample[] | null> {
+	return await ontology_client.get_examples({ concept, source })
 }
 
 export async function get_target_data(reference: Reference): Promise<TargetTextData | null> {

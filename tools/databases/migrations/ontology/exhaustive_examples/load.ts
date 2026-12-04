@@ -1,4 +1,5 @@
 import type Database from 'bun:sqlite'
+import { SOURCE_PRIMARY_IDS_BY_INDEX, SOURCE_PRIMARY_IDS_BY_NAME, SOURCE_TEXTS, type SourceText } from '@tabitha/domain/source'
 import { find_word_context, encoding_warnings } from './example_context'
 import { transform_semantic_encoding } from './semantic_encoding'
 import { create_logger, is_verbose } from '../../log'
@@ -11,7 +12,7 @@ export async function load_examples({ db_ontology, db_sources, db_sources_comple
 	db_sources_complex: Database
 }) {
 	clear_examples_table(db_ontology)
-	register_primaries({ db_ontology, db_sources })
+	add_missing_lookup_rows(db_ontology)
 	await find_exhaustive_occurrences({ db_ontology, db_sources, db_sources_complex })
 	update_occurrences(db_ontology)
 
@@ -19,66 +20,60 @@ export async function load_examples({ db_ontology, db_sources, db_sources_comple
 	show_top_occurrences(db_ontology)
 }
 
+type ExampleSourceReference = SourceReference & { ref_id_primary: number }
+
 export type LookupRow = {
 	type: string
 	id: number
 	name: string
 }
 
-type SourcePrimary = Pick<LookupRow, 'type'> & { id_primary: string }
-
 /**
- * The lookup rows the sources need that the Ontology doesn't have yet. Existing rows keep their ids,
- * which the live Exhaustive_Examples rows refer to; new ones are numbered after the highest id, in the
- * order the sources list them.
+ * Sources spellings of a primary that differ from TBTA's name for it in SOURCE_PRIMARY_IDS_BY_INDEX.
  */
-export function missing_lookup_rows({ existing, primaries }: {
-	existing: LookupRow[]
-	primaries: SourcePrimary[]
-}): LookupRow[] {
-	const known = new Set(existing.map(({ type, name }) => `${type}|${name}`))
-	let next_id = Math.max(0, ...existing.map(({ id }) => id)) + 1
+const TBTA_PRIMARY_NAMES: Partial<Record<SourceText, Record<string, string>>> = {
+	GrammarIntroduction: {
+		'NounPhrases': 'Noun_Phrases',
+		'Theta Grid Adjustments': 'Theta_Grids',
+	},
+}
 
-	const missing: LookupRow[] = []
-	for (const { type, id_primary } of primaries) {
-		const key = `${type}|${id_primary}`
-		if (known.has(key)) continue
-		known.add(key)
-		missing.push({ type, id: next_id++, name: id_primary })
-	}
-	return missing
+/** TBTA's id for a primary (book, section), which is unique only within its source text. */
+export function primary_lookup_id({ type, id_primary }: Pick<SourceReference, 'type' | 'id_primary'>): number | undefined {
+	return SOURCE_PRIMARY_IDS_BY_NAME[type as SourceText]?.[TBTA_PRIMARY_NAMES[type as SourceText]?.[id_primary] ?? id_primary]
+}
+
+/** Every primary of every source text, with TBTA's ids and names. */
+export function expected_lookup_rows(): LookupRow[] {
+	return SOURCE_TEXTS.flatMap(type => Object.entries(SOURCE_PRIMARY_IDS_BY_INDEX[type]).map(([id, name]) => ({ type, id: Number(id), name })))
+}
+
+export function missing_lookup_rows({ existing, expected }: {
+	existing: LookupRow[]
+	expected: LookupRow[]
+}): LookupRow[] {
+	const known = new Set(existing.map(({ type, id }) => `${type}|${id}`))
+	return expected.filter(({ type, id }) => !known.has(`${type}|${id}`))
 }
 
 /** Statements for the live Ontology, safe to run again: a row already there is left alone. */
 export function lookup_rows_sql(rows: LookupRow[]): string {
 	return rows.map(({ type, id, name }) => {
 		const [type_sql, name_sql] = [type, name].map(value => `'${value.replaceAll("'", "''")}'`)
-		return `INSERT INTO Reference_Primary_Lookup (type, id, name) SELECT ${type_sql}, ${id}, ${name_sql} WHERE NOT EXISTS (SELECT 1 FROM Reference_Primary_Lookup WHERE type = ${type_sql} AND name = ${name_sql});`
+		return `INSERT INTO Reference_Primary_Lookup (type, id, name) SELECT ${type_sql}, ${id}, ${name_sql} WHERE NOT EXISTS (SELECT 1 FROM Reference_Primary_Lookup WHERE type = ${type_sql} AND id = ${id});`
 	}).join('\n')
 }
 
-/** The lookup rows for every text's primaries (books, sections), adding any the Ontology lacks. Returns the added rows. */
-export function register_primaries({ db_ontology, db_sources }: {
-	db_ontology: Database
-	db_sources: Database[]
-}): LookupRow[] {
+function add_missing_lookup_rows(db_ontology: Database) {
 	const existing = db_ontology.query<LookupRow, []>('SELECT type, id, name FROM Reference_Primary_Lookup').all()
-	const primaries = db_sources.flatMap(db => db.query<SourcePrimary, []>(`
-		SELECT type, id_primary
-		FROM Sources
-		WHERE semantic_encoding <> ''
-		GROUP BY type, id_primary
-		ORDER BY MIN(rowid)
-	`).all())
+	const added = missing_lookup_rows({ existing, expected: expected_lookup_rows() })
 
-	const added = missing_lookup_rows({ existing, primaries })
 	db_ontology.transaction(() => {
 		for (const { type, id, name } of added) {
 			db_ontology.query('INSERT INTO Reference_Primary_Lookup (type, id, name) VALUES (?, ?, ?)').run(type, id, name)
 		}
 	})()
 	if (added.length > 0) log.info(`Added ${added.length} reference primaries: ${added.map(({ type, name }) => `${type} ${name}`).join(', ')}`)
-	return added
 }
 
 function clear_examples_table(db_ontology: Database) {
@@ -126,17 +121,25 @@ async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources
 
 	log.step('Collecting occurrences...')
 
-	let current_reference: SourceReference = { type: '', id_primary: '', id_secondary: '', id_tertiary: '' }
+	let current_reference: ExampleSourceReference = { type: '', id_primary: '', ref_id_primary: 0, id_secondary: '', id_tertiary: '' }
+	const unknown_primaries = new Set<string>()
 	let current_index = 0
 	for (const { semantic_encoding, type, id_primary, id_secondary, id_tertiary } of all_sources) {
 		current_index++
+
+		const ref_id_primary = primary_lookup_id({ type, id_primary })
+		if (ref_id_primary === undefined) {
+			if (!unknown_primaries.has(`${type} ${id_primary}`)) log.warn(`Skipping ${type} ${id_primary}: it has no id in SOURCE_PRIMARY_IDS_BY_INDEX.`)
+			unknown_primaries.add(`${type} ${id_primary}`)
+			continue
+		}
 
 		if (id_primary !== current_reference.id_primary) {
 			log.finish_progress()
 			log.info(`entering ${id_primary}`)
 		}
 
-		current_reference = { type, id_primary, id_secondary, id_tertiary }
+		current_reference = { type, id_primary, ref_id_primary, id_secondary, id_tertiary }
 
 		// For each word encountered, add the current verse reference to that word's examples
 		const base_contexts = transform_semantic_encoding({ semantic_encoding, complex_concepts: complex_concept_set })
@@ -231,7 +234,7 @@ function concept_key(concept: Concept): string {
 
 function record_occurrences({ db_ontology, reference, contexts }: {
 	db_ontology: Database
-	reference: SourceReference
+	reference: ExampleSourceReference
 	contexts: [Concept, ContextArguments][]
 }) {
 	// doing the insertions in a transaction is much faster
@@ -245,18 +248,16 @@ function record_occurrences({ db_ontology, reference, contexts }: {
 function record_occurrence({ db_ontology, concept, reference, context }: {
 	db_ontology: Database
 	concept: Concept
-	reference: SourceReference
+	reference: ExampleSourceReference
 	context: ContextArguments
 }) {
 	const { stem, sense, part_of_speech } = concept
-	const { type, id_primary, id_secondary, id_tertiary } = reference
+	const { type, ref_id_primary, id_secondary, id_tertiary } = reference
 	// using query() caches the statement, making this faster for bulk inserts
 	db_ontology.query(`
 		INSERT INTO Exhaustive_Examples (concept_stem, concept_sense, concept_part_of_speech, ref_type, ref_id_primary, ref_id_secondary, ref_id_tertiary, context_json)
-		SELECT ?, ?, ?, ?, id, ?, ?, ?
-		FROM Reference_Primary_Lookup
-		WHERE type = ? AND name = ?
-	`).run(stem, sense, part_of_speech, type, id_secondary, id_tertiary, JSON.stringify(context), type, id_primary)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`).run(stem, sense, part_of_speech, type, ref_id_primary, id_secondary, id_tertiary, JSON.stringify(context))
 }
 
 async function update_occurrences(db_ontology: Database) {

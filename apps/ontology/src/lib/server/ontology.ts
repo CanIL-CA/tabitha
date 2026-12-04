@@ -194,7 +194,7 @@ export const get_examples = (db: D1DatabaseSession) => async (
 	const { results } = await db.prepare(`
 		SELECT E.ref_type, RPL.name AS ref_id_primary, E.ref_id_secondary, E.ref_id_tertiary, E.context_json
 		FROM Exhaustive_Examples AS E
-		INNER JOIN Reference_Primary_Lookup AS RPL ON E.ref_id_primary = RPL.id
+		INNER JOIN Reference_Primary_Lookup AS RPL ON E.ref_type = RPL.type AND E.ref_id_primary = RPL.id
 		WHERE E.concept_stem = ? AND E.concept_sense = ? AND E.concept_part_of_speech = ? AND E.ref_type LIKE ?
 	`).bind(stem, sense, part_of_speech, source.length ? source : '%').all<DbRowExample>()
 
