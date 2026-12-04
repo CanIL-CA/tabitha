@@ -1,4 +1,5 @@
 import Database from 'bun:sqlite'
+import { parse_dated_name } from '@tabitha/domain/patterns'
 import { find_source_text, STATUS_SOURCE_TEXT } from '@tabitha/domain/source'
 import { migrate_source_texts } from './migrate_source_texts'
 import { basename, join } from 'path'
@@ -12,18 +13,20 @@ const log = create_logger('Sources migration')
 
 // One source text per database (docs/decisions/0028-per-text-sources-databases.md), built from the
 // text's own TBTA export.
-// usage: `bun sources/migrate.ts raw/<text>_YYYY-MM-DD.tbta.sqlite raw/Sources_<text>_YYYY-MM-DD.tabitha.sqlite`
+// usage: `bun sources/migrate.ts raw/<text>_<run>.tbta.sqlite raw/Sources_<text>_<run>.tabitha.sqlite`
 const args = Bun.argv.slice(2)
 if (args.length < 2) {
 	throw new Error('Usage: bun sources/migrate.ts <text_db_path> <Sources_<text>_db_path>')
 }
 
 const tabitha_db_name = args.pop()!
-const [, text_name, date] = basename(tabitha_db_name).match(/^Sources_(.+)_(\d{4}-\d{2}-\d{2})\.tabitha\.sqlite$/) ?? []
-const text = text_name && find_source_text(text_name)
-if (!text || !date) {
-	throw new Error(`Expected the output to be named Sources_<text>_YYYY-MM-DD.tabitha.sqlite, with <text> in SOURCE_TEXTS, but got "${tabitha_db_name}".`)
+const output_name = parse_dated_name(basename(tabitha_db_name))
+const text = output_name?.extension === 'tabitha.sqlite' && output_name.family.startsWith('Sources_') ? find_source_text(output_name.family.slice('Sources_'.length)) : undefined
+if (!output_name || !text) {
+	throw new Error(`Expected the output to be named Sources_<text>_<run>.tabitha.sqlite, with <text> in SOURCE_TEXTS, but got "${tabitha_db_name}".`)
 }
+// Verse status is matched by calendar date, so a day's second run uses the same CSVs as its first.
+const { date } = output_name
 
 const unexpected = args.filter(arg => !basename(arg).startsWith(`${text}_`))
 if (unexpected.length > 0) {

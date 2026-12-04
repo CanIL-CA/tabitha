@@ -36,13 +36,13 @@ describe('validate_migration_output', () => {
 	test('fails a table that came out empty, even with no prior snapshot to compare against', async () => {
 		const db_path = make_sources_db([])
 
-		await expect(validate_migration_output({ key: 'Sources_GrammarIntroduction', db_path, date: '2026-11-30', config })).rejects.toThrow(/failed validation/)
+		await expect(validate_migration_output({ key: 'Sources_GrammarIntroduction', db_path, run: '2026-11-30', config })).rejects.toThrow(/failed validation/)
 	})
 
 	test('passes a table with rows and no prior snapshot', async () => {
 		const db_path = make_sources_db(['Nouns'])
 
-		await expect(validate_migration_output({ key: 'Sources_GrammarIntroduction', db_path, date: '2026-11-30', config })).resolves.toBeUndefined()
+		await expect(validate_migration_output({ key: 'Sources_GrammarIntroduction', db_path, run: '2026-11-30', config })).resolves.toBeUndefined()
 	})
 })
 

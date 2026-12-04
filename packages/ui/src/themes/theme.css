@@ -23,6 +23,17 @@ main {
 	flex: 1 1 auto;
 }
 
+/* Stacking layers, lowest to highest. Use these instead of numeric z-* values.
+	 A <dialog> or [popover] renders in the top layer and needs none of them. */
+@theme {
+	--z-index-raised: 10;
+	--z-index-sticky: 20;
+	--z-index-toolbar: 30;
+	--z-index-popup: 40;
+	--z-index-drag: 50;
+	--z-index-menu: 60;
+}
+
 @plugin '@tailwindcss/typography';
 @plugin 'daisyui' {
 	themes:

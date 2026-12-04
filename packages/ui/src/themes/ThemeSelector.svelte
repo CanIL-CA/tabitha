@@ -34,7 +34,7 @@
 	</div>
 
 	<div
-		class="dropdown-content z-[100] mb-2 p-2 shadow-2xl bg-base-200 border border-base-300 text-base-content rounded-box w-80 max-h-80 overflow-y-auto"
+		class="dropdown-content z-menu mb-2 p-2 shadow-2xl bg-base-200 border border-base-300 text-base-content rounded-box w-80 max-h-80 overflow-y-auto"
 	>
 		<div class="flex flex-col gap-1.5 w-full">
 			{#each themes as theme}
@@ -47,7 +47,7 @@
 						value={to_daisyui_theme(theme)}
 						checked={theme_state.current === theme}
 						onchange={() => select_theme(theme)}
-						class="theme-controller absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0"
+						class="theme-controller absolute inset-0 z-raised h-full w-full cursor-pointer opacity-0"
 					/>
 					<div data-theme={to_daisyui_theme(theme)} class="w-full bg-base-100 text-base-content px-4 py-2.5">
 						<div class="flex items-center justify-between gap-4">

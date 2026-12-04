@@ -1,7 +1,8 @@
-import { Glob } from 'bun'
+import { basename } from 'path'
+import { parse_dated_name } from '@tabitha/domain/patterns'
 import { SOURCE_TEXTS, type SourceText } from '@tabitha/domain/source'
 import { TARGET_PROJECTS, type TargetProject } from '@tabitha/domain/target'
-import { resolve_dated_file } from './resolve_dated_file'
+import { latest_dated_file, resolve_dated_file } from './resolve_dated_file'
 import { SOURCES_SCHEMA_VERSION } from './sources/schema'
 import { TARGETS_SCHEMA_VERSION } from './targets/schema'
 import { is_schema_version, read_schema_version } from './schema_version'
@@ -23,27 +24,29 @@ export type PlannedTask = {
 	// Only the inputs that actually need reprocessing (for a dedup-eligible task with a prior
 	// output to copy forward from), or every resolved input otherwise.
 	migrate_args: string[]
+	// The inputs staged by this run, from a new delivery. Empty for a rebuild of earlier inputs.
+	new_inputs: string[]
 	output_file: string
 	previous_output_file?: string
 }
 
 export type MigrationPlan = {
-	date: string
+	run: string
 	tasks: PlannedTask[]
 }
 
 /**
- * Walks the migration pipeline's dependency graph for a given run date, resolving every task's
+ * Walks the migration pipeline's dependency graph for a given run (see dated_names.ts), resolving every task's
  * actual inputs (fresh vs. carried-forward latest) and deciding whether each needs to run at all,
  * without executing anything. This is the one place "which file to use" is decided -- staging's
  * content-hash dedup already determined per-input freshness (encoded in each resolved file's own
- * date), so planning only needs to read that back, not recompute it.
+ * run), so planning only needs to read that back, not recompute it.
  */
-export async function plan_migration(date: string): Promise<MigrationPlan> {
+export async function plan_migration(run: string): Promise<MigrationPlan> {
 	// Like the target-language projects below, each source text is its own task, so a text whose raw
 	// input didn't change keeps its prior output instead of riding along in another text's rebuild.
 	const sources_tasks = await Promise.all(
-		SOURCE_TEXTS.map(text => plan_rebuild_task({ id: `Sources_${text}`, family: 'Sources', input_names: [text], schema_version: SOURCES_SCHEMA_VERSION, date, hard_required: [] })),
+		SOURCE_TEXTS.map(text => plan_rebuild_task({ id: `Sources_${text}`, family: 'Sources', input_names: [text], schema_version: SOURCES_SCHEMA_VERSION, run, hard_required: [] })),
 	)
 	// Each target-language project is its own independent task: unlike the old single shared
 	// Targets database, one project's migration no longer requires any other project (including
@@ -51,22 +54,22 @@ export async function plan_migration(date: string): Promise<MigrationPlan> {
 	// None are hard-required at plan time; a project with no raw file staged yet (e.g. mid-onboarding)
 	// simply has nothing to build, rather than failing every other project's migration too.
 	const targets_tasks = await Promise.all(
-		TARGET_PROJECTS.map(project => plan_rebuild_task({ id: `Targets_${project}`, family: 'Targets', input_names: [project], schema_version: TARGETS_SCHEMA_VERSION, date, hard_required: [] })),
+		TARGET_PROJECTS.map(project => plan_rebuild_task({ id: `Targets_${project}`, family: 'Targets', input_names: [project], schema_version: TARGETS_SCHEMA_VERSION, run, hard_required: [] })),
 	)
 
-	return { date, tasks: [...sources_tasks, ...targets_tasks] }
+	return { run, tasks: [...sources_tasks, ...targets_tasks] }
 }
 
-async function plan_rebuild_task({ id, family, input_names, schema_version, date, hard_required }: {
+async function plan_rebuild_task({ id, family, input_names, schema_version, run, hard_required }: {
 	id: TaskId
 	family: TaskFamily
 	input_names: string[]
 	// MAJOR.MINOR of the schema a fresh build writes into the output's Version table
 	schema_version: string
-	date: string
+	run: string
 	hard_required: string[]
 }): Promise<PlannedTask> {
-	const resolved = await Promise.all(input_names.map(async name => ({ name, path: await resolve_dated_file({ dir: 'raw', prefix: name, date, ext: 'tbta.sqlite' }) })))
+	const resolved = await Promise.all(input_names.map(async name => ({ name, path: await resolve_dated_file({ dir: 'raw', prefix: name, run, ext: 'tbta.sqlite' }) })))
 
 	for (const name of hard_required) {
 		if (!resolved.find(r => r.name === name)?.path) {
@@ -77,9 +80,14 @@ async function plan_rebuild_task({ id, family, input_names, schema_version, date
 	const present = resolved.filter((r): r is { name: string, path: string } => Boolean(r.path))
 	const buildable = present.some(r => input_names.includes(r.name))
 	const all_inputs = present.map(r => r.path)
-	const changed_inputs = present.filter(r => extract_date(r.path) === date).map(r => r.path)
+	// A raw input's resolved path carries the run it was actually staged under (see staging's
+	// content-hash dedup): from an earlier run, staging found it unchanged and skipped restaging it.
+	const changed_inputs = present.filter(r => parse_dated_name(basename(r.path))?.run === run).map(r => r.path)
 
-	const latest_output_file = await latest_previous_output_file({ id, date })
+	// The prior run's output to copy forward from, never this run's: a resumed run may already have
+	// a partially-written output on disk.
+	const latest_name = latest_dated_file({ dir: 'raw', family: id, ext: 'tabitha.sqlite', except_run: run })
+	const latest_output_file = latest_name ? `raw/${latest_name}` : undefined
 	const latest_schema_version = latest_output_file ? read_schema_version(latest_output_file) : undefined
 	// An output of another schema version, or with none, can't be built on, since copying it forward
 	// keeps its old tables, so the task rebuilds from every input as though there were no prior output.
@@ -91,13 +99,14 @@ async function plan_rebuild_task({ id, family, input_names, schema_version, date
 	// file lands, now that each target-language project is independently plannable).
 	const changed = buildable && (changed_inputs.length > 0 || !previous_output_file)
 
-	const output_file = changed ? `raw/${id}_${date}.tabitha.sqlite` : latest_output_file!
+	const output_file = changed ? `raw/${id}_${run}.tabitha.sqlite` : latest_output_file!
 
 	return {
 		id,
 		changed,
 		reason: describe_reason(),
 		migrate_args: !changed ? [] : previous_output_file ? changed_inputs : all_inputs,
+		new_inputs: changed_inputs,
 		output_file,
 		previous_output_file,
 		family,
@@ -112,27 +121,17 @@ async function plan_rebuild_task({ id, family, input_names, schema_version, date
 	}
 }
 
-// A raw input's resolved path carries the date it was actually staged under (see staging's
-// content-hash dedup) -- if that date isn't today's run date, staging determined it was unchanged
-// and skipped restaging it, so it doesn't need reprocessing this run.
-function extract_date(path: string): string | undefined {
-	return path.match(/_(\d{4}-\d{2}-\d{2})\.(?:tbta|tabitha)\.sqlite$/)?.[1]
-}
+/**
+ * Tasks rebuilt with no input from this run's delivery, such as every project after a schema
+ * change. That's right when no newer export exists, but an export that never made it into the
+ * delivery would silently be skipped, so the operator confirms before the long steps.
+ */
+export function old_inputs_message({ tasks }: {
+	tasks: PlannedTask[]
+}): string | undefined {
+	const rebuilt = tasks.filter(task => task.changed && task.new_inputs.length === 0)
+	if (rebuilt.length === 0) return undefined
 
-// The prior run's output to copy forward from -- explicitly excludes today's date, since a
-// resumed run may already have a partially-written today's file on disk that must not be
-// mistaken for "the previous run's" output.
-async function latest_previous_output_file({ id, date }: {
-	id: string
-	date: string
-}): Promise<string | undefined> {
-	// Scanning from 'raw' (rather than baking it into the pattern and scanning from '.') keeps the
-	// match a bare filename -- Bun's Glob otherwise returns the traversed directory portion using the
-	// OS-native separator, which broke this on Windows (backslash) despite the forward-slash pattern.
-	// A date-shaped wildcard, not `*`, so e.g. Sources never matches Sources_Complex_* (which would
-	// otherwise sort after every Sources_<date> file and be picked as "the latest Sources output").
-	const files = Array.from(new Glob(`${id}_????-??-??.tabitha.sqlite`).scanSync('raw')).filter(file => !file.includes(`_${date}.`))
-	files.sort() // lexicographical sort will serve correctly for YYYY-MM-DD
-	const latest = files.pop()
-	return latest ? `raw/${latest}` : undefined
+	const lines = rebuilt.map(task => `  ${task.id}: from ${task.migrate_args.map(path => basename(path)).join(', ')}`)
+	return `No new export in this delivery for ${rebuilt.length} rebuilt database(s), so they're built from earlier runs' exports:\n${lines.join('\n')}\nIf a newer export exists for any of them, stop and add it to the delivery.`
 }

@@ -1,9 +1,10 @@
-import { $, Glob } from 'bun'
+import { $ } from 'bun'
 import Database from 'bun:sqlite'
 import { existsSync } from 'fs'
 import { unlink } from 'fs/promises'
 import { BIBLE_BOOKS } from '@tabitha/domain/source'
 import { create_logger } from './log'
+import { latest_dated_file } from './resolve_dated_file'
 
 const log = create_logger('Validation')
 
@@ -45,10 +46,10 @@ export type ValidationConfig = {
  * Runs the configured checks against a freshly-migrated Tabitha database and throws if any of
  * them fail, so a bad migration output is caught before it ever reaches a D1 deploy.
  */
-export async function validate_migration_output({ key, db_path, date, config }: {
+export async function validate_migration_output({ key, db_path, run, config }: {
 	key: string
 	db_path: string
-	date: string
+	run: string
 	config: ValidationConfig
 }): Promise<void> {
 	log.step(`Validating ${key} migration output...`)
@@ -69,7 +70,7 @@ export async function validate_migration_output({ key, db_path, date, config }: 
 			failures.push(...check_not_null_columns({ db, ...not_null_check }))
 		}
 
-		const row_count_failure = await check_row_count_sanity({ db, table: config.row_count_table, key, date })
+		const row_count_failure = await check_row_count_sanity({ db, table: config.row_count_table, key, run })
 		if (row_count_failure) failures.push(row_count_failure)
 	} finally {
 		db.close()
@@ -132,18 +133,18 @@ export function check_not_null_columns({ db, table, columns }: NotNullCheckConfi
 		.map(({ column, count }) => `${table}.${column} has ${count} NULL row(s)`)
 }
 
-async function check_row_count_sanity({ db, table, key, date }: {
+async function check_row_count_sanity({ db, table, key, run }: {
 	db: Database
 	table: string
 	key: string
-	date: string
+	run: string
 }): Promise<string | null> {
 	const current_count = db.query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM ${table}`).get()?.count ?? 0
 	if (current_count === 0) {
 		return `${table} is empty -- its input failed to load, or nothing was passed to the migration.`
 	}
 
-	const prior_count = await load_prior_snapshot_row_count({ key, date, table })
+	const prior_count = await load_prior_snapshot_row_count({ key, run, table })
 	if (prior_count === null) {
 		log.info(`No prior snapshot found for ${key}; skipping row-count sanity check.`)
 		return null
@@ -161,16 +162,13 @@ async function check_row_count_sanity({ db, table, key, date }: {
 	return null
 }
 
-async function load_prior_snapshot_row_count({ key, date, table }: {
+async function load_prior_snapshot_row_count({ key, run, table }: {
 	key: string
-	date: string
+	run: string
 	table: string
 }): Promise<number | null> {
-	const files = Array.from(new Glob(`${key}_*.tabitha.sqlite.sql`).scanSync('snapshots'))
-		.filter(file => !file.includes(date)) // exclude the snapshot this run just wrote
-		.sort() // lexicographical sort works for YYYY-MM-DD-stamped filenames
-
-	const prior_file = files.pop()
+	// Never the snapshot this run just wrote.
+	const prior_file = latest_dated_file({ dir: 'snapshots', family: key, ext: 'tabitha.sqlite.sql', except_run: run })
 	if (!prior_file) return null
 
 	const temp_db_path = `raw/.validation-prior-${key}.sqlite`

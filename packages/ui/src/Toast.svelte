@@ -16,7 +16,7 @@
 	const messages = get_ui_messages()
 </script>
 
-<div class="toast toast-end toast-bottom z-50">
+<div class="toast toast-end toast-bottom z-popup">
 	<div class="alert shadow-lg {variant === 'success' ? 'alert-success' : variant === 'error' ? 'alert-error' : 'alert-info'}">
 		{#if variant === 'success'}
 			<Icon icon="material-symbols:check-circle-outline" class="h-5 w-5 shrink-0" />

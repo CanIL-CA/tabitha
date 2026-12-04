@@ -12,6 +12,8 @@
 import { $, Glob } from 'bun'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parse_dated_name, sort_by_run } from '@tabitha/domain/patterns'
+import { ask_yes_no } from './ask'
 import { create_logger } from './log'
 
 const log = create_logger('R2 Sync')
@@ -63,29 +65,45 @@ async function pull(dirs: Dir[]) {
 	log.success(fetched > 0 ? `Fetched ${fetched} file(s) from R2.` : 'All manifest files already present locally.')
 }
 
-/** Uploads any local file not yet in the manifest (dated files are immutable once created, so already-listed ones are never re-uploaded). */
-async function push(dirs: Dir[]) {
+/**
+ * Uploads any local file not yet in the manifest (dated files are immutable once created, so
+ * already-listed ones are never re-uploaded). The bucket is public and TBTA reads from it, so the
+ * operator confirms the list first: a leftover local file would otherwise be published too.
+ */
+async function push({ dirs, confirmed }: {
+	dirs: Dir[]
+	confirmed: boolean
+}) {
 	const manifest = read_manifest()
-	let uploaded = 0
+	// Databases and dumps only -- never a SQLite -wal/-shm sidecar left behind by opening a file.
+	const new_files = dirs.flatMap(dir => Array.from(new Glob('*.{sqlite,sql}').scanSync(local_dir(dir)))
+		.filter(filename => !manifest[dir].includes(filename))
+		.sort()
+		.map(filename => ({ dir, filename })))
 
-	for (const dir of dirs) {
-		// Databases and dumps only -- never a SQLite -wal/-shm sidecar left behind by opening a file.
-		const local_files = Array.from(new Glob('*.{sqlite,sql}').scanSync(local_dir(dir))).sort()
-		for (const filename of local_files) {
-			if (manifest[dir].includes(filename)) continue
+	if (new_files.length === 0) {
+		log.success('Nothing new to upload; manifest.json already up to date.')
+		return
+	}
 
-			log.step(`Uploading ${dir}/${filename} to R2...`)
-			await $`wrangler r2 object put ${BUCKET}/${dir}/${filename} --file ${join(local_dir(dir), filename)} --remote`.quiet()
-			manifest[dir].push(filename)
-			uploaded++
+	log.step(`Local file(s) not yet in R2:\n${new_files.map(({ dir, filename }) => `  ${dir}/${filename}`).join('\n')}`)
+	if (!confirmed) {
+		if (!process.stdin.isTTY) throw new Error('Pass --yes to upload these without asking.')
+		if (!await ask_yes_no({ question: `Upload these ${new_files.length} file(s) to the public ${BUCKET} bucket? Delete any that shouldn't go from raw/ or snapshots/ first.` })) {
+			log.warn('Nothing uploaded.')
+			return
 		}
 	}
 
-	write_manifest(manifest)
-	log.success(uploaded > 0 ? `Uploaded ${uploaded} new file(s) to R2 and updated manifest.json.` : 'Nothing new to upload; manifest.json already up to date.')
-}
+	for (const { dir, filename } of new_files) {
+		log.step(`Uploading ${dir}/${filename} to R2...`)
+		await $`wrangler r2 object put ${BUCKET}/${dir}/${filename} --file ${join(local_dir(dir), filename)} --remote`.quiet()
+		manifest[dir].push(filename)
+	}
 
-const DATED_FILENAME = /^(.+)_(\d{4}-\d{2}-\d{2})\.(.+)$/
+	write_manifest(manifest)
+	log.success(`Uploaded ${new_files.length} new file(s) to R2 and updated manifest.json.`)
+}
 
 /** Deletes stale dated versions from R2, keeping the latest `keep` per {prefix, extension} family. Undated files are never pruned. */
 async function prune({ dirs, keep }: {
@@ -95,21 +113,17 @@ async function prune({ dirs, keep }: {
 	const manifest = read_manifest()
 
 	for (const dir of dirs) {
-		const families = new Map<string, { date: string, filename: string }[]>()
+		const families = new Map<string, string[]>()
 		for (const filename of manifest[dir]) {
-			const match = filename.match(DATED_FILENAME)
-			if (!match) continue // undated -- never pruned
+			const parsed = parse_dated_name(filename)
+			if (!parsed) continue // undated -- never pruned
 
-			const [, prefix, date, ext] = match
-			const key = `${prefix}.${ext}`
-			const versions = families.get(key) ?? []
-			versions.push({ date, filename })
-			families.set(key, versions)
+			const key = `${parsed.family}.${parsed.extension}`
+			families.set(key, [...families.get(key) ?? [], filename])
 		}
 
 		for (const versions of families.values()) {
-			versions.sort((a, b) => b.date.localeCompare(a.date)) // newest first
-			for (const { filename } of versions.slice(keep)) {
+			for (const filename of sort_by_run(versions).reverse().slice(keep)) {
 				log.step(`Deleting stale ${dir}/${filename} from R2 (keeping latest ${keep})...`)
 				await $`wrangler r2 object delete ${BUCKET}/${dir}/${filename} --remote`.quiet()
 				manifest[dir] = manifest[dir].filter(f => f !== filename)
@@ -128,11 +142,11 @@ function parse_dirs(arg: string | undefined): Dir[] {
 }
 
 if (import.meta.main) {
-	const [, , command, arg] = Bun.argv
-	const USAGE = 'Usage: bun migrations/r2_sync.ts <pull|push|prune> [raw|snapshots|all] [keep_count]'
+	const [command, arg, keep_count] = Bun.argv.slice(2).filter(argument => !argument.startsWith('--'))
+	const USAGE = 'Usage: bun migrations/r2_sync.ts <pull|push|prune> [raw|snapshots|all] [keep_count] [--yes]'
 
 	if (command === 'pull') await pull(parse_dirs(arg))
-	else if (command === 'push') await push(parse_dirs(arg))
-	else if (command === 'prune') await prune({ dirs: parse_dirs(arg), keep: Number(Bun.argv[4]) || 2 })
+	else if (command === 'push') await push({ dirs: parse_dirs(arg), confirmed: Bun.argv.includes('--yes') })
+	else if (command === 'prune') await prune({ dirs: parse_dirs(arg), keep: Number(keep_count) || 2 })
 	else throw new Error(USAGE)
 }

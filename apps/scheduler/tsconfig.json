@@ -1,5 +1,11 @@
 {
 	"extends": "@tabitha/tsconfig/base.json",
+	"compilerOptions": {
+		// For index.test.ts, which reads the other apps' wrangler.jsonc files from disk.
+		"types": [
+			"node"
+		]
+	},
 	"include": [
 		"src/**/*"
 	]

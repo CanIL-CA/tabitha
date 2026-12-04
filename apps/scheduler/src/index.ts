@@ -24,7 +24,21 @@ export const JOBS_BY_CRON: Record<string, Job> = {
 		url: 'https://ontology.tabitha.bible/scheduled/sync',
 		token: env.SCHEDULER_TOKEN,
 	}),
+	'*/15 * * * *': () => check_health(),
 }
+
+/** Every production app with a custom domain. The probe fetches the public URL, so DNS and routing are covered too. */
+export const HEALTH_CHECK_URLS = [
+	'https://tabitha.bible',
+	'https://editor.tabitha.bible',
+	'https://ontology.tabitha.bible',
+	'https://sources.tabitha.bible',
+	'https://targets.tabitha.bible',
+	'https://survey.tabitha.bible',
+	'https://copilot.tabitha.bible',
+]
+
+const HEALTH_CHECK_TIMEOUT_MS = 10_000
 
 export default {
 	// Awaited rather than handed to ctx.waitUntil, so a failed job marks the cron run itself as failed.
@@ -37,6 +51,29 @@ export default {
 
 		await job(env)
 	},
+}
+
+/**
+ * Fetches every URL before failing, so one down app doesn't hide another. Each failure is logged as its
+ * own Error naming the URL, which Workers Issues groups per app; the throw then marks the cron run failed.
+ */
+async function check_health(): Promise<void> {
+	const failures = await Promise.all(HEALTH_CHECK_URLS.map(probe_url))
+	const failed_urls = failures.filter(failure => failure !== null)
+	for (const failure of failed_urls) console.error(failure)
+
+	if (failed_urls.length > 0) throw new Error(`scheduler: ${failed_urls.length} of ${HEALTH_CHECK_URLS.length} health checks failed`)
+
+	console.info(`scheduler: ${HEALTH_CHECK_URLS.length} health checks passed`)
+}
+
+async function probe_url(url: string): Promise<Error | null> {
+	try {
+		const response = await fetch(url, { signal: AbortSignal.timeout(HEALTH_CHECK_TIMEOUT_MS) })
+		return response.ok ? null : new Error(`scheduler: health check ${url} returned ${response.status}`)
+	} catch (error) {
+		return new Error(`scheduler: health check ${url} failed: ${error instanceof Error ? error.message : error}`)
+	}
 }
 
 async function call_app_endpoint({ app, url, token }: CallAppEndpointOptions): Promise<void> {
