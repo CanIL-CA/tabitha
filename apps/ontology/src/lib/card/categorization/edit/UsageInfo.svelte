@@ -30,6 +30,14 @@
 			checked_color: 'checked:[--btn-color:var(--color-neutral)] checked:[--btn-fg:var(--color-neutral-content)]',
 		},
 	]
+
+	// every usage always has an answer, so the stored categories have no holes
+	$effect(() => {
+		usages.forEach((usage, position) => {
+			const slot = position + offset
+			if (!categories[slot]) categories[slot] = `never ${usage}`
+		})
+	})
 </script>
 
 <fieldset class="fieldset border border-base-300 rounded-box p-4">
