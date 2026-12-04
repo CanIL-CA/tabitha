@@ -28,7 +28,7 @@
     "@tabitha/types": "workspace:*"
   },
   "devDependencies": {
-    "@sveltejs/kit": "^3.4.1",
+    "@sveltejs/kit": "^3.5.0",
     "@tabitha/eslint-config": "workspace:*",
     "@tabitha/tsconfig": "workspace:*",
     "@vitest/coverage-v8": "^5.1.2",
