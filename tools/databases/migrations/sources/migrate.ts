@@ -5,6 +5,7 @@ import { migrate_source_texts } from './migrate_source_texts'
 import { basename, join } from 'path'
 import { create_chapter_status_table, migrate_source_status } from './migrate_source_status'
 import { bun_sqlite_runner } from './sql_runner'
+import { create_changes_tables } from './create_changes_tables'
 import { create_logger } from '../log'
 import { SOURCES_SCHEMA_VERSION } from './schema'
 import { finish_output_journal, write_schema_version } from '../schema_version'
@@ -50,6 +51,8 @@ if (text === STATUS_SOURCE_TEXT) {
 	// No status data for this text, but the app's status lookups still read the table.
 	create_chapter_status_table(runner)
 }
+
+create_changes_tables(runner)
 
 create_indexes(tabitha_sources_db)
 
