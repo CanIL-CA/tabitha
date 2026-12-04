@@ -296,6 +296,10 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright_version }}-noble
       options: --ipc=host
+    # A container job runs its steps in sh unless told otherwise.
+    defaults:
+      run:
+        shell: bash
     outputs:
       e2e: ${{ steps.e2e.outcome }}
     steps:
@@ -380,6 +384,10 @@ jobs:
     # workspace path. A container job checks out to /__w/, not the runner's /home/runner/work/.
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright_version }}-noble
+    # A container job runs its steps in sh unless told otherwise.
+    defaults:
+      run:
+        shell: bash
     outputs:
       layers: ${{ steps.layers.outcome }}
       layers_report: ${{ steps.layers_report.outputs.markdown }}
