@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { SOURCES_SCHEMA_VERSION } from './schema'
+import { read_schema_version } from '../schema_version'
 
 // Runs migrate.ts as the orchestrator does (`bun migrations/sources/migrate.ts <inputs...> <output>`),
 // on tiny TBTA fixtures, and reads back the database it builds.
@@ -70,10 +71,8 @@ describe('sources/migrate.ts', () => {
 		const result = await migrate([text_export, output])
 
 		expect(result.exitCode).toBe(0)
-		// user_version as the plan reads it, from the file header (https://www.sqlite.org/fileformat.html#user_version_number),
-		// without opening the database
-		const header = new DataView(await Bun.file(output).slice(0, 64).arrayBuffer())
-		expect(header.getUint32(60)).toBe(SOURCES_SCHEMA_VERSION)
+		// As the plan reads it, from the finished file opened read-only
+		expect(read_schema_version(output)).toBe(`${SOURCES_SCHEMA_VERSION}.0`)
 	})
 
 	it("refuses another text's export, so one text's rows never land in another's database", async () => {

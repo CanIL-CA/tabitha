@@ -6,6 +6,7 @@ import { create_chapter_status_table, migrate_source_status } from './migrate_so
 import { bun_sqlite_runner } from './sql_runner'
 import { create_logger } from '../log'
 import { SOURCES_SCHEMA_VERSION } from './schema'
+import { finish_output_journal, write_schema_version } from '../schema_version'
 
 const log = create_logger('Sources migration')
 
@@ -49,11 +50,12 @@ if (text === STATUS_SOURCE_TEXT) {
 
 create_indexes(tabitha_sources_db)
 
-// Read by the plan, which fully rebuilds an output older than the current schema
-tabitha_sources_db.run(`PRAGMA user_version = ${SOURCES_SCHEMA_VERSION}`)
+// Read by the plan, which fully rebuilds an output of a different schema version
+write_schema_version({ db: tabitha_sources_db, schema: SOURCES_SCHEMA_VERSION })
 
 log.step(`Optimizing ${tabitha_db_name}...`)
 tabitha_sources_db.run('VACUUM')
+finish_output_journal(tabitha_sources_db)
 log.summary()
 
 // idx_sources_verse serves single-verse lookups; idx_sources_reference covers the DISTINCT
