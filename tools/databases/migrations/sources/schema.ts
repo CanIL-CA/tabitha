@@ -1,6 +1,6 @@
 // A source text's database schema. Bump SOURCES_SCHEMA_VERSION with any change here: the plan fully
-// rebuilds a text whose prior output has an older version, since copying forward keeps old tables as they were.
-export const SOURCES_SCHEMA_VERSION = 1
+// rebuilds a text whose prior output has a different version (see ../schema_version.ts).
+export const SOURCES_SCHEMA_VERSION = '1.0.0'
 
 // One row per verse (or the equivalent unit of a non-Bible text). How a reference reads, such as a
 // bridged verse, is a display concern; the data keeps chapter and verse as numbers.

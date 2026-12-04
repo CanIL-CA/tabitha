@@ -11,6 +11,8 @@ import { basename, join } from 'path'
 import { Glob } from 'bun'
 import { stat } from 'fs/promises'
 import { create_logger } from '../log'
+import { TARGETS_SCHEMA_VERSION } from './schema'
+import { finish_output_journal, write_schema_version } from '../schema_version'
 
 const log = create_logger('Targets migration')
 
@@ -78,8 +80,12 @@ for (const tbta_db_name of tbta_db_names) {
 
 create_indexes(targets_db)
 
+// Read by the plan, which fully rebuilds an output of a different schema version
+write_schema_version({ db: targets_db, version: TARGETS_SCHEMA_VERSION })
+
 log.step(`Optimizing ${targets_db_name}...`)
 targets_db.run('VACUUM')
+finish_output_journal(targets_db)
 log.summary()
 
 // NOCASE so the `stem LIKE ?` lookups can use the index (https://www.sqlite.org/optoverview.html#the_like_optimization)

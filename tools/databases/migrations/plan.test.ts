@@ -5,6 +5,8 @@ import { join } from 'path'
 import Database from 'bun:sqlite'
 import { plan_migration } from './plan'
 import { SOURCES_SCHEMA_VERSION } from './sources/schema'
+import { TARGETS_SCHEMA_VERSION } from './targets/schema'
+import { write_schema_version } from './schema_version'
 
 let original_cwd: string
 let temp_dir: string
@@ -27,7 +29,7 @@ function touch(name: string) {
 		return
 	}
 	const output = new Database(join(temp_dir, 'raw', name))
-	output.run(`PRAGMA user_version = ${SOURCES_SCHEMA_VERSION}`)
+	write_schema_version({ db: output, version: name.startsWith('Targets_') ? TARGETS_SCHEMA_VERSION : SOURCES_SCHEMA_VERSION })
 	output.close(true)
 }
 
@@ -143,11 +145,11 @@ describe('plan_migration', () => {
 		}
 	})
 
-	it('fully rebuilds a source text whose prior output has an older schema, even with its export unchanged', async () => {
+	it('fully rebuilds a source text whose prior output has another schema version, even with its export unchanged', async () => {
 		const prior_date = '2026-08-01'
 		touch(`Bible_${prior_date}.tbta.sqlite`)
 		const prior_output = new Database(join(temp_dir, 'raw', `Sources_Bible_${prior_date}.tabitha.sqlite`))
-		prior_output.run(`PRAGMA user_version = ${SOURCES_SCHEMA_VERSION - 1}`)
+		write_schema_version({ db: prior_output, version: '0.9.0' })
 		prior_output.close(true)
 
 		const plan = await plan_migration('2026-08-29')
@@ -157,6 +159,62 @@ describe('plan_migration', () => {
 		expect(bible.previous_output_file).toBeUndefined()
 		expect(bible.migrate_args).toEqual([`raw/Bible_${prior_date}.tbta.sqlite`])
 		expect(bible.output_file).toBe('raw/Sources_Bible_2026-08-29.tabitha.sqlite')
+	})
+
+	it('fully rebuilds an output whose schema version is newer than the code builds', async () => {
+		const prior_date = '2026-08-01'
+		touch(`Bible_${prior_date}.tbta.sqlite`)
+		const prior_output = new Database(join(temp_dir, 'raw', `Sources_Bible_${prior_date}.tabitha.sqlite`))
+		write_schema_version({ db: prior_output, version: '99.0.0' })
+		prior_output.close(true)
+
+		const plan = await plan_migration('2026-08-29')
+
+		const bible = plan.tasks.find(t => t.id === 'Sources_Bible')!
+		expect(bible.changed).toBe(true)
+		expect(bible.previous_output_file).toBeUndefined()
+	})
+
+	it('fully rebuilds an output with no version at all, such as one built before the Version table', async () => {
+		const prior_date = '2026-08-01'
+		touch(`Bible_${prior_date}.tbta.sqlite`)
+		const prior_output = new Database(join(temp_dir, 'raw', `Sources_Bible_${prior_date}.tabitha.sqlite`))
+		prior_output.run('CREATE TABLE Sources (type TEXT)')
+		prior_output.close(true)
+
+		const plan = await plan_migration('2026-08-29')
+
+		const bible = plan.tasks.find(t => t.id === 'Sources_Bible')!
+		expect(bible.changed).toBe(true)
+		expect(bible.previous_output_file).toBeUndefined()
+		expect(bible.reason).toContain('has schema version none')
+	})
+
+	it('fully rebuilds a target-language project whose prior output has another schema version, even with its export unchanged', async () => {
+		const prior_date = '2026-08-01'
+		touch(`English_${prior_date}.tbta.sqlite`)
+		const prior_output = new Database(join(temp_dir, 'raw', `Targets_English_${prior_date}.tabitha.sqlite`))
+		write_schema_version({ db: prior_output, version: '0.9.0' })
+		prior_output.close(true)
+
+		const plan = await plan_migration('2026-08-29')
+
+		const english = plan.tasks.find(t => t.id === 'Targets_English')!
+		expect(english.changed).toBe(true)
+		expect(english.previous_output_file).toBeUndefined()
+		expect(english.migrate_args).toEqual([`raw/English_${prior_date}.tbta.sqlite`])
+	})
+
+	it('keeps a target-language project on its prior output when the schema version matches', async () => {
+		const prior_date = '2026-08-01'
+		touch(`English_${prior_date}.tbta.sqlite`)
+		touch(`Targets_English_${prior_date}.tabitha.sqlite`)
+
+		const plan = await plan_migration('2026-08-29')
+
+		const english = plan.tasks.find(t => t.id === 'Targets_English')!
+		expect(english.changed).toBe(false)
+		expect(english.output_file).toBe(`raw/Targets_English_${prior_date}.tabitha.sqlite`)
 	})
 
 	it('skips a target-language project individually when it has no raw input yet, without failing the run', async () => {

@@ -105,7 +105,7 @@ bun run migrate:sources \
 
 A text's database has no `Features` table: Sources reads the feature definitions from the Ontology ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)).
 
-The tables are `STRICT`, with chapter and verse as `INTEGER` and a `UNIQUE` reference, so a TBTA export with two rows for one reference fails the build, naming it. `migrations/sources/schema.ts` holds the schema and `SOURCES_SCHEMA_VERSION`, which a build writes as the output's `user_version`. Bump it with any schema change: copying a prior output forward keeps its tables as they were, so the plan fully rebuilds every text whose prior output has an older version, whether or not its export changed.
+The tables are `STRICT`, with chapter and verse as `INTEGER` and a `UNIQUE` reference, so a TBTA export with two rows for one reference fails the build, naming it. `migrations/sources/schema.ts` holds the schema and `SOURCES_SCHEMA_VERSION`, which a build writes into the output's `Version` table (`version TEXT`, a semver row like the Ontology's, which survives the SQL dump into D1). Targets project databases do the same with `TARGETS_SCHEMA_VERSION` in `migrations/targets/schema.ts`. Bump it with any schema change: copying a prior output forward keeps its tables as they were, so the plan fully rebuilds every output whose version differs, or is missing, whether or not its export changed. Builds end in `journal_mode = DELETE` so the plan can open outputs read-only.
 
 Verse status (`data/status/`) covers only the Bible, so only `Sources_Bible` gets it. The other texts get an empty `ChapterStatus` table, which the app's status lookups still read. A run fails validation when a text's `Sources` table comes out empty.
 
