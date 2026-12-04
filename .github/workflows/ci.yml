@@ -308,9 +308,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The image lacks both: Setup Workspace unzips Bun, and db:load shells out to sqlite3.
-      - name: Install unzip & sqlite3
-        run: apt-get update && apt-get install -y --no-install-recommends unzip sqlite3
+      # Docker's /etc/hosts also maps localhost to ::1, so vite binds to IPv6 alone and the apps' server-side
+      # calls to each other on 127.0.0.1 are refused. The runner maps localhost to 127.0.0.1 only, so match it.
+      # apt uses Azure's in-region mirror, as the runner does: archive.ubuntu.com can crawl from here.
+      # The image lacks unzip and sqlite3: Setup Workspace unzips Bun, and db:load shells out to sqlite3.
+      - name: Prepare Container
+        run: |
+          sed -E '/^::1/s/[[:space:]]localhost([[:space:]]|$)/\1/' /etc/hosts > /tmp/hosts
+          cat /tmp/hosts > /etc/hosts
+          sed -i -E 's#http://(archive|security)\.ubuntu\.com#http://azure.archive.ubuntu.com#' /etc/apt/sources.list.d/ubuntu.sources
+          apt-get update && apt-get install -y --no-install-recommends unzip sqlite3
 
       - name: Setup Workspace
         uses: ./.github/actions/setup-workspace
@@ -395,9 +402,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # Setup Workspace unzips Bun, and the image lacks unzip.
+      # Setup Workspace unzips Bun, and the image lacks unzip. apt uses Azure's mirror, as in e2e_tests.
       - name: Install unzip
-        run: apt-get update && apt-get install -y --no-install-recommends unzip
+        run: |
+          sed -i -E 's#http://(archive|security)\.ubuntu\.com#http://azure.archive.ubuntu.com#' /etc/apt/sources.list.d/ubuntu.sources
+          apt-get update && apt-get install -y --no-install-recommends unzip
 
       - name: Setup Workspace
         uses: ./.github/actions/setup-workspace
