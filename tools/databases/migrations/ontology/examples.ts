@@ -1,6 +1,6 @@
 import { $ } from 'bun'
 import Database from 'bun:sqlite'
-import { load_examples, UPDATE_OCCURRENCES_SQL } from './exhaustive_examples/load'
+import { load_examples, lookup_rows_sql, type LookupRow, UPDATE_OCCURRENCES_SQL } from './exhaustive_examples/load'
 import { execute_file, export_to_sqlite, parse_target, read_ontology_database_name, to_d1_importable, type OntologyTarget } from './live'
 import { create_logger } from '../log'
 
@@ -47,6 +47,7 @@ export async function rebuild_examples({ target, sources_files, sources_complex_
 	const db_sources = sources_files.map(file => new Database(file, { readonly: true }))
 	const db_sources_complex = new Database(sources_complex_file, { readonly: true })
 	await load_examples({ db_ontology, db_sources, db_sources_complex })
+	const lookup_sql = lookup_rows_sql(db_ontology.query<LookupRow, []>('SELECT type, id, name FROM Reference_Primary_Lookup').all())
 	db_sources.forEach(db => db.close(true))
 	db_sources_complex.close(true)
 
@@ -65,7 +66,7 @@ export async function rebuild_examples({ target, sources_files, sources_complex_
 
 	const dump = await $`sqlite3 --escape off ${sqlite_path} ${'.dump Exhaustive_Examples_next'}`.text()
 	const swap_file = `${work_path}.swap.sql`
-	await Bun.write(swap_file, SWAP_SQL)
+	await Bun.write(swap_file, `${lookup_sql}\n${SWAP_SQL}`)
 
 	// D1 runs one batch at a time per database, so one 90 MB import would leave every query waiting
 	// (and most of them failing) for its whole length; short batches let the app's queries in between.

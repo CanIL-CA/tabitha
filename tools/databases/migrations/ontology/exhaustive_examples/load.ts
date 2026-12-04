@@ -11,11 +11,74 @@ export async function load_examples({ db_ontology, db_sources, db_sources_comple
 	db_sources_complex: Database
 }) {
 	clear_examples_table(db_ontology)
+	register_primaries({ db_ontology, db_sources })
 	await find_exhaustive_occurrences({ db_ontology, db_sources, db_sources_complex })
 	update_occurrences(db_ontology)
 
 	if (is_verbose()) show_examples(db_ontology)
 	show_top_occurrences(db_ontology)
+}
+
+export type LookupRow = {
+	type: string
+	id: number
+	name: string
+}
+
+type SourcePrimary = Pick<LookupRow, 'type'> & { id_primary: string }
+
+/**
+ * The lookup rows the sources need that the Ontology doesn't have yet. Existing rows keep their ids,
+ * which the live Exhaustive_Examples rows refer to; new ones are numbered after the highest id, in the
+ * order the sources list them.
+ */
+export function missing_lookup_rows({ existing, primaries }: {
+	existing: LookupRow[]
+	primaries: SourcePrimary[]
+}): LookupRow[] {
+	const known = new Set(existing.map(({ type, name }) => `${type}|${name}`))
+	let next_id = Math.max(0, ...existing.map(({ id }) => id)) + 1
+
+	const missing: LookupRow[] = []
+	for (const { type, id_primary } of primaries) {
+		const key = `${type}|${id_primary}`
+		if (known.has(key)) continue
+		known.add(key)
+		missing.push({ type, id: next_id++, name: id_primary })
+	}
+	return missing
+}
+
+/** Statements for the live Ontology, safe to run again: a row already there is left alone. */
+export function lookup_rows_sql(rows: LookupRow[]): string {
+	return rows.map(({ type, id, name }) => {
+		const [type_sql, name_sql] = [type, name].map(value => `'${value.replaceAll("'", "''")}'`)
+		return `INSERT INTO Reference_Primary_Lookup (type, id, name) SELECT ${type_sql}, ${id}, ${name_sql} WHERE NOT EXISTS (SELECT 1 FROM Reference_Primary_Lookup WHERE type = ${type_sql} AND name = ${name_sql});`
+	}).join('\n')
+}
+
+/** The lookup rows for every text's primaries (books, sections), adding any the Ontology lacks. Returns the added rows. */
+export function register_primaries({ db_ontology, db_sources }: {
+	db_ontology: Database
+	db_sources: Database[]
+}): LookupRow[] {
+	const existing = db_ontology.query<LookupRow, []>('SELECT type, id, name FROM Reference_Primary_Lookup').all()
+	const primaries = db_sources.flatMap(db => db.query<SourcePrimary, []>(`
+		SELECT type, id_primary
+		FROM Sources
+		WHERE semantic_encoding <> ''
+		GROUP BY type, id_primary
+		ORDER BY MIN(rowid)
+	`).all())
+
+	const added = missing_lookup_rows({ existing, primaries })
+	db_ontology.transaction(() => {
+		for (const { type, id, name } of added) {
+			db_ontology.query('INSERT INTO Reference_Primary_Lookup (type, id, name) VALUES (?, ?, ?)').run(type, id, name)
+		}
+	})()
+	if (added.length > 0) log.info(`Added ${added.length} reference primaries: ${added.map(({ type, name }) => `${type} ${name}`).join(', ')}`)
+	return added
 }
 
 function clear_examples_table(db_ontology: Database) {
