@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { platform } from 'node:os'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { strip_jsonc_comments } from '@tabitha/domain/patterns'
+import { parse_dated_name, sort_by_run, strip_jsonc_comments } from '@tabitha/domain/patterns'
 import { LOCAL_D1_STATE_DIR, LOCAL_PERSIST_PATH, LOCAL_STATE_DIR } from '@tabitha/vite-config/local-state'
 import { resolve_workerd_hashes as resolve_workerd_hashes_impl } from './resolve_workerd_hashes.mjs'
 
@@ -67,13 +67,15 @@ export function read_pinned_snapshots(): Record<string, string> {
 // families that share a first word (Sources_Bible, Sources_GrammarIntroduction) never stand in for each other.
 async function find_latest_snapshot(db_name: string): Promise<string | null> {
 	if (!existsSync(snapshots_dir)) return null
-	const family = db_name.slice(0, db_name.lastIndexOf('_'))
-	const dated_snapshot = new RegExp(`^${RegExp.escape(family)}_\\d{4}-\\d{2}-\\d{2}\\..*\\.sql$`)
+	const family = parse_dated_name(db_name)?.family
+	if (!family) return null
 	const entries = await readdir(snapshots_dir)
-	const matching = entries
-		.filter(f => dated_snapshot.test(f))
-		.sort()
-	return matching.length > 0 ? join(snapshots_dir, matching[matching.length - 1]) : null
+	const snapshots = entries.filter(file => {
+		const parsed = parse_dated_name(file)
+		return parsed?.family === family && parsed.extension?.endsWith('.sql')
+	})
+	const latest = sort_by_run(snapshots).pop()
+	return latest ? join(snapshots_dir, latest) : null
 }
 
 export function read_workerd_hash_cache(): Record<string, string> {
@@ -305,6 +307,16 @@ export async function load_database(target_app: string = 'all') {
 				if (d1.binding && d1.migrations_dir) {
 					console.log(`   🧱 Applying D1 migrations newer than the snapshot: ${relative(root_dir, join(config.app_dir, d1.migrations_dir))}`)
 					apply_pending_migrations({ app_dir: config.app_dir, binding: d1.binding })
+
+					// The migrations only reach the file workerd opens, so copy it back over the
+					// others: a mirror left at the snapshot's schema looks like an outdated load.
+					if (workerd_hash) {
+						const migrated_db_path = join(d1_state_dir, `${workerd_hash}.sqlite`)
+						execFileSync('sqlite3', [migrated_db_path, 'PRAGMA wal_checkpoint(TRUNCATE);'], { stdio: 'ignore' })
+						for (const dest of [target_db, ...alternate_keys.map(key => join(d1_state_dir, `${createHash('sha256').update(key).digest('hex')}.sqlite`))]) {
+							copy_database_safely({ src: migrated_db_path, dest })
+						}
+					}
 				}
 
 				const duration = ((Date.now() - start_time) / 1000).toFixed(2)

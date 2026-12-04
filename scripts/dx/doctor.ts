@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { platform } from 'node:os'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -194,6 +194,33 @@ function get_stale_local_keys({ env_template_content, env_local_content }: {
 		const forced_value = forced_local_value(key)
 		return forced_value === undefined ? !local_vars.has(key) : local_vars.get(key) !== forced_value
 	})
+}
+
+// The tools under tools/ (migrations, DNS, alerts...) read their secrets from their own .env.local,
+// which setup_env.ts doesn't create. Only maintainers who run them need one, so this only warns.
+function check_tool_env_files(): DiagnosticResult[] {
+	const tools_dir = join(process.cwd(), 'tools')
+	const unpopulated = readdirSync(tools_dir)
+		.filter(tool => existsSync(join(tools_dir, tool, '.env')))
+		.flatMap(tool => {
+			const required_keys = get_required_secret_keys(readFileSync(join(tools_dir, tool, '.env'), 'utf-8'))
+			const env_local_path = join(tools_dir, tool, '.env.local')
+			const local_vars = existsSync(env_local_path) ? parse_env_file(readFileSync(env_local_path, 'utf-8')) : new Map<string, string>()
+			const blank_keys = required_keys.filter(key => !local_vars.get(key)?.trim())
+			return blank_keys.length > 0 ? [`${tool} (${blank_keys.join(', ')})`] : []
+		})
+
+	if (unpopulated.length === 0) {
+		return [{ category: 'Environment', name: 'Tool .env.local Secrets', status: 'PASS', message: 'All tools have their secret values' }]
+	}
+
+	return [{
+		category: 'Environment',
+		name: 'Tool .env.local Secrets',
+		status: 'WARN',
+		message: `Missing or blank: ${unpopulated.join('; ')}`,
+		fix: 'Only needed to run that tool (e.g. tools/databases for migrations and r2:push): copy the "# SECRETS" keys from tools/<tool>/.env into tools/<tool>/.env.local and fill them in',
+	}]
 }
 
 export async function check_env_files(app_names?: string[]): Promise<DiagnosticResult[]> {
@@ -431,7 +458,7 @@ async function check_local_databases(): Promise<DiagnosticResult[]> {
 					name: label,
 					status: 'WARN',
 					message: 'No local SQLite database found in .wrangler state',
-					fix: `Run \`bun run db:load\` or \`bun tools/databases/src/load_d1.ts ${app.name}\``,
+					fix: `Run \`bun run db:load:${app.name}\` (or \`bun run db:load\` for every app)`,
 				})
 				continue
 			}
@@ -598,6 +625,7 @@ export async function run_doctor(): Promise<{ all_passed: boolean; fixes: string
 	const results: DiagnosticResult[] = [
 		...await check_runtimes(),
 		...await check_env_files(),
+		...check_tool_env_files(),
 		...await check_ai_gateway_tokens(),
 		...await check_local_databases(),
 		...await check_security_and_cloudflare(),
