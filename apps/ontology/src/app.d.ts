@@ -1,6 +1,7 @@
 /// <reference types="svelte" />
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
-import type { OntologyUser, SaveResult } from '#lib/types.js'
+import type { OntologyUser } from '@tabitha/auth'
+import type { SaveResult } from '#lib/types.js'
 
 declare global {
 	namespace App {
