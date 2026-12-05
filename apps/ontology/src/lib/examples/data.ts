@@ -15,8 +15,8 @@ export async function get_source_data(reference: Reference): Promise<SourceResul
 	return await sources_client.get_source(reference)
 }
 
-export async function get_examples(concept: ConceptKey): Promise<ConceptExample[] | null> {
-	return await ontology_client.get_examples({ concept, source: 'Bible' })
+export async function get_examples({ concept }: { concept: ConceptKey }): Promise<ConceptExample[] | null> {
+	return await ontology_client.get_examples({ concept })
 }
 
 export async function get_target_data(reference: Reference): Promise<TargetTextData | null> {

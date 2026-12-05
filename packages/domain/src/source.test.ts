@@ -167,7 +167,7 @@ describe('list_primary_ids', () => {
 		expect(list_primary_ids('Bible')).toEqual(Object.values(BIBLE_BOOKS))
 		expect(list_primary_ids('GrammarIntroduction')).toEqual([
 			'Nouns', 'Verbs', 'Adjectives', 'Adverbs', 'Adpositions',
-			'Pronouns', 'Noun_Phrases', 'Clauses', 'Discourse', 'Theta_Grids',
+			'Pronouns', 'Noun Phrases', 'Clauses', 'Discourse', 'Theta Grid',
 		])
 	})
 

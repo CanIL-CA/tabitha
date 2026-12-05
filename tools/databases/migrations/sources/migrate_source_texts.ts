@@ -118,6 +118,22 @@ type CleanRow = {
 	notes: string
 }
 
+/**
+ * Names in TBTA's Reference column that differ from our name for that primary in
+ * SOURCE_PRIMARY_IDS_BY_INDEX. TBTA itself never reads the column, so nothing there keeps it consistent.
+ */
+const PREFERRED_PRIMARY_NAMES: Record<string, Record<string, string>> = {
+	GrammarIntroduction: {
+		'NounPhrases': 'Noun Phrases',
+		'Theta Grid Adjustments': 'Theta Grid',
+		'Adjective': 'Adjectives',
+	},
+}
+
+function preferred_primary_name({ type, id_primary }: { type: string, id_primary: string }): string {
+	return PREFERRED_PRIMARY_NAMES[type]?.[id_primary] ?? id_primary
+}
+
 function clean_row({ Source, Reference, Verse, AnalyzedVerse, Notes }: { Source: string, Reference: string, Verse: string, AnalyzedVerse: string, Notes: string }): CleanRow {
 	// Extract Book, Chapter, and Verse out of legacy reference strings -> (e.g. "Daniel 3:9" -> ["Daniel", "3", "9"])
 	const [, id_primary, id_secondary, id_tertiary] = /(.*) (\d+):(\d+)/.exec(Reference) ?? [undefined, '', '0', '0']
@@ -126,7 +142,7 @@ function clean_row({ Source, Reference, Verse, AnalyzedVerse, Notes }: { Source:
 	return {
 		type: Source,
 		reference: Reference,
-		id_primary,
+		id_primary: preferred_primary_name({ type: Source, id_primary }),
 		id_secondary: Number(id_secondary),
 		id_tertiary: Number(id_tertiary),
 		phase_1_encoding: (Verse ?? '').trim(),

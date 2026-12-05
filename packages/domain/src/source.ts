@@ -20,6 +20,12 @@ export function find_source_text(type: string): SourceText | undefined {
 export const DEFAULT_SOURCE_TEXT: SourceText = 'Bible'
 
 /**
+ * The only source text with verse status: the status CSVs (tools/databases/data/status/) cover just
+ * the Bible. Every other text's ChapterStatus table is empty, so its status says nothing about review.
+ */
+export const STATUS_SOURCE_TEXT: SourceText = 'Bible'
+
+/**
  * Map lookup for the source and book of a reference.
  * 
  * ReferenceUtils.cpp CReferenceUtils::GetSourceTextName
@@ -128,10 +134,10 @@ const GRAMMAR_INTRODUCTION_PRIMARY_IDS: SourcePrimaryIds = {
 	4: 'Adverbs',
 	5: 'Adpositions',
 	6: 'Pronouns',
-	7: 'Noun_Phrases',
+	7: 'Noun Phrases',
 	8: 'Clauses',
 	9: 'Discourse',
-	10: 'Theta_Grids',
+	10: 'Theta Grid',
 }
 
 /**

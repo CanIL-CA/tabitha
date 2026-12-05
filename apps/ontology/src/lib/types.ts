@@ -2,7 +2,7 @@ import type { OntologyStatus, ConceptKey, SimplificationHint, Reference, PartOfS
 
 export type DbRowExample = {
 	ref_type: string
-	ref_id_primary: string
+	ref_id_primary: number
 	ref_id_secondary: number
 	ref_id_tertiary: number
 	context_json: string

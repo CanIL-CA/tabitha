@@ -1,4 +1,5 @@
 import type Database from 'bun:sqlite'
+import { primary_id_index, primary_id_name } from '@tabitha/domain/source'
 import { find_word_context, encoding_warnings } from './example_context'
 import { transform_semantic_encoding } from './semantic_encoding'
 import { create_logger, is_verbose } from '../../log'
@@ -17,6 +18,8 @@ export async function load_examples({ db_ontology, db_sources, db_sources_comple
 	if (is_verbose()) show_examples(db_ontology)
 	show_top_occurrences(db_ontology)
 }
+
+type ExampleSourceReference = SourceReference & { ref_id_primary: number }
 
 function clear_examples_table(db_ontology: Database) {
 	log.step(`Clearing Exhaustive_Examples table in ${db_ontology.filename}...`)
@@ -63,17 +66,25 @@ async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources
 
 	log.step('Collecting occurrences...')
 
-	let current_reference: SourceReference = { type: '', id_primary: '', id_secondary: '', id_tertiary: '' }
+	let current_reference: ExampleSourceReference = { type: '', id_primary: '', ref_id_primary: 0, id_secondary: '', id_tertiary: '' }
+	const unknown_primaries = new Set<string>()
 	let current_index = 0
 	for (const { semantic_encoding, type, id_primary, id_secondary, id_tertiary } of all_sources) {
 		current_index++
+
+		const ref_id_primary = primary_id_index({ type, id_primary })
+		if (ref_id_primary === -1) {
+			if (!unknown_primaries.has(`${type} ${id_primary}`)) log.warn(`Skipping ${type} ${id_primary}: it has no id in SOURCE_PRIMARY_IDS_BY_INDEX.`)
+			unknown_primaries.add(`${type} ${id_primary}`)
+			continue
+		}
 
 		if (id_primary !== current_reference.id_primary) {
 			log.finish_progress()
 			log.info(`entering ${id_primary}`)
 		}
 
-		current_reference = { type, id_primary, id_secondary, id_tertiary }
+		current_reference = { type, id_primary, ref_id_primary, id_secondary, id_tertiary }
 
 		// For each word encountered, add the current verse reference to that word's examples
 		const base_contexts = transform_semantic_encoding({ semantic_encoding, complex_concepts: complex_concept_set })
@@ -168,7 +179,7 @@ function concept_key(concept: Concept): string {
 
 function record_occurrences({ db_ontology, reference, contexts }: {
 	db_ontology: Database
-	reference: SourceReference
+	reference: ExampleSourceReference
 	contexts: [Concept, ContextArguments][]
 }) {
 	// doing the insertions in a transaction is much faster
@@ -182,18 +193,16 @@ function record_occurrences({ db_ontology, reference, contexts }: {
 function record_occurrence({ db_ontology, concept, reference, context }: {
 	db_ontology: Database
 	concept: Concept
-	reference: SourceReference
+	reference: ExampleSourceReference
 	context: ContextArguments
 }) {
 	const { stem, sense, part_of_speech } = concept
-	const { type, id_primary, id_secondary, id_tertiary } = reference
+	const { type, ref_id_primary, id_secondary, id_tertiary } = reference
 	// using query() caches the statement, making this faster for bulk inserts
 	db_ontology.query(`
 		INSERT INTO Exhaustive_Examples (concept_stem, concept_sense, concept_part_of_speech, ref_type, ref_id_primary, ref_id_secondary, ref_id_tertiary, context_json)
-		SELECT ?, ?, ?, ?, id, ?, ?, ?
-		FROM Reference_Primary_Lookup
-		WHERE type = ? AND name = ?
-	`).run(stem, sense, part_of_speech, type, id_secondary, id_tertiary, JSON.stringify(context), type, id_primary)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`).run(stem, sense, part_of_speech, type, ref_id_primary, id_secondary, id_tertiary, JSON.stringify(context))
 }
 
 async function update_occurrences(db_ontology: Database) {
@@ -217,19 +226,7 @@ export const UPDATE_OCCURRENCES_SQL = `
 	WHERE Concepts.stem = Examples.stem AND Concepts.sense = Examples.sense AND Concepts.part_of_speech = Examples.part_of_speech
 `
 
-function load_book_map(db_ontology: Database): Map<number, string> {
-	// load book names into a map for easy lookup
-	const books = db_ontology.query<{ id: number, name: string }, []>(`
-		SELECT id, name
-		FROM Reference_Primary_Lookup
-		WHERE type = 'Bible'
-	`).all()
-	return new Map(books.map(book => [book.id, book.name]))
-}
-
 function show_examples(db_ontology: Database) {
-	const books = load_book_map(db_ontology)
-
 	log.verbose('======= Noun Examples =======')
 	// destination role; outer noun & adposition; destination role & adposition
 	show_examples({ concept: { stem: 'Moab', sense: 'A', part_of_speech: 'Noun' }, reference: { type: 'Bible', ref_id_primary: 8, ref_id_secondary: 1, ref_id_tertiary: 1 } })
@@ -303,7 +300,7 @@ function show_examples(db_ontology: Database) {
 			WHERE concept_stem = ? AND concept_sense = ? AND concept_part_of_speech = ? AND ref_id_primary = ? AND ref_id_secondary = ? AND ref_id_tertiary = ?
 		`).all(stem, sense, part_of_speech, ref_id_primary, ref_id_secondary, ref_id_tertiary)
 
-		log.verbose(`––– ${stem}-${sense} in ${books.get(ref_id_primary)} ${ref_id_secondary}:${ref_id_tertiary} –––`)
+		log.verbose(`––– ${stem}-${sense} in ${primary_id_name({ type: 'Bible', index: ref_id_primary })} ${ref_id_secondary}:${ref_id_tertiary} –––`)
 		for (const { context_json } of examples) {
 			log.verbose(context_json)
 		}

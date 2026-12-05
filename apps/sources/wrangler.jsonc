@@ -64,8 +64,8 @@
 		},
 		{
 			"binding": "DB_Sources_GrammarIntroduction",
-			"database_name": "Sources_GrammarIntroduction_2026-12-04",
-			"database_id": "b2c5d751-7d96-417c-b342-d6c8071c1d4f"
+			"database_name": "Sources_GrammarIntroduction_2026-12-04-2",
+			"database_id": "bbec629f-6201-45fd-8c5f-83409ef83ffa"
 		},
 		{
 			"binding": "DB_Sources_CommunityDevelopmentTexts",
@@ -148,8 +148,8 @@
 			},
 			{
 				"binding": "DB_Sources_GrammarIntroduction",
-				"database_name": "Sources_GrammarIntroduction_2026-12-04",
-				"database_id": "b2c5d751-7d96-417c-b342-d6c8071c1d4f"
+				"database_name": "Sources_GrammarIntroduction_2026-12-04-2",
+				"database_id": "bbec629f-6201-45fd-8c5f-83409ef83ffa"
 			},
 			{
 				"binding": "DB_Sources_CommunityDevelopmentTexts",
