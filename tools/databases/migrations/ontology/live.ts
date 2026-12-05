@@ -75,3 +75,12 @@ export async function execute_file({ database_name, file }: {
 }): Promise<void> {
 	await $`bun wrangler d1 execute ${database_name} --file ${file} --remote --yes`
 }
+
+/** Runs one read query against a remote D1 database and returns its rows. */
+export async function query_remote<Row>({ database_name, query }: {
+	database_name: string
+	query: string
+}): Promise<Row[]> {
+	const [result] = await $`bun wrangler d1 execute ${database_name} --remote --json --command ${query}`.quiet().json() as [{ results: Row[] }]
+	return result.results
+}
