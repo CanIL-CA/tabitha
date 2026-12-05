@@ -8,7 +8,8 @@ import { create_logger } from './log'
 import { deploy_to_d1 } from './deploy'
 import { intake } from './intake'
 import { rebuild_examples } from './ontology/examples'
-import { to_d1_importable } from './ontology/live'
+import { read_ontology_database_name, to_d1_importable } from './ontology/live'
+import { import_rules, is_newer_rules_version, read_delivered_rules, read_live_rules, rules_version_label } from './ontology/rules'
 import { old_inputs_message, plan_migration, type TaskFamily, type TaskId } from './plan'
 import { resolve_dated_file } from './resolve_dated_file'
 import { choose_run, find_taken_runs, find_unfinished_runs } from './run'
@@ -25,9 +26,9 @@ const log = create_logger('Orchestrator')
 // not an independently-versioned raw input -- so it's always staged fresh and excluded from the
 // unchanged-content check.
 const DEDUP_EXEMPT = new Set(['Sources_Complex'])
-// A delivered Ontology.sqlite is never staged or used: tbta_utils gets the live backup matching
-// English, since the live Ontology D1 is the source of truth
-// (docs/decisions/0025-ontology-d1-single-source-of-truth.md).
+// A delivered Ontology.sqlite is never staged: tbta_utils gets the live backup matching English, since
+// the live Ontology D1 is the source of truth (docs/decisions/0025-ontology-d1-single-source-of-truth.md).
+// Only its complex concept insertion rules are used, by import_delivered_rules.
 const NOT_STAGED = new Set(['Ontology'])
 const USAGE = 'Usage: bun migrate.ts "<directory or zip containing all necessary TBTA dbs>" YYYY-MM-DD'
 
@@ -78,6 +79,11 @@ try {
 	} else {
 		await stage_tbta_files(dir_w_tbta_dbs)
 		await mark_done({ run, step: 'staging', completed_steps })
+	}
+
+	const delivered_ontology = join(dir_w_tbta_dbs, 'Ontology.sqlite')
+	if (await Bun.file(delivered_ontology).exists()) {
+		await import_delivered_rules(delivered_ontology)
 	}
 
 	// Keyed by family, not task id -- every per-text Sources_<text> task and per-project
@@ -200,6 +206,29 @@ try {
 } catch (error) {
 	log.warn(`Kept the working directory for inspection (TBTA.log, tbta_utils output): ${dir_w_tbta_dbs}`)
 	throw error
+}
+
+// TBTA is still where the shared complex concept insertion rules are edited, so newer ones in a
+// delivered Ontology go into the live D1 (#272). Only the Previews copy here; production takes them
+// by the printed command, once they check out there. Each copy's own rules version says whether it
+// still needs them, so a resumed or repeated run doesn't import twice.
+async function import_delivered_rules(ontology_path: string) {
+	const delivered = read_delivered_rules({ ontology_path })
+	const delivered_label = rules_version_label(delivered.rules_version)
+	const production = await read_live_rules({ database_name: await read_ontology_database_name('production') })
+	if (!is_newer_rules_version({ delivered: delivered.rules_version, live: production.rules_version })) {
+		log.step(`Skipping the complex concept rules import: the delivered rules (version ${delivered_label}) aren't newer than production's (${rules_version_label(production.rules_version)}).`)
+		return
+	}
+
+	const preview = await read_live_rules({ database_name: await read_ontology_database_name('preview') })
+	if (is_newer_rules_version({ delivered: delivered.rules_version, live: preview.rules_version })) {
+		await import_rules({ target: 'preview', ontology_path })
+	} else {
+		log.step(`Skipping the Previews complex concept rules import (it already has version ${rules_version_label(preview.rules_version)}).`)
+	}
+
+	log.warn(`Once the Previews copy checks out, import the complex concept rules (version ${delivered_label}) into production: bun run rules:import production "${source_arg}"`)
 }
 
 async function stage_tbta_files(working_dir: string) {

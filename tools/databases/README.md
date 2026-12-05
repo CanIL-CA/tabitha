@@ -8,7 +8,7 @@ This package contains the TBTA-to-TaBiThA ETL migration engine, reference datase
 
 | Database | Primary App | Description |
 | :--- | :--- | :--- |
-| **Ontology** | `apps/ontology` | Concepts, stems, glosses, grammatical categories, complexity hints, pending changes, and feature definitions ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)). The live D1 is the source of truth; this pipeline only rebuilds its examples ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)) |
+| **Ontology** | `apps/ontology` | Concepts, stems, glosses, grammatical categories, complexity hints, pending changes, and feature definitions ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)). The live D1 is the source of truth; this pipeline only rebuilds its examples and imports TBTA's complex concept rules ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)) |
 | **Sources** | `apps/sources` | One database per source text (`Sources_<text>`, per `SOURCE_TEXTS`: Bible, GrammarIntroduction, CommunityDevelopmentTexts), each with its verse records and semantic encodings ([ADR 0028](../../docs/decisions/0028-per-text-sources-databases.md)) |
 | **Targets** | `apps/targets` | Target language grammars, lexical entries, translation texts, and inflectional forms |
 | **Auth** | `apps/ontology` | User profiles, permissions, and OAuth credentials |
@@ -117,7 +117,7 @@ To add a source text: add it to `SOURCE_TEXTS`, add its `DB_Sources_<text>` bind
 
 #### Ontology Examples
 
-The Ontology isn't migrated: the live D1 is the source of truth, and its schema changes are D1 migrations in `apps/ontology/migrations/ontology/`. Only its exhaustive concept examples (`Exhaustive_Examples`, and `Concepts.occurrences`) come from this pipeline, because they're built from Sources. `examples:rebuild` exports the target database, rebuilds the examples locally from every source text's migrated database and the Sources_Complex export, loads them beside the live table and swaps them in:
+The Ontology isn't migrated: the live D1 is the source of truth, and its schema changes are D1 migrations in `apps/ontology/migrations/ontology/`. Only its exhaustive concept examples (`Exhaustive_Examples`, and `Concepts.occurrences`) come from this pipeline, because they're built from Sources, and so do TBTA's complex concept rules (below). `examples:rebuild` exports the target database, rebuilds the examples locally from every source text's migrated database and the Sources_Complex export, loads them beside the live table and swaps them in:
 
 ```bash
 cd tools/databases
@@ -141,6 +141,17 @@ bun run features:ontology <tbta>/TbtaLib/embed/target_features_source.json \
 ```
 
 `0002_add_features.sql` creates the table. A later update to the definitions goes in a new migration, so the generator would first need to write `DELETE FROM Features` in place of the `CREATE TABLE`.
+
+#### Ontology Complex Concept Rules
+
+The shared complex concept insertion rules (`Rules_ComplexConcepts`, versioned by `Properties.ComplexConceptInsertionRulesVersion`) are still edited in TBTA, so they're the one part of a delivered Ontology that reaches the live D1 ([#272](https://github.com/CanIL-CA/tabitha/issues/272)). `rules:import` replaces every rule and the rules version, and bumps the Ontology's patch version, which tells TBTA's updater there's an update. It refuses to write unless the delivered rules version is newer than the live one and the table has the same columns. Pass the delivery (a directory or zip, as for `migrate`) or the Ontology file itself:
+
+```bash
+cd tools/databases
+bun run rules:import <production|preview> "<delivery directory, zip, or Ontology .sqlite>"
+```
+
+When a delivery holds an Ontology with newer rules, `migrate` imports them into the Previews copy and prints the command for production.
 
 #### Previews Ontology Copy
 
