@@ -1,5 +1,5 @@
 import { readdir } from 'node:fs/promises'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { platform } from 'node:os'
@@ -14,6 +14,7 @@ const root_dir = resolve(script_dir, '../..')
 const snapshots_dir = join(root_dir, 'tools/databases/snapshots')
 const manifest_path = join(root_dir, 'tools/databases/manifest.json')
 const workerd_hash_cache_path = join(root_dir, 'tools/databases/.d1-workerd-hash-cache.json')
+const LISTED_MIGRATIONS_LIMIT = 5
 
 export type D1DatabaseEntry = {
 	binding?: string
@@ -129,12 +130,39 @@ function build_from_migrations({ app_dir, binding, database_files }: {
 }
 
 // stdin is closed so wrangler applies without asking. A snapshot exported from production carries
-// its d1_migrations table, so only migrations newer than the snapshot run.
+// its d1_migrations table, so only migrations newer than the snapshot run. Wrangler's tables are
+// shown only when it fails; db_load prints its own one-line summary instead.
 function apply_pending_migrations({ app_dir, binding }: {
 	app_dir: string
 	binding: string
 }) {
-	execFileSync('bun', ['x', 'wrangler', 'd1', 'migrations', 'apply', binding, '--local', '--persist-to', LOCAL_STATE_DIR], { cwd: app_dir, stdio: ['ignore', 'inherit', 'inherit'] })
+	try {
+		execFileSync('bun', ['x', 'wrangler', 'd1', 'migrations', 'apply', binding, '--local', '--persist-to', LOCAL_STATE_DIR], { cwd: app_dir, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] })
+	} catch (err) {
+		const { stdout, stderr } = err as { stdout?: string, stderr?: string }
+		if (stdout) process.stdout.write(stdout)
+		if (stderr) process.stderr.write(stderr)
+		throw new Error(`wrangler d1 migrations apply ${binding} failed (output above)`, { cause: err })
+	}
+}
+
+// Wrangler applies every .sql file in the folder, in name order.
+function list_migration_files({ migrations_dir }: { migrations_dir: string }): string[] {
+	if (!existsSync(migrations_dir)) return []
+	return readdirSync(migrations_dir).filter(file => file.endsWith('.sql')).sort()
+}
+
+function list_applied_migrations({ db_file }: { db_file: string }): Set<string> {
+	const has_table = execFileSync('sqlite3', [db_file, "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='d1_migrations';"], { encoding: 'utf-8' }).trim() === '1'
+	if (!has_table) return new Set()
+	const names = execFileSync('sqlite3', [db_file, 'SELECT name FROM d1_migrations;'], { encoding: 'utf-8' })
+	return new Set(names.split('\n').map(name => name.trim()).filter(Boolean))
+}
+
+function describe_migrations({ files }: { files: string[] }): string {
+	const noun = files.length === 1 ? 'migration' : 'migrations'
+	if (files.length > LISTED_MIGRATIONS_LIMIT) return `${files.length} D1 ${noun}`
+	return `${files.length} D1 ${noun}: ${files.map(file => file.replace(/\.sql$/, '')).join(', ')}`
 }
 
 // Every file Miniflare might open for a database: the hash of its id, the alternate hashes db_load
@@ -231,7 +259,8 @@ export async function load_database(target_app: string = 'all') {
 			const pinned_snapshot = d1.binding ? pinned_snapshots[d1.binding] : undefined
 
 			if (d1.binding && d1.migrations_dir && !pinned_snapshot) {
-				console.log(`   🧱 Building from D1 migrations: ${relative(root_dir, join(config.app_dir, d1.migrations_dir))}`)
+				const migrations_dir = join(config.app_dir, d1.migrations_dir)
+				console.log(`   🧱 Building from ${describe_migrations({ files: list_migration_files({ migrations_dir }) })}`)
 				try {
 					build_from_migrations({
 						app_dir: config.app_dir,
@@ -305,7 +334,9 @@ export async function load_database(target_app: string = 'all') {
 				}
 
 				if (d1.binding && d1.migrations_dir) {
-					console.log(`   🧱 Applying D1 migrations newer than the snapshot: ${relative(root_dir, join(config.app_dir, d1.migrations_dir))}`)
+					const applied = list_applied_migrations({ db_file: target_db })
+					const pending = list_migration_files({ migrations_dir: join(config.app_dir, d1.migrations_dir) }).filter(file => !applied.has(file))
+					console.log(pending.length === 0 ? '   🧱 D1 migrations up to date' : `   🧱 Applying ${describe_migrations({ files: pending })} (newer than the snapshot)`)
 					apply_pending_migrations({ app_dir: config.app_dir, binding: d1.binding })
 
 					// The migrations only reach the file workerd opens, so copy it back over the
