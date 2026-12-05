@@ -59,18 +59,18 @@
 		// "Sources_<text>_<date>" database and repoints its binding here and under "previews".
 		{
 			"binding": "DB_Sources_Bible",
-			"database_name": "Sources_Bible_2026-12-04",
-			"database_id": "e224eb8f-21b5-4781-9c1c-097d59769c95"
+			"database_name": "Sources_Bible_2026-12-05-2",
+			"database_id": "1a9f6a1d-fcf4-4eb1-b701-dd426af0f5b4"
 		},
 		{
 			"binding": "DB_Sources_GrammarIntroduction",
-			"database_name": "Sources_GrammarIntroduction_2026-12-04-2",
-			"database_id": "bbec629f-6201-45fd-8c5f-83409ef83ffa"
+			"database_name": "Sources_GrammarIntroduction_2026-12-05-2",
+			"database_id": "1dcc8a3f-1130-458f-9d97-6961e7c69853"
 		},
 		{
 			"binding": "DB_Sources_CommunityDevelopmentTexts",
-			"database_name": "Sources_CommunityDevelopmentTexts_2026-12-04",
-			"database_id": "0dce32dc-36db-4885-ad83-f26e2fbf0802"
+			"database_name": "Sources_CommunityDevelopmentTexts_2026-12-05-2",
+			"database_id": "5d346839-b01a-4adf-89ef-cc742dd9f361"
 		},
 		{
 			"binding": "DB_Auth",
@@ -143,18 +143,18 @@
 		"d1_databases": [
 			{
 				"binding": "DB_Sources_Bible",
-				"database_name": "Sources_Bible_2026-12-04",
-				"database_id": "e224eb8f-21b5-4781-9c1c-097d59769c95"
+				"database_name": "Sources_Bible_2026-12-05-2",
+				"database_id": "1a9f6a1d-fcf4-4eb1-b701-dd426af0f5b4"
 			},
 			{
 				"binding": "DB_Sources_GrammarIntroduction",
-				"database_name": "Sources_GrammarIntroduction_2026-12-04-2",
-				"database_id": "bbec629f-6201-45fd-8c5f-83409ef83ffa"
+				"database_name": "Sources_GrammarIntroduction_2026-12-05-2",
+				"database_id": "1dcc8a3f-1130-458f-9d97-6961e7c69853"
 			},
 			{
 				"binding": "DB_Sources_CommunityDevelopmentTexts",
-				"database_name": "Sources_CommunityDevelopmentTexts_2026-12-04",
-				"database_id": "0dce32dc-36db-4885-ad83-f26e2fbf0802"
+				"database_name": "Sources_CommunityDevelopmentTexts_2026-12-05-2",
+				"database_id": "5d346839-b01a-4adf-89ef-cc742dd9f361"
 			},
 			// Shared with production, as ontology's Previews do: a Preview sign-in writes its Better Auth
 			// user and session rows there.
