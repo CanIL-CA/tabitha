@@ -35,14 +35,14 @@ describe('to_sources_complex', () => {
 		const generated = new Database(bulk_generated)
 		generated.run("CREATE TABLE Verses ('type', 'id_primary', 'id_secondary', 'id_tertiary', 'verse_text')")
 		generated.run("INSERT INTO Verses VALUES ('Bible', 'Romans', 10, 2, '~\\wd ~\\tg A-1BN.....~\\lu loyal~\\z1 loyal')")
-		generated.close()
+		generated.close(true)
 		const sources_complex = join(dir, 'Sources_Complex.sqlite')
 
 		to_sources_complex({ bulk_generated, sources_complex })
 
 		const db = new Database(sources_complex, { readonly: true })
 		const rows = db.query('SELECT * FROM Sources').all()
-		db.close()
+		db.close(true)
 		expect(rows).toEqual([{
 			type: 'Bible',
 			id_primary: 'Romans',

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { browser_engine } from '#lib/generation/browser_engine.svelte.js'
+	import { generate_on_server, type GenerationResult } from '#lib/generation/generate_on_server.js'
 	import type { VerseGeneration } from '#lib/generation/verse_generation.js'
 	import Icon from '@iconify/svelte'
 	import { audience_number, AUDIENCES_BY_PROJECT } from '@tabitha/domain/target'
@@ -9,7 +10,6 @@
 	const RUN_ON_LABELS = { server: 'Server', browser: 'This browser' } as const
 
 	type RunOn = keyof typeof RUN_ON_LABELS
-	type GenerationResult = { text?: string, error?: string }
 
 	let audience = $state(1)
 	let run_on = $state<RunOn>('server')
@@ -24,22 +24,6 @@
 		if (run_on === 'browser') browser_engine.load()
 	}
 
-	async function generate_on_server(): Promise<GenerationResult> {
-		try {
-			const response = await fetch(generate_url, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ audience }),
-			})
-			const result = await response.json().catch(() => ({})) as { text?: string, error?: string, message?: string }
-			if (response.ok && result.text) return { text: result.text }
-			return { error: result.error ?? result.message ?? `Generation failed (${response.status}).` }
-		}
-		catch {
-			return { error: 'Generation failed. Check your connection and try again.' }
-		}
-	}
-
 	async function generate_in_browser(): Promise<GenerationResult> {
 		if ('error' in generation) return { error: generation.error }
 		return await browser_engine.generate({ job: generation.job, audience })
@@ -50,7 +34,7 @@
 		text = ''
 		error_message = ''
 		const started = performance.now()
-		const result = run_on === 'server' ? await generate_on_server() : await generate_in_browser()
+		const result = run_on === 'server' ? await generate_on_server({ generate_url, audience }) : await generate_in_browser()
 		text = result.text ?? ''
 		error_message = result.text ? '' : result.error ?? 'The engine produced no text.'
 		result_caption = `${RUN_ON_LABELS[run_on]} · ${Math.round(performance.now() - started)} ms`

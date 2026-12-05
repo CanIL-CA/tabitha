@@ -1,5 +1,6 @@
-import { $, Glob } from 'bun'
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { $ } from 'bun'
+import { existsSync } from 'node:fs'
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { vitest_workspaces, type WorkspaceManifest } from './coverage_summary'
@@ -15,9 +16,13 @@ async function read_json<T>(path: string): Promise<T> {
 
 export async function read_manifests(): Promise<WorkspaceManifest[]> {
 	const manifests: WorkspaceManifest[] = []
-	for (const path of new Glob('{apps,packages}/*/package.json').scanSync({ cwd: root_dir })) {
-		const { scripts } = await read_json<{ scripts?: Record<string, string> }>(join(root_dir, path))
-		manifests.push({ dir: path.replace(/\/package\.json$/, ''), scripts })
+	for (const group of ['apps', 'packages']) {
+		for (const workspace of await readdir(join(root_dir, group))) {
+			const manifest_path = join(root_dir, group, workspace, 'package.json')
+			if (!existsSync(manifest_path)) continue
+			const { scripts } = await read_json<{ scripts?: Record<string, string> }>(manifest_path)
+			manifests.push({ dir: `${group}/${workspace}`, scripts })
+		}
 	}
 	return manifests
 }

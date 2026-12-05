@@ -367,7 +367,7 @@ async function run_tbta_utils(working_dir: string) {
 		try {
 			return new Set(db.query<{ book: string }, []>('SELECT DISTINCT id_primary AS book FROM Sources').all().map(row => row.book))
 		} finally {
-			db.close()
+			db.close(true)
 		}
 	}
 
