@@ -3,7 +3,7 @@
 import type { GenerationJob } from '#lib/generation/verse_generation.js'
 
 export type EngineRequest =
-	| { kind: 'load' }
+	| { kind: 'load', priority: RequestPriority }
 	| { kind: 'generate', id: number, job: GenerationJob, audience: number }
 
 export type EngineResponse =
@@ -24,12 +24,13 @@ class BrowserEngine {
 	#pending = new Map<number, (result: BrowserGeneration) => void>()
 	#next_id = 0
 
-	load() {
+	// A low priority suits a background download that nobody is waiting for yet.
+	load({ priority = 'auto' }: { priority?: RequestPriority } = {}) {
 		if (this.status === 'loading' || this.status === 'ready') return
 		this.status = 'loading'
 		this.load_error = ''
 		this.#worker ??= this.#start_worker()
-		this.#send({ kind: 'load' })
+		this.#send({ kind: 'load', priority })
 	}
 
 	generate({ job, audience }: { job: GenerationJob, audience: number }) {

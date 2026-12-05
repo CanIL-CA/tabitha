@@ -3,6 +3,9 @@
 	"name": "generator",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-11-23",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
 	// Called by the other apps through a service binding, never from a browser.
 	"workers_dev": false,
 	// PORTS.generator in @tabitha/vite-config/ports. Sources' binding finds it through wrangler's

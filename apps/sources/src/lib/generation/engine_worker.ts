@@ -18,8 +18,8 @@ const worker_scope = self as unknown as {
 const engine_log: string[] = []
 let engine_ready: Promise<EngineModule> | undefined
 
-async function download_gzipped({ name }: { name: string }) {
-	const response = await fetch(`${FILES_PATH}/${name}.gz`)
+async function download_gzipped({ name, priority }: { name: string, priority: RequestPriority }) {
+	const response = await fetch(`${FILES_PATH}/${name}.gz`, { priority })
 	if (!response.ok || !response.body) {
 		const { error } = await response.json().catch(() => ({})) as { error?: string }
 		throw new Error(error ?? `Downloading ${name} failed (${response.status})`)
@@ -28,13 +28,13 @@ async function download_gzipped({ name }: { name: string }) {
 	return new Uint8Array(await new Response(unzipped).arrayBuffer())
 }
 
-async function start_engine() {
+async function start_engine({ priority }: { priority: RequestPriority }) {
 	const engine_script = import(/* @vite-ignore */ new URL(`${FILES_PATH}/tbta.js`, self.location.origin).href) as Promise<{ default: CreateEngine }>
 	// A failed download carries the server's reason; a failed import doesn't, so report the download's.
 	const [wasm_bytes, ontology, language] = await Promise.all([
-		download_gzipped({ name: 'tbta.wasm' }),
-		download_gzipped({ name: 'Ontology.sqlite' }),
-		download_gzipped({ name: `${LANGUAGE}.sqlite` }),
+		download_gzipped({ name: 'tbta.wasm', priority }),
+		download_gzipped({ name: 'Ontology.sqlite', priority }),
+		download_gzipped({ name: `${LANGUAGE}.sqlite`, priority }),
 	]).catch(async (failure: unknown) => {
 		await engine_script.catch(() => undefined)
 		throw failure
@@ -52,10 +52,10 @@ async function start_engine() {
 	return engine
 }
 
-async function load() {
+async function load({ priority }: { priority: RequestPriority }) {
 	const started = performance.now()
 	try {
-		engine_ready ??= start_engine()
+		engine_ready ??= start_engine({ priority })
 		await engine_ready
 		worker_scope.postMessage({ kind: 'ready', load_ms: Math.round(performance.now() - started) })
 	}
@@ -79,6 +79,6 @@ async function generate({ id, job, audience }: { id: number, job: GenerationJob,
 
 worker_scope.addEventListener('message', event => {
 	const request = event.data
-	if (request.kind === 'load') void load()
+	if (request.kind === 'load') void load(request)
 	else void generate(request)
 })
