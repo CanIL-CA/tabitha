@@ -4,6 +4,7 @@
 	import ScoreSheet from '#lib/ScoreSheet.svelte'
 	import { ResponseSaver } from '#lib/response_saver.svelte.js'
 	import { empty_response, is_answered, MAX_NAME_LENGTH, resume_index } from '#lib/responses.js'
+	import { save_reviewer_name } from '#lib/reviewer_name.js'
 	import type { ReviewResponse } from '#lib/types.js'
 
 	let { data } = $props()
@@ -27,16 +28,12 @@
 
 	async function save_name(event: SubmitEvent) {
 		event.preventDefault()
-		const result = await fetch(`/r/${survey_id}/name`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ name: name_draft }),
-		})
-		if (!result.ok) {
-			name_problem = ((await result.json().catch(() => null)) as { message?: string } | null)?.message ?? "That didn't save. Try again."
+		const result = await save_reviewer_name({ survey_id, name: name_draft })
+		if ('problem' in result) {
+			name_problem = result.problem
 			return
 		}
-		saved_name = ((await result.json()) as { name: string }).name
+		saved_name = result.name
 		name_draft = saved_name
 		name_problem = ''
 	}

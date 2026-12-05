@@ -17,7 +17,7 @@ function make_language_db({ version }: { version?: string }): string {
 	const db = new Database(db_path)
 	db.run('CREATE TABLE OntologyVersion (ID INTEGER, Version TEXT)')
 	if (version) db.run('INSERT INTO OntologyVersion VALUES (1, ?)', [version])
-	db.close()
+	db.close(true)
 	return db_path
 }
 

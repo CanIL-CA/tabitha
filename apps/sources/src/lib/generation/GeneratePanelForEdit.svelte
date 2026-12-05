@@ -144,9 +144,9 @@
 										<label class="label justify-start gap-2">
 											<input
 												type="checkbox"
-												class="checkbox checkbox-sm checkbox-primary"
 												checked={generate_settings.audiences.includes(number)}
 												onchange={() => toggle_audience(number)}
+												class="checkbox checkbox-sm checkbox-primary"
 											/>
 											<span class="label-text">{number} · {name}</span>
 										</label>

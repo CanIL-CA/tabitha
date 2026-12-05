@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { page } from '$app/state'
+	import { format_count } from '#lib/format.js'
 	import { SOURCE_TEXT_NAMES, type SourceText } from '@tabitha/domain/source'
 	import type { SourceCount } from './filters'
 
@@ -20,7 +22,7 @@
 		class="select text-base-content"
 	>
 		{#each source_counts as { source, count }}
-			<option value={source}>{SOURCE_TEXT_NAMES[source]} ({count.toLocaleString()})</option>
+			<option value={source}>{SOURCE_TEXT_NAMES[source]} ({format_count({ count, locale: page.data.locale })})</option>
 		{/each}
 	</select>
 </fieldset>
