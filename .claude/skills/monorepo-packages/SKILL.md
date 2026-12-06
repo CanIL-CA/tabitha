@@ -26,7 +26,7 @@ Guidelines for architecting shared packages and adhering to coding standards acr
 | **`@tabitha/rate-limit`** | Workers-native rate limiting for public read APIs (`enforce_rate_limit`, a SvelteKit handle). |
 | **`@tabitha/usage`** | Anonymous feature-usage events written to Workers Analytics Engine (`record_usage_event`). |
 | **`@tabitha/vite-config`** | Centralized Vite, SvelteKit, Vitest, and Playwright configuration generators. |
-| **`@tabitha/eslint-config`** | Standardized ESLint 9 flat configuration. |
+| **`@tabitha/eslint-config`** | Standardized ESLint flat configuration. |
 | **`@tabitha/tsconfig`** | Base TypeScript compiler configurations (`base.json`, `svelte.json`). |
 | **`@tabitha/auth`** | `DB_Auth`'s schema (D1 migrations in `migrations/`), the Better Auth configuration (`create_auth`), and the per-app permission lookup (`get_user_permissions`). ADR 0027. |
 | **`@tabitha/d1`** | `with_timeout` wrapper for D1 bindings and sessions, so a stuck query fails instead of hanging the request, and a read that fails with a transient error is retried. |

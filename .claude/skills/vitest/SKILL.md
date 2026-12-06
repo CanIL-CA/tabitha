@@ -82,5 +82,5 @@ When testing Svelte 5 rune modules (`.svelte.ts` / `.svelte.js`):
 
 - **Mock history resets before every test** (`clearMocks` defaults to `true`). Don't assert on calls made in an earlier test, and don't add `vi.clearAllMocks()` to `beforeEach`. Implementations set with `mockReturnValue`/`mockResolvedValue` persist across tests; reset them per test when it matters.
 - **Hoisted calls stay at module top level.** `vi.mock`, `vi.unmock` and `vi.hoisted` throw if nested inside a function or `describe`.
-- **Always `await` async assertions.** An unawaited `expect(...).resolves`/`.rejects` now fails the test.
+- **Always `await` async assertions.** An unawaited `expect(...).resolves`/`.rejects` fails the test.
 - **`vi.mock` factories return named exports explicitly** (`{ default: ..., named: ... }`), not a bare default value.
