@@ -367,8 +367,10 @@ jobs:
           echo "=== ⚠️ Playwright E2E Failure Storage State ==="
           find .wrangler -name "*.sqlite" -exec ls -lh {} + 2>/dev/null || true
 
+      # Failures only: the D1 state alone is ~50 MB on every run, and artifacts count against the org's
+      # shared Actions storage quota.
       - name: Upload Playwright Test Artifacts
-        if: always()
+        if: steps.e2e.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
@@ -376,8 +378,6 @@ jobs:
             apps/*/playwright-report/
             apps/*/test-results/
             .wrangler/state/v3/d1/miniflare-D1DatabaseObject/
-          # These paths are diagnostic-only (Playwright's report/test-results dirs, D1 state) --
-          # a passing run has nothing to upload, which is expected, not a problem to warn about.
           if-no-files-found: ignore
           retention-days: 7
 
