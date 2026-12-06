@@ -14,7 +14,7 @@ Use the built-in `GITHUB_TOKEN` and grant exactly what a job needs. Don't reach 
 - Every workflow declares a top-level `permissions:` block, normally just `contents: read`.
 - A job that needs more declares its own `permissions:`. A job-level block **replaces** the top-level one rather than adding to it, so restate `contents: read` if the job also checks out code.
 - Commenting on a PR needs `pull-requests: write`. `actions/github-script` uses `GITHUB_TOKEN` by default, so omit `github-token:`.
-- The org's "Workflow permissions: read" setting (in both `presciencelabs` and `CanIL-CA`) is only the **default** for workflows that don't declare permissions. A `permissions:` key can raise it.
+- The `CanIL-CA` org's "Workflow permissions: read" setting is only the **default** for workflows that don't declare permissions. A `permissions:` key can raise it.
 
 A PAT or App token is only justified for what `GITHUB_TOKEN` can't do:
 
