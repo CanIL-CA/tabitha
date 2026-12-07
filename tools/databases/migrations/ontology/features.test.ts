@@ -1,5 +1,6 @@
 import { Database } from 'bun:sqlite'
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { feature_rows, features_migration_sql, type FeatureRow, type TbtaFeature } from './features'
 
 function tbta_feature({ category = 1, name, values, examples = null }: {
@@ -77,29 +78,33 @@ describe('feature_rows', () => {
 })
 
 describe('features_migration_sql', () => {
-	function apply_migration({ rows, version }: {
+	const ADD_FEATURES_MIGRATION = new URL('../../../../apps/ontology/migrations/ontology/0002_add_features.sql', import.meta.url)
+
+	// The Ontology as the migration finds it: Features already filled by 0002, at a version concept approvals have moved on
+	function apply_migration({ rows }: {
 		rows: FeatureRow[]
-		version: string
 	}): Database {
 		const db = new Database(':memory:')
-		db.run("CREATE TABLE Version (version TEXT); INSERT INTO Version VALUES ('4.0.3')")
-		db.run(features_migration_sql({ rows, source: "TBTA's test fixture", version }))
+		db.run('CREATE TABLE Version (version TEXT); INSERT INTO Version VALUES (NULL)')
+		db.run(readFileSync(ADD_FEATURES_MIGRATION, 'utf-8'))
+		db.run("UPDATE Version SET version = '4.3.1'")
+		db.run(features_migration_sql({ rows, source: "TBTA's test fixture" }))
 		return db
 	}
 
-	test('creates Features with every row, in order, and sets the version', () => {
+	test("replaces every row, in order, and bumps the live version's patch", () => {
 		const rows = feature_rows({ tbta_features: [tbta_feature({ name: 'Number', values: 'Singular/S|Plural/P|', examples: 'one book|' })] })
 
-		const db = apply_migration({ rows, version: '4.1.0' })
+		const db = apply_migration({ rows })
 
 		expect(db.query('SELECT category, feature, position, code, value, example FROM Features ORDER BY rowid').all()).toEqual(rows)
-		expect(db.query('SELECT version FROM Version').get()).toEqual({ version: '4.1.0' })
+		expect(db.query('SELECT version FROM Version').get()).toEqual({ version: '4.3.2' })
 	})
 
 	test('keeps apostrophes in text', () => {
 		const rows = feature_rows({ tbta_features: [tbta_feature({ name: 'Rhetorical Question', values: "Expects 'Yes'/Y|", examples: "Matt. 7:22 'Lord, didn't we prophesy?'|" })] })
 
-		const db = apply_migration({ rows, version: '4.1.0' })
+		const db = apply_migration({ rows })
 
 		expect(db.query('SELECT value, example FROM Features').get()).toEqual({ value: "Expects 'Yes'", example: "Matt. 7:22 'Lord, didn't we prophesy?'" })
 	})
@@ -107,6 +112,6 @@ describe('features_migration_sql', () => {
 	test('rejects two rows for the same code of a feature', () => {
 		const rows = feature_rows({ tbta_features: [tbta_feature({ name: 'Number', values: 'Singular/S|Also singular/S|' })] })
 
-		expect(() => apply_migration({ rows, version: '4.1.0' })).toThrow('UNIQUE constraint failed')
+		expect(() => apply_migration({ rows })).toThrow('UNIQUE constraint failed')
 	})
 })
