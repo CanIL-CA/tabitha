@@ -140,7 +140,7 @@ bun run features:ontology <tbta>/TbtaLib/embed/target_features_source.json \
   ../../apps/ontology/migrations/ontology/<next number>_update_features.sql
 ```
 
-Then apply it as any other Ontology migration ([apps/ontology/migrations/ontology/README.md](../../apps/ontology/migrations/ontology/README.md)). The patch bump is worked out from the live version when the migration runs, so a concept approved meanwhile isn't overwritten, and it tells TBTA's "Check for Updates" there's a new Ontology.
+Then apply it as any other Ontology migration ([apps/ontology/migrations/ontology/README.md](../../apps/ontology/migrations/ontology/README.md)). The patch bump is worked out from the live version when the migration runs, so a concept approved meanwhile isn't overwritten, and it tells TBTA's "Check for Updates" there's a new Ontology, though TBTA still takes its feature definitions from its own embedded JSON.
 
 #### Ontology Complex Concept Rules
 
