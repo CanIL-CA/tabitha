@@ -217,7 +217,7 @@ async function import_delivered_rules(ontology_path: string) {
 	const delivered_label = rules_version_label(delivered.rules_version)
 	const production = await read_live_rules({ database_name: await read_ontology_database_name('production') })
 	if (!is_newer_rules_version({ delivered: delivered.rules_version, live: production.rules_version })) {
-		log.step(`Skipping the complex concept rules import: the delivered rules (version ${delivered_label}) aren't newer than production's (${rules_version_label(production.rules_version)}).`)
+		log.step(`Skipping the complex concept rules import: the delivered rules (version ${delivered_label}) aren't newer than production's (${rules_version_label(production.rules_version)}). If this delivery has new rules, TBTA needs to bump their version before they can be imported.`)
 		return
 	}
 

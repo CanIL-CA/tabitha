@@ -153,6 +153,8 @@ bun run rules:import <production|preview> "<delivery directory, zip, or Ontology
 
 When a delivery holds an Ontology with newer rules, `migrate` imports them into the Previews copy and prints the command for production.
 
+A delivery should include an Ontology only when TBTA has new rules, copied into it from the English project under a new rules version. Nothing else in a delivered Ontology is read: `tbta_utils` uses the live backup that matches English, and its concepts are ignored. If the rules changed but their version didn't, `migrate` skips them, so ask for a delivery with the version bumped rather than importing by hand.
+
 #### Previews Ontology Copy
 
 Ontology's per-PR Previews write to their own copy of `DB_Ontology`. `refresh:preview` resets it to production's data, keeping its name and id. Run it after applying a migration to production, or before testing a write-heavy PR; it discards anything written on Previews since the last refresh:
