@@ -260,5 +260,29 @@ describe('simplify_encoding', () => {
 			expect(result[0].children![0].category).toBe('Noun')
 			expect(result[1].children![0].category).toBe('Verb')
 		})
+
+		// Malachi 1:2 and James 2:23 carry a stray `. }` after a clause has already closed
+		it('skips a closing bracket that has no open entity', () => {
+			const entities = [
+				entity({ category: 'Clause', value: '{' }),
+				entity({ category: 'Conjunction', value: 'but' }),
+				entity({ category: 'Noun', value: 'Yahweh', concept: { stem: 'Yahweh', sense: 'A', part_of_speech: 'Noun' } }),
+				entity({ category: 'Verb', value: 'love', concept: { stem: 'love', sense: 'A', part_of_speech: 'Verb' } }),
+				entity({ category: 'Noun', value: 'Jacob', concept: { stem: 'Jacob', sense: 'A', part_of_speech: 'Noun' } }),
+				entity({ category: 'period', value: '.' }),
+				entity({ category: '', value: '}' }),
+				entity({ category: 'period', value: '.' }),
+				entity({ category: '', value: '}' }),
+				entity({ category: 'Clause', value: '{' }),
+				entity({ category: 'Conjunction', value: 'and' }),
+				entity({ category: 'Verb', value: 'choose', concept: { stem: 'choose', sense: 'A', part_of_speech: 'Verb' } }),
+				entity({ category: '', value: '}' }),
+			]
+
+			const result = simplify_encoding(entities)
+			expect(result).toHaveLength(2)
+			expect(result[0].children!.map(child => child.concept ?? child.category)).toEqual(['Conjunction', 'Yahweh-A', 'love-A', 'Jacob-A'])
+			expect(result[1].children!.map(child => child.concept ?? child.category)).toEqual(['Conjunction', 'choose-A'])
+		})
 	})
 })
