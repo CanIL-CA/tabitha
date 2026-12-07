@@ -132,15 +132,15 @@ It refuses to write when the rebuild has more than 20% fewer examples than the l
 
 #### Ontology Features
 
-The Ontology's `Features` table holds the global feature definitions ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)), loaded by a D1 migration that `features:ontology` generates from TBTA's embedded JSON. It reads only the `Original*` columns, records the TBTA commit the file came from, and refuses a file with uncommitted changes. Pass the JSON from a TBTA checkout, the migration file to write, and the Ontology version the migration sets:
+The Ontology's `Features` table holds the global feature definitions ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)). `0002_add_features.sql` created it. When TBTA's embedded JSON changes, `features:ontology` generates a new D1 migration that replaces every row and bumps the Ontology's patch version. It reads only the `Original*` columns, records the TBTA commit the file came from, and refuses a file with uncommitted changes. Pass the JSON from a TBTA checkout and the next migration file to write:
 
 ```bash
 cd tools/databases
 bun run features:ontology <tbta>/TbtaLib/embed/target_features_source.json \
-  ../../apps/ontology/migrations/ontology/0002_add_features.sql 4.1.0
+  ../../apps/ontology/migrations/ontology/<next number>_update_features.sql
 ```
 
-`0002_add_features.sql` creates the table. A later update to the definitions goes in a new migration, so the generator would first need to write `DELETE FROM Features` in place of the `CREATE TABLE`.
+Then apply it as any other Ontology migration ([apps/ontology/migrations/ontology/README.md](../../apps/ontology/migrations/ontology/README.md)). The patch bump is worked out from the live version when the migration runs, so a concept approved meanwhile isn't overwritten, and it tells TBTA's "Check for Updates" there's a new Ontology, though TBTA still takes its feature definitions from its own embedded JSON.
 
 #### Ontology Complex Concept Rules
 
