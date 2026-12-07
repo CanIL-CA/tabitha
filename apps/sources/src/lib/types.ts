@@ -48,7 +48,6 @@ export type DbSource = Reference & {
 	phase_1_encoding: string
 	semantic_encoding: string
 	status: SourceStatus
-	comments: string
 	notes: string
 }
 
@@ -96,3 +95,47 @@ export type Phase1SearchResults = {
 	hits: Phase1SearchHit[]
 	total_count: number
 }
+
+//===============
+// Changes
+
+export type SourceChangeBatch = {
+	id: number
+	name: string
+	comment: string
+	base_version: string
+	encoding_status: Omit<SourceStatus, 'Unknown'> | null
+	user: ChangesUserInfo
+	suggested_date: Date | null
+	approved_by: ChangesUserInfo | null
+	approved_date: Date | null
+	applied_date: Date | null
+	version: string | null
+	can_approve?: boolean
+	can_edit?: boolean
+}
+
+export type SourceChange = {
+	id: number
+	batch: SourceChangeBatch
+	reference: Reference
+	phase_1_encoding: string
+	semantic_encoding: string
+	notes: string
+	saved_date: Date
+}
+
+export type ChangesUserInfo = {
+	id?: number
+	name: string
+}
+
+export type NewSourceChange = Pick<SourceChange, 'reference' | 'phase_1_encoding' | 'semantic_encoding' | 'notes'> & {
+	batch_name: string
+	batch_comment: string
+	user_id: number
+}
+
+export type SourceChangeSubmission = Pick<NewSourceChange, 'phase_1_encoding' | 'semantic_encoding' | 'notes' | 'batch_name' | 'batch_comment'>
+
+export type SourceBatchEditableData = Pick<SourceChangeBatch, 'name' | 'comment'>

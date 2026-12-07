@@ -1,0 +1,211 @@
+import type { D1DatabaseSession } from '@cloudflare/workers-types'
+import type { ChangesUserInfo,  SourceChange, SourceChangeBatch, NewSourceChange } from '#lib/types.js'
+import type { Reference, SourceStatus } from '@tabitha/types'
+import { get_user_names } from '@tabitha/auth'
+
+// Each source text has its own database, so the Changes tables carry no `type` column:
+// callers supply it so the returned SourceChange can hold a full Reference.
+
+type DbChange = {
+	id: number
+	batch_id: number
+	id_primary: string
+	id_secondary: number
+	id_tertiary: number
+	phase_1_encoding: string
+	semantic_encoding: string
+	notes: string
+	saved_date: string
+}
+
+type DbChangeBatch = {
+	id: number
+	name: string
+	comment: string
+	base_version: string
+	encoding_status: string | null
+	user_id: number
+	suggested_date: string | null
+	approved_by_id: number | null
+	approved_date: string | null
+	applied_date: string | null
+	version: string | null
+}
+
+type DbChangeWithBatch = DbChange & {
+	batch_name: DbChangeBatch['name']
+	batch_comment: DbChangeBatch['comment']
+	batch_base_version: DbChangeBatch['base_version']
+	batch_user_id: DbChangeBatch['user_id']
+	batch_suggested_date: DbChangeBatch['suggested_date']
+	batch_approved_by_id: DbChangeBatch['approved_by_id']
+	batch_approved_date: DbChangeBatch['approved_date']
+	batch_applied_date: DbChangeBatch['applied_date']
+	batch_version: DbChangeBatch['version']
+}
+
+const CHANGE_WITH_BATCH_SELECT = `
+	SELECT c.*,
+		b.name AS batch_name,
+		b.comment AS batch_comment,
+		b.base_version AS batch_base_version,
+		b.user_id AS batch_user_id,
+		b.suggested_date AS batch_suggested_date,
+		b.approved_by_id AS batch_approved_by_id,
+		b.approved_date AS batch_approved_date,
+		b.applied_date AS batch_applied_date,
+		b.version AS batch_version
+	FROM Changes c
+	JOIN ChangeBatches b ON b.id = c.batch_id
+`
+
+export async function get_change_batches(db: D1DatabaseSession): Promise<SourceChangeBatch[]> {
+	const sql = `
+		SELECT *
+		FROM ChangeBatches
+		ORDER BY id
+	`
+
+	const { results } = await db.prepare(sql).all<DbChangeBatch>()
+	return results.map(to_source_change_batch)
+}
+
+export async function get_changes_for_batch({ db, type, batch_id }: { db: D1DatabaseSession, type: string, batch_id: number }): Promise<SourceChange[]> {
+	const sql = `
+		${CHANGE_WITH_BATCH_SELECT}
+		WHERE c.batch_id = ?
+		ORDER BY c.id
+	`
+
+	const { results } = await db.prepare(sql).bind(batch_id).all<DbChangeWithBatch>()
+	return results.map(row => to_source_change({ row, type }))
+}
+
+export async function get_changes_for_reference({ db, reference }: { db: D1DatabaseSession, reference: Reference }): Promise<SourceChange[]> {
+	const sql = `
+		${CHANGE_WITH_BATCH_SELECT}
+		WHERE c.id_primary = ? COLLATE NOCASE
+			AND c.id_secondary = ?
+			AND c.id_tertiary = ?
+		ORDER BY c.id
+	`
+
+	const { type, id_primary, id_secondary, id_tertiary } = reference
+	const { results } = await db.prepare(sql).bind(id_primary, id_secondary, id_tertiary).all<DbChangeWithBatch>()
+	return results.map(row => to_source_change({ row, type }))
+}
+
+// For now every save starts its own batch. Both inserts run in one D1 batch, so they commit
+// or fail together, and last_insert_rowid() links the change to the batch just created.
+export async function save_source_change({ db, change }: { db: D1DatabaseSession, change: NewSourceChange }): Promise<SourceChange> {
+	const insert_batch_sql = `
+		INSERT INTO ChangeBatches (name, comment, base_version, user_id)
+		VALUES (?, ?, (SELECT version FROM Version LIMIT 1), ?)
+		RETURNING *
+	`
+	const insert_change_sql = `
+		INSERT INTO Changes (batch_id, id_primary, id_secondary, id_tertiary, phase_1_encoding, semantic_encoding, notes, saved_date)
+		VALUES (last_insert_rowid(), ?, ?, ?, ?, ?, ?, ?)
+		RETURNING *
+	`
+
+	const { reference, phase_1_encoding, semantic_encoding, notes, batch_name, batch_comment, user_id } = change
+	const saved_date = new Date().toISOString()
+
+	const [batch_result, change_result] = await db.batch([
+		db.prepare(insert_batch_sql).bind(batch_name, batch_comment, user_id),
+		db.prepare(insert_change_sql).bind(reference.id_primary, reference.id_secondary, reference.id_tertiary, phase_1_encoding, semantic_encoding, notes, saved_date),
+	])
+
+	const db_batch = batch_result.results[0] as DbChangeBatch
+	const db_change = change_result.results[0] as DbChange
+
+	return {
+		id: db_change.id,
+		batch: {
+			id: db_batch.id,
+			name: db_batch.name,
+			comment: db_batch.comment,
+			base_version: db_batch.base_version,
+			encoding_status: null,
+			user: { id: user_id, name: '' },
+			suggested_date: null,
+			approved_by: null,
+			approved_date: null,
+			applied_date: null,
+			version: null,
+		},
+		reference,
+		phase_1_encoding: db_change.phase_1_encoding,
+		semantic_encoding: db_change.semantic_encoding,
+		notes: db_change.notes,
+		saved_date: new Date(db_change.saved_date),
+	}
+}
+
+function to_source_change_batch(batch: DbChangeBatch): SourceChangeBatch {
+	const to_user_info = (id: number): ChangesUserInfo => ({ id, name: '' })
+	const to_date = (value: string | null): Date | null => value ? new Date(value) : null
+
+	return {
+		id: batch.id,
+		name: batch.name,
+		comment: batch.comment,
+		base_version: batch.base_version,
+		encoding_status: batch.encoding_status ? batch.encoding_status as SourceStatus : null,
+		user: to_user_info(batch.user_id),
+		suggested_date: to_date(batch.suggested_date),
+		approved_by: batch.approved_by_id === null ? null : to_user_info(batch.approved_by_id),
+		approved_date: to_date(batch.approved_date),
+		applied_date: to_date(batch.applied_date),
+		version: batch.version,
+	}
+}
+
+function to_source_change({ row, type }: { row: DbChangeWithBatch, type: string }): SourceChange {
+	const batch: DbChangeBatch = {
+		id: row.batch_id,
+		name: row.batch_name,
+		comment: row.batch_comment,
+		base_version: row.batch_base_version,
+		encoding_status: null,
+		user_id: row.batch_user_id,
+		suggested_date: row.batch_suggested_date,
+		approved_by_id: row.batch_approved_by_id,
+		approved_date: row.batch_approved_date,
+		applied_date: row.batch_applied_date,
+		version: row.batch_version,
+	}
+
+	return {
+		id: row.id,
+		batch: to_source_change_batch(batch),
+		reference: {
+			type,
+			id_primary: row.id_primary,
+			id_secondary: row.id_secondary,
+			id_tertiary: row.id_tertiary,
+		},
+		phase_1_encoding: row.phase_1_encoding,
+		semantic_encoding: row.semantic_encoding,
+		notes: row.notes,
+		saved_date: new Date(row.saved_date),
+	}
+}
+
+export async function transform_with_users({ changes, locals }: { changes: SourceChange[], locals: App.Locals }): Promise<SourceChange[]> {
+	const user_names = locals ? await get_user_names(locals) : new Map()
+
+	function apply_username(info: ChangesUserInfo | null): ChangesUserInfo | null {
+		return info ? { id: undefined, name: user_names.get(info.id) ?? '' } : null
+	}
+
+	return changes.map(change => ({
+		...change,
+		batch: {
+			...change.batch,
+			user: apply_username(change.batch.user)!,
+			approved_by: apply_username(change.batch.approved_by)
+		}
+	}))
+}

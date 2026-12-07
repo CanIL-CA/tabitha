@@ -1,14 +1,17 @@
 <script lang="ts">
 	import Icon from '@iconify/svelte'
 	import { Header, Settings } from '#lib/index.js'
+	import { Toast } from '@tabitha/ui'
 	import Navigation from '#lib/Navigation.svelte'
 	import EncodedTextButton from '#lib/edit/EncodedTextButton.svelte'
 	import { get_edit_history } from '#lib/edit/history.svelte.js'
 	import { get_selected_entity } from '#lib/data/selected_entity.svelte.js'
 	import { get_ontology_senses } from '#lib/data/ontology_senses_context.svelte.js'
+	import { encode_source_entities } from '#lib/encoding/semantic_encoding.ts'
+	import { save_source, type SaveResult } from './save'
 	import type { Phase1 } from '#lib/edit/phase1.svelte.js'
 	import type { Validation } from '#lib/edit/validation.svelte.js'
-	import type { NavData } from '#lib/types.js'
+	import type { NavData, SourceChangeSubmission } from '#lib/types.js'
 
 	type Props = {
 		nav_data: NavData
@@ -58,11 +61,36 @@
 		validation.show()
 	}
 
-	function save() {
+	let saving = $state(false)
+	let save_result = $state<SaveResult | null>(null)
+
+	async function save() {
 		validation.show()
 		if (validation.errors.length) return
 
-		// TODO
+		saving = true
+		save_result = null
+
+		try {
+			const submission: SourceChangeSubmission = {
+				phase_1_encoding: phase1.text,
+				semantic_encoding: encode_source_entities(edit_history().current.source_entities),
+				notes: '',
+				batch_name: 'test',
+				batch_comment: '',
+			}
+
+			save_result = await save_source({ reference: nav_data.current, submission })
+
+		} catch {
+			save_result = { applied: false, error: 'Could not save' }
+		} finally {
+			saving = false
+		}
+	}
+
+	function dismiss_save_toast() {
+		save_result = null
 	}
 
 	const KEYBOARD_SHORTCUTS: Record<string, () => void> = {
@@ -109,17 +137,15 @@
 				</button>
 			{/if}
 
-			<div data-tip="coming soon" class="tooltip">
-				<button
-					onclick={save}
-					disabled
-					title="Save (Ctrl+S)"
-					class="btn btn-sm btn-primary min-w-30"
-				>
-					Save
-					<Icon icon="mdi:content-save-outline" class="h-5 w-5" />
-				</button>
-			</div>
+			<button
+				onclick={save}
+				disabled={saving}
+				title="Save (Ctrl+S)"
+				class="btn btn-sm btn-primary min-w-30"
+			>
+				Save
+				<Icon icon="mdi:content-save-outline" class="h-5 w-5" />
+			</button>
 
 			<button
 				onclick={validate}
@@ -159,3 +185,13 @@
 
 	<div class="divider my-0 mx-8"></div>
 </div>
+
+{#if save_result?.applied}
+	<Toast variant='success' on_dismiss={dismiss_save_toast}>
+		Successfully saved
+	</Toast>
+{:else if save_result !== null && !save_result.applied}
+	<Toast variant='error' on_dismiss={dismiss_save_toast}>
+		Could not save: {save_result.error}
+	</Toast>
+{/if}
