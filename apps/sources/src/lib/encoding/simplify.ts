@@ -75,8 +75,9 @@ function structure_encoding(encoding: SourceSimpleJsonEntity[]): SourceSimpleJso
 	const start_categories = ['Clause', 'Noun Phrase', 'Verb Phrase', 'Adjective Phrase', 'Adverb Phrase']
 	for (const entity of encoding) {
 		if (end_categories.includes(entity.category)) {
-			const parent = parent_stack.pop()!
-			if (!parent_stack.length) {
+			const parent = parent_stack.pop()
+			// a close with nothing open (stray bracket in the source data) has no entity to emit
+			if (parent && !parent_stack.length) {
 				structured.push(parent)
 			}
 		} else if (entity.category === 'period') {
