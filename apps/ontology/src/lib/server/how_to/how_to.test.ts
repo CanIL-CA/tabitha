@@ -211,6 +211,21 @@ describe('approving', () => {
 	})
 })
 
+describe('the history', () => {
+	it("tells whether each change's term is in the Ontology", async () => {
+		const { db } = create_test_db()
+		await submit_how_to_delete({ db, user: REVIEWER, id: ALTAR_OF_GOD_ID })
+		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT })
+
+		const changes = await get_how_to_changes(db)
+
+		expect(changes.map(({ entry, term_in_ontology }) => ({ stem: entry.stem, term_in_ontology })).sort((a, b) => a.stem.localeCompare(b.stem))).toEqual([
+			{ stem: 'altar', term_in_ontology: true },
+			{ stem: 'covenant', term_in_ontology: false },
+		])
+	})
+})
+
 describe('the public simplification_hints API', () => {
 	it("takes each hint's status and level from its concept, or marks the term as not in the Ontology", async () => {
 		const { db } = create_test_db()

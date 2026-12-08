@@ -18,7 +18,21 @@ type DbHowToChange = {
 	suggested_date: string | null
 	approved_by_id: number | null
 	approved_date: string | null
+	term_in_ontology: 0 | 1
 }
+
+// Every column of a change, and whether its term has a concept. The NOCASE comparison lets the lookup use
+// the stem index; the plain one keeps the match case-sensitive, like the rest of the app.
+const CHANGE_COLUMNS = `
+	How_To_Changes.*,
+	EXISTS (
+		SELECT 1
+		FROM Concepts
+		WHERE Concepts.stem = How_To_Changes.stem COLLATE NOCASE
+			AND Concepts.stem = How_To_Changes.stem
+			AND Concepts.sense = How_To_Changes.sense
+			AND Concepts.part_of_speech = How_To_Changes.part_of_speech
+	) AS term_in_ontology`
 
 export async function get_how_to_entry({ db, id }: { db: D1DatabaseSession, id: number }): Promise<HowToHint | null> {
 	return db.prepare('SELECT * FROM Complex_Terms WHERE id = ?').bind(id).first<HowToHint>()
@@ -26,7 +40,7 @@ export async function get_how_to_entry({ db, id }: { db: D1DatabaseSession, id: 
 
 export async function get_how_to_changes(db: D1DatabaseSession): Promise<HowToChange[]> {
 	const sql = `
-		SELECT *
+		SELECT ${CHANGE_COLUMNS}
 		FROM How_To_Changes
 		ORDER BY approved_date DESC NULLS FIRST, suggested_date DESC
 	`
@@ -36,7 +50,7 @@ export async function get_how_to_changes(db: D1DatabaseSession): Promise<HowToCh
 
 export async function get_pending_how_to_changes_for_entry({ db, how_to_id }: { db: D1DatabaseSession, how_to_id: number }): Promise<HowToChange[]> {
 	const sql = `
-		SELECT *
+		SELECT ${CHANGE_COLUMNS}
 		FROM How_To_Changes
 		WHERE how_to_id = ? AND approved_date IS NULL
 		ORDER BY suggested_date DESC
@@ -153,7 +167,7 @@ async function record_change({ db, user, action, how_to_id, entry, data }: Recor
 		return false
 	}
 
-	const apply = await apply_statement({ db, change: { id: 0, how_to_id, entry, action, data, suggested_by: null, approved_by: null } })
+	const apply = await apply_statement({ db, change: { how_to_id, action, data } })
 	// A create's entry is inserted just before its change, so its id is the last one inserted
 	const record = insert_change_statement({ ...change_values, how_to_id: action === 'create' ? 'last inserted' : how_to_id })
 	await db.batch([apply, record])
@@ -190,7 +204,7 @@ function insert_change_statement({ db, how_to_id, entry, action, data, date, sug
 }
 
 // The statement that makes a change to Complex_Terms
-async function apply_statement({ db, change }: { db: D1DatabaseSession, change: HowToChange }): Promise<D1PreparedStatement> {
+async function apply_statement({ db, change }: { db: D1DatabaseSession, change: Pick<HowToChange, 'how_to_id' | 'action' | 'data'> }): Promise<D1PreparedStatement> {
 	if (change.action === 'create') {
 		const { stem, sense, part_of_speech, structure, pairing, explication, notes } = apply_how_to_data({ current: EMPTY_HOW_TO_FIELDS, data: change.data })
 		const sql = `
@@ -224,16 +238,17 @@ async function get_existing_fields({ db, id }: { db: D1DatabaseSession, id: numb
 }
 
 async function get_how_to_change({ db, id }: { db: D1DatabaseSession, id: number }): Promise<HowToChange | null> {
-	const db_change = await db.prepare('SELECT * FROM How_To_Changes WHERE id = ?').bind(id).first<DbHowToChange>()
+	const db_change = await db.prepare(`SELECT ${CHANGE_COLUMNS} FROM How_To_Changes WHERE id = ?`).bind(id).first<DbHowToChange>()
 	return db_change ? transform(db_change) : null
 }
 
 function transform(db_change: DbHowToChange): HowToChange {
-	const { id, how_to_id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date } = db_change
+	const { id, how_to_id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date, term_in_ontology } = db_change
 	return {
 		id,
 		how_to_id,
 		entry: { stem, sense, part_of_speech, structure },
+		term_in_ontology: !!term_in_ontology,
 		action,
 		data: JSON.parse(data) as HowToChangeData,
 		suggested_by: suggested_by_id && suggested_date ? { id: suggested_by_id, date: new Date(suggested_date), name: '' } : null,

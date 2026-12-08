@@ -85,6 +85,9 @@
 							<a href="/?q={encodeURIComponent(change.entry.stem)}" target="_blank" class="link link-hover">
 								{format_how_to_term(change.entry)}
 							</a>
+							{#if !change.term_in_ontology}
+								<span class="badge badge-error badge-sm whitespace-nowrap">Not in the Ontology</span>
+							{/if}
 						</td>
 						{#each HOW_TO_EDITABLE_FIELDS as field (field)}
 							{@const field_change = change.data[field]}

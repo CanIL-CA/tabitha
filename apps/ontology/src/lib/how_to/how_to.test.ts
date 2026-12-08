@@ -18,6 +18,7 @@ function change({ suggested, approved }: { suggested: boolean, approved: boolean
 		id: 1,
 		how_to_id: 1,
 		entry: { stem: 'altar', sense: 'A', part_of_speech: 'Noun', structure: 'altar of God' },
+		term_in_ontology: true,
 		action: 'update',
 		data: {},
 		suggested_by: suggested ? workflow : null,
