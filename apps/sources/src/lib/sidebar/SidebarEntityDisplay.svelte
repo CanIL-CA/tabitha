@@ -7,7 +7,7 @@
 	let { entity }: { entity: PageSourceEntity } = $props()
 </script>
 
-<div class="entity-{entity.boundary_category}">
+<div class="entity-text entity-{entity.boundary_category}">
 	{#if is_boundary_start(entity)}
 		{@const is_main_clause = entity.value === '{'}
 		<div class="inline-flex items-center pe-2">
@@ -17,7 +17,7 @@
 			<Punctuation source_entity={{ ...entity, value: ']' }} size={is_main_clause ? 'lg' : 'md'} />
 		</div>
 	{:else if entity.concept}
-		<div class="badge badge-lg rounded-full border-base-content badge-outline mx-1 py-5 text-md entity-{entity.category_abbr}">
+		<div class="badge badge-lg rounded-full border-base-content badge-outline mx-1 py-5 text-md entity-bg entity-{entity.category_abbr}">
 			<span class="pe-2 py-4">
 				{entity.category_abbr}
 				{#if entity.noun_list_index}
