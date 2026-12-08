@@ -18,7 +18,7 @@
 	"triggers": {
 		// Each cron here runs the job mapped to it in src/index.ts's JOBS_BY_CRON.
 		"crons": [
-			"0 */12 * * *", // every 12 hours, 00:00 UTC and 12:00 UTC -- ontology's complex terms + embeddings sync
+			"0 */12 * * *", // every 12 hours, 00:00 UTC and 12:00 UTC -- ontology's concept embeddings sync
 			"*/15 * * * *", // every 15 minutes -- health check of each production app's public URL
 		]
 	},

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { merge_how_to_results } from './ontology'
-import type { Concept } from '#lib/types.js'
-import type { SimplificationHint } from '@tabitha/types'
+import type { Concept, HowToHint } from '#lib/types.js'
 
 function concept({ stem = 'baby', sense = 'A', part_of_speech = 'Noun' as Concept['part_of_speech'] } = {}): Concept {
 	return {
@@ -24,8 +23,9 @@ function concept({ stem = 'baby', sense = 'A', part_of_speech = 'Noun' as Concep
 	}
 }
 
-function hint({ stem = 'baby', sense = 'A', part_of_speech = 'Noun', ontology_status = 'in ontology', level = 1 }: Partial<SimplificationHint> = {}): SimplificationHint {
+function hint({ stem = 'baby', sense = 'A', part_of_speech = 'Noun', ontology_status = 'in ontology', level = 1 }: Partial<HowToHint> = {}): HowToHint {
 	return {
+		id: 1,
 		stem,
 		sense,
 		part_of_speech,
@@ -102,7 +102,7 @@ describe('merge_how_to_results', () => {
 		['approved', 'Not yet in the Ontology, but will be added in a future update'],
 		['suggested', 'Not in the Ontology, but has been suggested, and discussion is ongoing'],
 		['not used', 'NOT IN THE ONTOLOGY, but suggestions are available'],
-		['in ontology', 'Inaccurately marked as "in ontology". Please update the How-To document'],
+		['in ontology', 'Inaccurately marked as "in ontology". Please update its how-to entry'],
 	] as const)('explains a "%s" placeholder in its gloss', (ontology_status, expected_gloss) => {
 		const merged = merge_how_to_results({ concepts: [], how_to_results: [hint({ ontology_status })] })
 
@@ -110,9 +110,9 @@ describe('merge_how_to_results', () => {
 	})
 
 	it('falls back to a generic gloss for an unknown status', () => {
-		const merged = merge_how_to_results({ concepts: [], how_to_results: [hint({ ontology_status: 'mystery' as SimplificationHint['ontology_status'] })] })
+		const merged = merge_how_to_results({ concepts: [], how_to_results: [hint({ ontology_status: 'mystery' as HowToHint['ontology_status'] })] })
 
-		expect(merged[0].gloss).toBe('Unexpected Ontology Status. Please update the How-To document')
+		expect(merged[0].gloss).toBe('Unexpected Ontology Status. Please update its how-to entry')
 	})
 
 	it('groups several hints for the same missing concept under one placeholder', () => {

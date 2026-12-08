@@ -3,8 +3,8 @@ import { normalize_wildcards, parse_concept_sense, concepts_match } from '@tabit
 import { primary_id_name } from '@tabitha/domain/source'
 import { decode_categorization, transform_curated_examples } from '#lib/transformers.js'
 import { get_pending_changes } from './changes/changes'
-import type { Concept, DbRowConcept, DbRowExample } from '#lib/types.js'
-import type { ConceptKey, ConceptSearchFilter, ConceptExample, SimplificationHint } from '@tabitha/types'
+import type { Concept, DbRowConcept, DbRowExample, HowToHint } from '#lib/types.js'
+import type { ConceptKey, ConceptSearchFilter, ConceptExample } from '@tabitha/types'
 import type { ConceptLookupKey } from './concept_embeddings'
 
 // refs:
@@ -15,7 +15,7 @@ export async function get_all_concepts(db: D1DatabaseSession): Promise<Concept[]
 	const { results } = await db.prepare('SELECT * FROM Concepts').all<DbRowConcept>()
 	const concepts = results.map(transform)
 
-	const { results: how_to_results } = await db.prepare('SELECT * FROM Complex_Terms').all<SimplificationHint>()
+	const { results: how_to_results } = await db.prepare('SELECT * FROM Complex_Terms').all<HowToHint>()
 
 	return merge_how_to_results({ concepts, how_to_results })
 }
@@ -33,7 +33,7 @@ export async function get_concepts_by_keys({ db, keys }: { db: D1DatabaseSession
 
 	const [{ results: concept_rows }, { results: how_to_results }] = await Promise.all([
 		db.prepare(`SELECT * FROM Concepts WHERE ${where_clause}`).bind(...params).all<DbRowConcept>(),
-		db.prepare(`SELECT * FROM Complex_Terms WHERE ${where_clause}`).bind(...params).all<SimplificationHint>(),
+		db.prepare(`SELECT * FROM Complex_Terms WHERE ${where_clause}`).bind(...params).all<HowToHint>(),
 	])
 
 	return merge_how_to_results({ concepts: concept_rows.map(transform), how_to_results })
@@ -56,7 +56,7 @@ export async function get_concepts_by_stems({ db, stems }: { db: D1DatabaseSessi
 	// `stem COLLATE NOCASE` matches the NOCASE stem indexes; `lower(stem)` would scan the whole table
 	const [concept_rows, how_to_results] = await Promise.all([
 		Promise.all(stem_chunks.map(chunk_stems => select_by_stems<DbRowConcept>({ sql: `SELECT * FROM Concepts WHERE stem COLLATE NOCASE IN (${placeholders(chunk_stems)}) ORDER BY id`, stems: chunk_stems }))),
-		Promise.all(stem_chunks.map(chunk_stems => select_by_stems<SimplificationHint>({ sql: `SELECT * FROM Complex_Terms WHERE stem COLLATE NOCASE IN (${placeholders(chunk_stems)})`, stems: chunk_stems }))),
+		Promise.all(stem_chunks.map(chunk_stems => select_by_stems<HowToHint>({ sql: `SELECT * FROM Complex_Terms WHERE stem COLLATE NOCASE IN (${placeholders(chunk_stems)})`, stems: chunk_stems }))),
 	])
 
 	return merge_how_to_results({ concepts: concept_rows.flat().map(transform), how_to_results: how_to_results.flat() })
@@ -138,7 +138,7 @@ export async function get_version(db: D1DatabaseSession): Promise<string> {
 /**
  * case-insensitive match, will accept % as a wildcard as well as sense-specific search, e.g., love-A
  */
-export const get_simplification_hints = (db: D1DatabaseSession) => async (filter: ConceptSearchFilter): Promise<SimplificationHint[]> => {
+export const get_simplification_hints = (db: D1DatabaseSession) => async (filter: ConceptSearchFilter): Promise<HowToHint[]> => {
 	if (filter.scope === 'glosses') {
 		// a glosses search doesn't make sense for simplification hints
 		return []
@@ -166,9 +166,10 @@ export const get_simplification_hints = (db: D1DatabaseSession) => async (filter
 		}
 	}
 
-	const { results } = await query_builder.prepare().all<SimplificationHint>()
+	const { results } = await query_builder.prepare().all<HowToHint>()
 
-	return results.map(({ stem, sense, part_of_speech, structure, pairing, explication, ontology_status, level }) => ({
+	return results.map(({ id, stem, sense, part_of_speech, structure, pairing, explication, ontology_status, level }) => ({
+		id,
 		stem,
 		sense,
 		part_of_speech,
@@ -217,7 +218,7 @@ export const get_examples = (db: D1DatabaseSession) => async (
 
 type MergeHowToResultsOptions = {
 	readonly concepts: Concept[]
-	readonly how_to_results: SimplificationHint[]
+	readonly how_to_results: HowToHint[]
 }
 
 export function merge_how_to_results({ concepts, how_to_results }: MergeHowToResultsOptions): Concept[] {
@@ -241,15 +242,15 @@ export function merge_how_to_results({ concepts, how_to_results }: MergeHowToRes
 	}
 	return merged_concepts
 
-	function create_how_to_result(hint: SimplificationHint): Concept {
+	function create_how_to_result(hint: HowToHint): Concept {
 		const level = hint.level === -1 ? 'N/A' : hint.level.toString()
 		const gloss_map = new Map([
 			['approved', 'Not yet in the Ontology, but will be added in a future update'],
 			['suggested', 'Not in the Ontology, but has been suggested, and discussion is ongoing'],
 			['not used', 'NOT IN THE ONTOLOGY, but suggestions are available'],
-			['in ontology', 'Inaccurately marked as "in ontology". Please update the How-To document'],
+			['in ontology', 'Inaccurately marked as "in ontology". Please update its how-to entry'],
 		])
-		const gloss = gloss_map.get(hint.ontology_status) ?? 'Unexpected Ontology Status. Please update the How-To document'
+		const gloss = gloss_map.get(hint.ontology_status) ?? 'Unexpected Ontology Status. Please update its how-to entry'
 		return {
 			id: create_concept_key(hint),
 			stem: hint.stem,

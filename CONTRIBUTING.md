@@ -27,7 +27,6 @@ graph TD
 		UI["@tabitha/ui<br/>Reusable Svelte 5 & daisyUI Components"]
 		ApiClient["@tabitha/api-client<br/>Typed Inter-App HTTP Client"]
 		Cors["@tabitha/cors<br/>Shared CORS Middleware"]
-		ComplexTerms["@tabitha/complex-terms<br/>How-To Sheet → Complex_Terms"]
 		AI["@tabitha/ai<br/>Shared LLM Client"]
 		ViteConfig["@tabitha/vite-config<br/>Standardized Vite, Svelte, & Test Configs"]
 		ESLintConfig["@tabitha/eslint-config<br/>Standardized ESLint Flat Config"]
@@ -47,7 +46,6 @@ graph TD
 	Ontology --> UI
 	Ontology --> Cors
 	Ontology --> AI
-	Ontology --> ComplexTerms
 	Sources --> Types
 	Sources --> UI
 	Sources --> Cors
@@ -108,7 +106,6 @@ graph TD
 | **`@tabitha/auth`** | `DB_Auth`'s schema (D1 migrations in `packages/auth/migrations/`), the Better Auth configuration, and the per-app permission lookup, shared by every app that signs in ([ADR 0027](docs/decisions/0027-shared-auth-db-via-tabitha-auth.md)). |
 | **`@tabitha/cors`** | Shared CORS middleware for Cloudflare Worker request handlers. |
 | **`@tabitha/noindex`** | `X-Robots-Tag: noindex` SvelteKit handle for the tool and API apps. |
-| **`@tabitha/complex-terms`** | Reads the how-to Google Sheet into `Complex_Terms` rows, for both Ontology's scheduled sync and the Ontology migration. |
 | **`@tabitha/ai`** | Shared LLM client (`generate_json`, `generate_text`) routing every app's AI calls through the Cloudflare AI Gateway to Vertex AI. |
 | **`@tabitha/vite-config`** | Standardized configuration helpers for Vite and SvelteKit (`vite.config.js`, which holds the SvelteKit config since SvelteKit 3), Vitest, and Playwright (`playwright.config.js`). |
 | **`@tabitha/service-worker`** | The shared service worker each PWA app registers from `src/service-worker/index.ts`: precaching plus network-first for an allowlist of GET paths. |

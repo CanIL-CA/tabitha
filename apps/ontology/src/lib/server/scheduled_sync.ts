@@ -1,4 +1,3 @@
-import { sync_complex_terms } from './complex_terms'
 import { create_concept_embedder, sync_concept_embeddings, type ConceptIndex, type GatewayEnv } from './concept_embeddings'
 import { get_all_concepts } from './ontology'
 import { with_timeout } from '@tabitha/d1'
@@ -10,7 +9,6 @@ type ScheduledSyncEnv = GatewayEnv & {
 }
 
 type ScheduledSyncSummary = {
-	readonly complex_terms: number
 	readonly embedded: number
 	readonly unchanged: number
 	readonly failed: number
@@ -22,15 +20,13 @@ type SchedulerAuthorizationOptions = {
 }
 
 /**
- * The app's recurring sync, triggered by the `scheduler` Worker's cron (ADR 0018). Embeddings run
- * after complex terms, since how-to hints stand in for the gloss of concepts not yet in the
- * ontology -- but still run if that sync fails, since approved concept edits need embedding either way.
+ * The app's recurring sync, triggered by the `scheduler` Worker's cron (ADR 0018): it embeds concepts
+ * whose text changed since the last run, including how-to entries, which stand in for the gloss of
+ * concepts not yet in the ontology.
  */
 export async function run_scheduled_sync(env: ScheduledSyncEnv): Promise<ScheduledSyncSummary> {
 	// Longer than a page request's: D1 lets one query or batch run 30 s and retries failed reads
 	const db = with_timeout({ db: env.DB_Ontology.withSession(), timeout_ms: 60_000 })
-	const complex_terms = await sync_complex_terms(db).catch((error: unknown) => error)
-
 	const embeddings = await sync_concept_embeddings({
 		concepts: await get_all_concepts(db),
 		index: env.VECTORIZE_Concepts,
@@ -41,9 +37,7 @@ export async function run_scheduled_sync(env: ScheduledSyncEnv): Promise<Schedul
 	const log = embeddings.failed > 0 ? console.error : console.info
 	log(`Concept embeddings synced: ${embeddings.embedded} embedded, ${embeddings.unchanged} unchanged, ${embeddings.failed} failed`)
 
-	if (typeof complex_terms !== 'number') throw complex_terms
-
-	return { complex_terms, ...embeddings }
+	return embeddings
 }
 
 /**

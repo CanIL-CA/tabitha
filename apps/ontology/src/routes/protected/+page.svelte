@@ -1,74 +1,41 @@
 <script lang="ts">
 	import Icon from '@iconify/svelte'
-	import { format_time } from '#lib/format.js'
-	import { sync_complex_terms } from '#lib/complex_terms.js'
 	import AddConceptButton from '#lib/AddConceptButton.svelte'
 	import ReviewSuggestedButton from '#lib/ReviewSuggestedButton.svelte'
 
 	let { data } = $props()
-
-	let syncing = $state(false)
-	let status_message = $state('')
-	let status_type: 'idle' | 'success' | 'error' = $state('idle')
-
-	async function trigger_sync() {
-		syncing = true
-		status_message = 'Fetching and syncing complex terms spreadsheet...'
-		status_type = 'idle'
-
-		try {
-			const { count, timestamp } = await sync_complex_terms()
-			const time = format_time({ date: timestamp, ...data })
-			status_message = `Successfully synced ${count} complex terms at ${time}.`
-			status_type = 'success'
-		} catch (err: unknown) {
-			status_message = err instanceof Error ? err.message : 'An error occurred during sync.'
-			status_type = 'error'
-		} finally {
-			syncing = false
-		}
-	}
 </script>
 
 <div class="space-y-6">
 	<section>
 		<h1 class="text-2xl font-bold mb-2">Ontology Management</h1>
-		<p class="text-base-content/70">Manage ontology concepts and data synchronization.</p>
+		<p class="text-base-content/70">Manage ontology concepts and how-to entries.</p>
 	</section>
 
 	<div class="grid gap-4 md:grid-cols-2">
 		<div class="card bg-base-200 shadow-sm border border-base-300 p-5">
 			<h2 class="text-lg font-semibold mb-2 flex items-center gap-2">
-				<Icon icon="material-symbols:sync" class="w-5 h-5 text-primary" />
-				Complex Terms Synchronization
+				<Icon icon="material-symbols:lightbulb-outline" class="w-5 h-5 text-primary" />
+				How-To Entries
 			</h2>
 			<p class="text-sm text-base-content/70 mb-4">
-				Sync simplification hints and complex terms from the latest Google Sheet document into D1.
+				Suggestions for how to express terms, many of them not in the Ontology. Search for a term to edit its entries.
 			</p>
-			<div>
-				<button onclick={trigger_sync} disabled={syncing} class="btn btn-primary">
-					{#if syncing}
-						<span class="loading loading-spinner loading-xs"></span>
-						Syncing...
-					{:else}
-						<Icon icon="material-symbols:sync" class="w-4 h-4" />
-						Sync Complex Terms Now
+			<div class="flex flex-wrap gap-4">
+				<a href="/protected/how_to/create" class="btn btn-accent">
+					<Icon icon="material-symbols:add" class="w-4 h-4" />
+					{data.user?.permissions.can_update ? 'Add' : 'Suggest'} How-To Entry
+				</a>
+				<div class="indicator">
+					{#if data.how_to_awaiting_approval_count}
+						<span title="{data.how_to_awaiting_approval_count} suggested {data.how_to_awaiting_approval_count === 1 ? 'change' : 'changes'} you can approve" class="indicator-item badge badge-sm badge-secondary">{data.how_to_awaiting_approval_count}</span>
 					{/if}
-				</button>
-			</div>
-
-			{#if status_message}
-				<div class="alert mt-4 text-sm {status_type === 'success' ? 'alert-success' : status_type === 'error' ? 'alert-error' : 'alert-info'}">
-					{#if status_type === 'success'}
-						<Icon icon="material-symbols:check-circle-outline" class="w-5 h-5" />
-					{:else if status_type === 'error'}
-						<Icon icon="material-symbols:error-outline" class="w-5 h-5" />
-					{:else}
-						<Icon icon="material-symbols:info-outline" class="w-5 h-5" />
-					{/if}
-					<span>{status_message}</span>
+					<a href="/protected/how_to/changes" class="btn btn-secondary">
+						<Icon icon="material-symbols:published-with-changes" class="w-5 h-5" />
+						How-To Changes
+					</a>
 				</div>
-			{/if}
+			</div>
 		</div>
 
 		<div class="card bg-base-200 shadow-sm border border-base-300 p-5">

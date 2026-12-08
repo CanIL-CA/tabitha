@@ -27,8 +27,52 @@ export type Concept = Omit<DbRowConcept, 'level' | 'curated_examples' | 'part_of
 	curated_examples: CuratedExample[]
 	curated_examples_raw: string
 	status: OntologyStatus
-	how_to_hints: SimplificationHint[]
+	how_to_hints: HowToHint[]
 	pending_changes: OntologyChange[]
+}
+
+// A how-to entry as the Complex_Terms table holds it, with the id that edits refer to
+export type HowToHint = SimplificationHint & {
+	id: number
+}
+
+//===============
+// How-to entry change types
+
+// The fields of a how-to entry that an edit can change
+export type HowToFields = {
+	stem: string
+	sense: string
+	part_of_speech: PartOfSpeech
+	structure: string
+	pairing: string
+	explication: string
+	ontology_status: OntologyStatus
+	level: number
+	notes: string
+}
+
+export type HowToChangeAction = 'create' | 'update' | 'delete'
+
+export type HowToChangeData = {
+	[Field in keyof HowToFields]?: FieldChangeData<HowToFields[Field]>
+}
+
+export type HowToChange = {
+	id: number
+	how_to_id: number | null
+	entry: ConceptKey
+	action: HowToChangeAction
+	data: HowToChangeData
+	suggested_by: WorkflowInfo | null
+	approved_by: WorkflowInfo | null
+	// whether the viewing user may approve this change, computed server-side from their permissions
+	can_approve?: boolean
+}
+
+// What the create and update pages submit
+export type HowToSubmission = HowToFields & {
+	id?: number
 }
 
 //===============

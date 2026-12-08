@@ -122,7 +122,6 @@
         "@tabitha/ai": "workspace:*",
         "@tabitha/api-client": "workspace:*",
         "@tabitha/auth": "workspace:*",
-        "@tabitha/complex-terms": "workspace:*",
         "@tabitha/cors": "workspace:*",
         "@tabitha/d1": "workspace:*",
         "@tabitha/domain": "workspace:*",
@@ -368,20 +367,6 @@
       },
       "devDependencies": {
         "@cloudflare/workers-types": "^5.20261202.1",
-        "@tabitha/eslint-config": "workspace:*",
-        "@tabitha/tsconfig": "workspace:*",
-        "eslint": "^10.16.0",
-        "typescript": "^6.0.3",
-        "vitest": "^5.1.2",
-      },
-    },
-    "packages/complex-terms": {
-      "name": "@tabitha/complex-terms",
-      "version": "1.0.0",
-      "dependencies": {
-        "@tabitha/types": "workspace:*",
-      },
-      "devDependencies": {
         "@tabitha/eslint-config": "workspace:*",
         "@tabitha/tsconfig": "workspace:*",
         "eslint": "^10.16.0",
@@ -1093,8 +1078,6 @@
     "@tabitha/api-client": ["@tabitha/api-client@workspace:packages/api-client"],
 
     "@tabitha/auth": ["@tabitha/auth@workspace:packages/auth"],
-
-    "@tabitha/complex-terms": ["@tabitha/complex-terms@workspace:packages/complex-terms"],
 
     "@tabitha/copilot": ["@tabitha/copilot@workspace:apps/copilot"],
 
