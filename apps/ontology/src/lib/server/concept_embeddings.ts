@@ -182,12 +182,12 @@ export async function sync_concept_embeddings({ concepts, index, embedder }: Syn
 		if (embedded_vectors.length) await index.upsert(embedded_vectors)
 	}
 
-	// Deleting an ID that was never indexed is a no-op, so this clears concepts that became
-	// unsearchable (e.g. newly marked DELETE) without first reading which ones are indexed.
+	// Every proper name, number and DELETE-marked concept is unsearchable, so deleting them all on
+	// every run trips Vectorize's rate limit; only the ones still indexed need deleting.
 	const unsearchable_ids = concepts.filter(concept => !is_searchable(concept)).map(concept_key).filter(fits_vector_id)
-	for (const ids of chunked({ items: unsearchable_ids, size: DELETE_CHUNK_SIZE })) {
-		await index.deleteByIds(ids)
-	}
+	const indexed_ids = []
+	for await (const vector of read_vectors({ index, ids: unsearchable_ids })) indexed_ids.push(vector.id)
+	await delete_vectors({ index, ids: indexed_ids })
 
 	return {
 		embedded: stale.length - failed,
@@ -210,14 +210,43 @@ export async function sync_concept_embeddings({ concepts, index, embedder }: Syn
 async function read_stored_hashes({ index, ids }: { index: ConceptIndex, ids: string[] }): Promise<Map<string, string>> {
 	const stored = new Map<string, string>()
 
-	for (const chunk of chunked({ items: ids, size: GET_BY_IDS_CHUNK_SIZE })) {
-		for (const vector of await index.getByIds(chunk)) {
-			const text_hash = vector.metadata?.text_hash
-			if (typeof text_hash === 'string') stored.set(vector.id, text_hash)
-		}
+	for await (const vector of read_vectors({ index, ids })) {
+		const text_hash = vector.metadata?.text_hash
+		if (typeof text_hash === 'string') stored.set(vector.id, text_hash)
 	}
 
 	return stored
+}
+
+async function* read_vectors({ index, ids }: { index: ConceptIndex, ids: string[] }): AsyncGenerator<VectorizeVector> {
+	for (const chunk of chunked({ items: ids, size: GET_BY_IDS_CHUNK_SIZE })) {
+		yield* await index.getByIds(chunk)
+	}
+}
+
+/**
+ * Stops at Vectorize's rate limit rather than failing the whole sync: whatever is left stays
+ * indexed, so the next run finds it and carries on.
+ */
+async function delete_vectors({ index, ids }: { index: ConceptIndex, ids: string[] }): Promise<void> {
+	const chunks = chunked({ items: ids, size: DELETE_CHUNK_SIZE })
+
+	for (const [i, chunk] of chunks.entries()) {
+		try {
+			await index.deleteByIds(chunk)
+		} catch (error) {
+			if (!is_rate_limited(error)) throw error
+
+			const remaining = ids.length - i * DELETE_CHUNK_SIZE
+			console.warn(`ontology: Vectorize rate-limited deletes; ${remaining} unsearchable vectors are left for the next sync`)
+			return
+		}
+	}
+}
+
+// The binding throws a plain Error, e.g. "VECTOR_DELETE_ERROR (code = 40041): Too Many Requests".
+function is_rate_limited(error: unknown): boolean {
+	return error instanceof Error && error.message.includes('(code = 40041)')
 }
 
 function has_valid_id(document: ConceptDocument): boolean {
