@@ -170,9 +170,9 @@
 			const { book, chapter } = reference
 			const book_code = USFM_BOOK_CODES[book] || book
 
-			const headings = settings.mode === 'brief' ? await fetch_brief_headings(settings.lwc) : undefined
+			const headings = await fetch_brief_headings(settings.lwc)
 
-			const sfm_text = convert_to_usfm_document({ book_code, results: fetched_results, lwc: settings.lwc, headings })
+			const sfm_text = convert_to_usfm_document({ book, book_code, mode: settings.mode, results: fetched_results, lwc: settings.lwc, headings })
 
 			const blob = new Blob([sfm_text], { type: 'text/plain;charset=utf-8' })
 			
