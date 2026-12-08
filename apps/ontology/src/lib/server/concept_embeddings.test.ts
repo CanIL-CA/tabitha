@@ -56,8 +56,13 @@ function make_examples(sentences: string[]): Concept['curated_examples'] {
 	}))
 }
 
-function create_fake_index(): ConceptIndex & { vectors: Map<string, VectorizeVector> } {
-	const vectors = new Map<string, VectorizeVector>()
+/**
+ * `delete_calls_allowed` stands in for Vectorize's rate limit: past it, deleteByIds fails the
+ * way the live index does under a burst of calls. Pass `vectors` from an earlier index to
+ * model a later run against the same stored vectors.
+ */
+function create_fake_index({ vectors = new Map<string, VectorizeVector>(), delete_calls_allowed = Infinity } = {}): ConceptIndex & { vectors: Map<string, VectorizeVector> } {
+	let delete_calls = 0
 	return {
 		vectors,
 		query: vi.fn(),
@@ -66,6 +71,7 @@ function create_fake_index(): ConceptIndex & { vectors: Map<string, VectorizeVec
 		}),
 		getByIds: vi.fn(async (ids: string[]) => ids.flatMap(id => vectors.get(id) ?? [])),
 		deleteByIds: vi.fn(async (ids: string[]) => {
+			if (++delete_calls > delete_calls_allowed) throw new Error('VECTOR_DELETE_ERROR (code = 40041): Too Many Requests')
 			// Mirrors Vectorize's own limit: VECTOR_DELETE_ERROR (code 40007), "max id count is 100".
 			if (ids.length > 100) throw new Error(`too many ids in payload; max id count is 100, got ${ids.length}`)
 			for (const id of ids) vectors.delete(id)
@@ -221,6 +227,30 @@ describe('sync_concept_embeddings', () => {
 		await sync_concept_embeddings({ concepts: proper_names, index, embedder: create_fake_embedder() })
 
 		expect(index.vectors.size).toBe(0)
+	})
+
+	it('spends rate-limited deletes only on vectors that are still indexed', async () => {
+		const index = create_fake_index({ delete_calls_allowed: 1 })
+		await sync_concept_embeddings({ concepts: [make_concept()], index, embedder: create_fake_embedder() })
+		const never_indexed = Array.from({ length: 1000 }, (_, i) => make_concept({ stem: `Name${i}`, gloss: '(proper name) a person' }))
+
+		await sync_concept_embeddings({ concepts: [...never_indexed, make_concept({ gloss: 'DELETE' })], index, embedder: create_fake_embedder() })
+
+		expect(index.vectors.size).toBe(0)
+	})
+
+	it('leaves the rest of the unsearchable vectors to the next run when deletes are rate limited', async () => {
+		const index = create_fake_index({ delete_calls_allowed: 1 })
+		const proper_names = Array.from({ length: 150 }, (_, i) => make_concept({ stem: `Name${i}`, gloss: '(proper name) a person' }))
+		for (const { stem } of proper_names) index.vectors.set(`${stem}-A-Verb`, { id: `${stem}-A-Verb`, values: [0.1] })
+
+		const concepts = [make_concept(), ...proper_names]
+
+		const summary = await sync_concept_embeddings({ concepts, index, embedder: create_fake_embedder() })
+		await sync_concept_embeddings({ concepts, index: create_fake_index({ vectors: index.vectors }), embedder: create_fake_embedder() })
+
+		expect(summary).toEqual({ embedded: 1, unchanged: 0, failed: 0 })
+		expect([...index.vectors.keys()]).toEqual(['rejoice-A-Verb'])
 	})
 
 	it('leaves a concept whose embedding failed unindexed, so the next run retries it', async () => {
