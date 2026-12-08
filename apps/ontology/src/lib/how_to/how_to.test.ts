@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_level } from './how_to'
+import type { HowToChange, HowToFields } from '#lib/types.js'
+
+const ALTAR: HowToFields = {
+	stem: 'altar',
+	sense: 'A',
+	part_of_speech: 'Noun',
+	structure: 'altar of God',
+	pairing: '',
+	explication: 'structure of God _optionalButImportant',
+	ontology_status: 'in ontology',
+	level: 2,
+	notes: '',
+}
+
+function change({ suggested, approved }: { suggested: boolean, approved: boolean }): HowToChange {
+	const workflow = { id: 1, name: 'Craig', date: new Date('2026-12-08') }
+	return {
+		id: 1,
+		how_to_id: 1,
+		entry: { stem: 'altar', sense: 'A', part_of_speech: 'Noun' },
+		action: 'update',
+		data: {},
+		suggested_by: suggested ? workflow : null,
+		approved_by: approved ? workflow : null,
+	}
+}
+
+describe('diff_how_to_fields', () => {
+	it('records only the fields that changed, with their old and new values', () => {
+		const submitted = { ...ALTAR, structure: 'altar of God//Yahweh', level: 3 }
+
+		expect(diff_how_to_fields({ submitted, current: ALTAR })).toEqual({
+			structure: { old: 'altar of God', value: 'altar of God//Yahweh' },
+			level: { old: 2, value: 3 },
+		})
+	})
+
+	it('records nothing when nothing changed', () => {
+		expect(diff_how_to_fields({ submitted: { ...ALTAR }, current: ALTAR })).toEqual({})
+	})
+})
+
+describe('apply_how_to_data', () => {
+	it('gives an entry the new values of an edit, keeping the fields it left alone', () => {
+		const data = diff_how_to_fields({ submitted: { ...ALTAR, pairing: 'temple' }, current: ALTAR })
+
+		expect(apply_how_to_data({ current: ALTAR, data })).toEqual({ ...ALTAR, pairing: 'temple' })
+	})
+
+	it('builds a new entry from every field of a create', () => {
+		expect(apply_how_to_data({ current: EMPTY_HOW_TO_FIELDS, data: create_how_to_data(ALTAR) })).toEqual(ALTAR)
+	})
+})
+
+describe('delete_how_to_data', () => {
+	it('keeps every field of the deleted entry', () => {
+		const data = delete_how_to_data(ALTAR)
+
+		expect(data.stem).toEqual({ old: 'altar', value: 'altar' })
+		expect(Object.keys(data)).toHaveLength(Object.keys(ALTAR).length)
+	})
+})
+
+describe('can_approve_how_to_change', () => {
+	it('lets someone who can update concepts approve a waiting suggestion', () => {
+		expect(can_approve_how_to_change({ change: change({ suggested: true, approved: false }), can_update: true })).toBe(true)
+	})
+
+	it.each([
+		['without permission to update concepts', change({ suggested: true, approved: false }), false],
+		['once it is approved', change({ suggested: true, approved: true }), true],
+		['for an edit that was applied directly', change({ suggested: false, approved: true }), true],
+	])('refuses approval %s', (_, pending_change, can_update) => {
+		expect(can_approve_how_to_change({ change: pending_change, can_update })).toBe(false)
+	})
+})
+
+describe('format_how_to_level', () => {
+	it.each([
+		[-1, 'N/A'],
+		[0, '0'],
+		[2, '2'],
+	])('shows level %i as %s', (level, shown) => {
+		expect(format_how_to_level(level)).toBe(shown)
+	})
+})
