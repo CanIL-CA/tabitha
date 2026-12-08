@@ -2,17 +2,19 @@
 	import { goto } from '$app/navigation'
 	import { page } from '$app/state'
 	import { Toast } from '@tabitha/ui'
-	import { levels, parts_of_speech } from '#lib/lookups.js'
-	import { HOW_TO_STATUSES, NO_LEVEL } from './how_to.js'
+	import { parts_of_speech } from '#lib/lookups.js'
+	import { HOW_TO_FIELD_LABELS } from './how_to.js'
 	import type { HowToFields, SaveResult } from '#lib/types.js'
 
 	type Props = {
 		fields: HowToFields
 		// the entry being edited; a new entry has none
 		id?: number
+		// whether the term is already settled: an existing entry's, or the concept's a new entry was started from
+		term_locked: boolean
 	}
 
-	let { fields, id }: Props = $props()
+	let { fields, id, term_locked }: Props = $props()
 
 	// svelte-ignore state_referenced_locally
 	let entry = $state({ ...fields })
@@ -62,64 +64,51 @@
 {/if}
 
 <form onsubmit={handle_submit} class="flex flex-col gap-4">
-	<div class="flex flex-wrap gap-4">
-		<fieldset class="fieldset">
-			<legend class="fieldset-legend font-semibold">Stem</legend>
-			<input name="stem" required bind:value={entry.stem} class="input input-bordered w-56" />
-		</fieldset>
+	<p class="italic">Use simple terms in Phase 1, i.e., use pairings or explication for complex terms.</p>
 
-		<fieldset class="fieldset">
-			<legend class="fieldset-legend font-semibold">Sense</legend>
-			<p id="sense-hint" class="label text-xs">A capital letter, or empty</p>
-			<input name="sense" maxlength="1" pattern="[A-Z]?" aria-describedby="sense-hint" bind:value={entry.sense} class="input input-bordered w-20" />
-		</fieldset>
+	{#if !term_locked}
+		<div class="flex flex-wrap gap-4">
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.stem}</legend>
+				<input name="stem" required bind:value={entry.stem} class="input input-bordered w-56" />
+			</fieldset>
 
-		<fieldset class="fieldset">
-			<legend class="fieldset-legend font-semibold">Part of speech</legend>
-			<select name="part_of_speech" bind:value={entry.part_of_speech} class="select select-bordered w-44">
-				{#each part_of_speech_options as part_of_speech (part_of_speech)}
-					<option value={part_of_speech}>{part_of_speech}</option>
-				{/each}
-			</select>
-		</fieldset>
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend font-semibold">
+					{HOW_TO_FIELD_LABELS.sense}
+					<span id="sense-hint" class="font-normal opacity-70">(a capital letter, or empty)</span>
+				</legend>
+				<input name="sense" maxlength="1" pattern="[A-Z]?" aria-describedby="sense-hint" bind:value={entry.sense} class="input input-bordered w-20" />
+			</fieldset>
 
-		<fieldset class="fieldset">
-			<legend class="fieldset-legend font-semibold">Ontology status</legend>
-			<select name="ontology_status" bind:value={entry.ontology_status} class="select select-bordered w-40">
-				{#each HOW_TO_STATUSES as status (status)}
-					<option value={status}>{status}</option>
-				{/each}
-			</select>
-		</fieldset>
-
-		<fieldset class="fieldset">
-			<legend class="fieldset-legend font-semibold">Level</legend>
-			<select name="level" bind:value={entry.level} class="select select-bordered w-72">
-				<option value={NO_LEVEL}>N/A</option>
-				{#each levels as [level, description] (level)}
-					<option value={Number(level)}>{level} - {description}</option>
-				{/each}
-			</select>
-		</fieldset>
-	</div>
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.part_of_speech}</legend>
+				<select name="part_of_speech" bind:value={entry.part_of_speech} class="select select-bordered w-44">
+					{#each part_of_speech_options as part_of_speech (part_of_speech)}
+						<option value={part_of_speech}>{part_of_speech}</option>
+					{/each}
+				</select>
+			</fieldset>
+		</div>
+	{/if}
 
 	<fieldset class="fieldset">
-		<legend class="fieldset-legend font-semibold">Structure</legend>
+		<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.structure}</legend>
 		<input name="structure" bind:value={entry.structure} class="input input-bordered w-full" />
 	</fieldset>
 
 	<fieldset class="fieldset">
-		<legend class="fieldset-legend font-semibold">Pairing</legend>
+		<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.pairing}</legend>
 		<input name="pairing" bind:value={entry.pairing} class="input input-bordered w-full max-w-md" />
 	</fieldset>
 
 	<fieldset class="fieldset">
-		<legend class="fieldset-legend font-semibold">Explication</legend>
+		<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.explication}</legend>
 		<textarea name="explication" bind:value={entry.explication} class="textarea textarea-bordered field-sizing-content w-full" rows="2"></textarea>
 	</fieldset>
 
 	<fieldset class="fieldset">
-		<legend class="fieldset-legend font-semibold">Notes</legend>
+		<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.notes}</legend>
 		<textarea name="notes" bind:value={entry.notes} class="textarea textarea-bordered field-sizing-content w-full" rows="2"></textarea>
 	</fieldset>
 

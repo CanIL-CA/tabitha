@@ -26,6 +26,7 @@
     - `complex_term` (`string`, required) — Complex term to query.
     - `category` (`string`, optional) — Grammatical category.
   - **Example:** `/simplification_hints?complex_term=disciple`
+  - **Response:** each hint's `ontology_status` and `level` come from its concept: `in ontology` at the concept's level, or `not used` at level `-1` when the term isn't in the Ontology.
 
 ### 3. Concept Usage Examples API
 

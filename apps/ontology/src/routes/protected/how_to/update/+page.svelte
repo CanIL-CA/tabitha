@@ -2,6 +2,7 @@
 	import Icon from '@iconify/svelte'
 	import HowToForm from '#lib/how_to/HowToForm.svelte'
 	import HowToChangeData from '#lib/how_to/HowToChangeData.svelte'
+	import { format_how_to_term } from '#lib/how_to/how_to.js'
 	import type { PageProps } from './$types'
 
 	let { data }: PageProps = $props()
@@ -9,7 +10,7 @@
 
 <article class="card bg-base-200 mx-auto w-[80%]">
 	<div class="card-body">
-		<h1 class="card-title">Edit how-to entry for {data.fields.stem}{data.fields.sense ? `-${data.fields.sense}` : ''} ({data.fields.part_of_speech})</h1>
+		<h1 class="card-title">Edit how-to entry for {format_how_to_term(data.fields)}</h1>
 
 		{#if data.pending_changes.length > 0}
 			<section role="alert" class="alert alert-warning alert-soft flex flex-col items-start gap-2">
@@ -25,6 +26,6 @@
 			</section>
 		{/if}
 
-		<HowToForm fields={data.fields} id={data.id} />
+		<HowToForm fields={data.fields} id={data.id} term_locked />
 	</div>
 </article>

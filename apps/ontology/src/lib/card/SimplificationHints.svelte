@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Icon from '@iconify/svelte'
 	import { page } from '$app/state'
+	import { HOW_TO_FIELD_LABELS } from '#lib/how_to/how_to.js'
 	import type { Concept } from '#lib/types.js'
 
 	type Props = {
@@ -10,45 +11,53 @@
 	let { concept }: Props = $props()
 
 	let can_edit = $derived(page.data.user?.permissions.has_protected_access)
+	let new_entry_label = $derived(page.data.user?.permissions.can_update ? 'Add how-to entry' : 'Suggest new how-to entry')
+	let column_count = $derived(can_edit ? 4 : 3)
 	let new_entry_params = $derived(new URLSearchParams({ stem: concept.stem, sense: concept.sense, part_of_speech: concept.part_of_speech }))
 </script>
 
-<table class="table ml-8">
-	<thead>
-		<tr>
-			<th>Structure</th>
-			<th>Pairing</th>
-			<th>Explication</th>
-			{#if can_edit}
-				<th><span class="sr-only">Edit</span></th>
-			{/if}
-		</tr>
-	</thead>
-	<tbody>
-		{#each concept.how_to_hints as { id, structure, pairing, explication }}
+<!-- The indent sits on a wrapper: a margin on the full-width table pushes it past the card's edge -->
+<div class="pl-8">
+	<table class="table">
+		<thead>
 			<tr>
-				<td>{structure || '–'}</td>
-				<td>{pairing || '–'}</td>
-				<td>{explication || '–'}</td>
+				<th>{HOW_TO_FIELD_LABELS.structure}</th>
+				<th>{HOW_TO_FIELD_LABELS.pairing}</th>
+				<th>{HOW_TO_FIELD_LABELS.explication}</th>
 				{#if can_edit}
-					<td>
-						<a title="Edit this how-to entry" href="/protected/how_to/update?id={id}" class="btn btn-xs btn-ghost not-prose">
-							<Icon icon="mdi:edit-outline" class="h-4 w-4" />
-						</a>
-					</td>
+					<th><span class="sr-only">Edit</span></th>
 				{/if}
 			</tr>
-		{:else}
-			<tr>
-				<td colspan={can_edit ? 4 : 3}>No hints available at this time.</td>
-			</tr>
-		{/each}
-	</tbody>
-</table>
-
-{#if can_edit}
-	<a href="/protected/how_to/create?{new_entry_params}" class="btn btn-sm btn-ghost not-prose ml-8">
-		<Icon icon="material-symbols:add" class="h-4 w-4" />
-		Add how-to entry
-	</a>
-{/if}
+		</thead>
+		<tbody>
+			{#each concept.how_to_hints as { id, structure, pairing, explication }}
+				<tr>
+					<td>{structure || '–'}</td>
+					<td>{pairing || '–'}</td>
+					<td>{explication || '–'}</td>
+					{#if can_edit}
+						<td class="w-px">
+							<a title="Edit this how-to entry" href="/protected/how_to/update?id={id}" class="btn btn-xs btn-ghost not-prose">
+								<Icon icon="mdi:edit-outline" class="h-4 w-4" />
+							</a>
+						</td>
+					{/if}
+				</tr>
+			{:else}
+				<tr>
+					<td colspan={column_count}>No hints available at this time.</td>
+				</tr>
+			{/each}
+			{#if can_edit}
+				<tr>
+					<td colspan={column_count} class="py-1">
+						<a href="/protected/how_to/create?{new_entry_params}" class="btn btn-xs btn-ghost not-prose">
+							<Icon icon="material-symbols:add" class="h-4 w-4" />
+							{new_entry_label}
+						</a>
+					</td>
+				</tr>
+			{/if}
+		</tbody>
+	</table>
+</div>

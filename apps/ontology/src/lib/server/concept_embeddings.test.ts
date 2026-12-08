@@ -42,8 +42,7 @@ function make_hint(overrides: Partial<HowToHint> = {}): HowToHint {
 		structure: 'X has fellowship with Y',
 		pairing: 'friendship',
 		explication: 'X and Y spend time together',
-		ontology_status: 'suggested',
-		level: 1,
+		notes: '',
 		...overrides,
 	}
 }

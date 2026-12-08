@@ -23,17 +23,16 @@ function concept({ stem = 'baby', sense = 'A', part_of_speech = 'Noun' as Concep
 	}
 }
 
-function hint({ stem = 'baby', sense = 'A', part_of_speech = 'Noun', ontology_status = 'in ontology', level = 1 }: Partial<HowToHint> = {}): HowToHint {
+function hint({ stem = 'baby', sense = 'A', part_of_speech = 'Noun' }: Partial<HowToHint> = {}): HowToHint {
 	return {
 		id: 1,
 		stem,
 		sense,
 		part_of_speech,
-		ontology_status,
-		level,
 		structure: 'structure',
 		pairing: 'pairing',
 		explication: 'explication',
+		notes: '',
 	}
 }
 
@@ -71,8 +70,8 @@ describe('merge_how_to_results', () => {
 		expect(merged).toHaveLength(3)
 	})
 
-	it('adds a placeholder concept for a hint that matches none', () => {
-		const orphan = hint({ stem: 'swaddle', sense: 'A', part_of_speech: 'Verb', ontology_status: 'approved', level: 3 })
+	it('adds a "not in the Ontology" placeholder concept for a hint that matches none', () => {
+		const orphan = hint({ stem: 'swaddle', sense: 'A', part_of_speech: 'Verb' })
 
 		const merged = merge_how_to_results({ concepts: [concept()], how_to_results: [orphan] })
 
@@ -82,9 +81,9 @@ describe('merge_how_to_results', () => {
 			stem: 'swaddle',
 			sense: 'A',
 			part_of_speech: 'Verb',
-			level: '3',
-			status: 'approved',
-			gloss: 'Not yet in the Ontology, but will be added in a future update',
+			level: 'N/A',
+			status: 'not used',
+			gloss: 'NOT IN THE ONTOLOGY, but suggestions are available',
 			occurrences: 0,
 			categories: [],
 			pending_changes: [],
@@ -92,31 +91,8 @@ describe('merge_how_to_results', () => {
 		})
 	})
 
-	it('shows a level of -1 as N/A on a placeholder', () => {
-		const merged = merge_how_to_results({ concepts: [], how_to_results: [hint({ level: -1, ontology_status: 'not used' })] })
-
-		expect(merged[0].level).toBe('N/A')
-	})
-
-	it.each([
-		['approved', 'Not yet in the Ontology, but will be added in a future update'],
-		['suggested', 'Not in the Ontology, but has been suggested, and discussion is ongoing'],
-		['not used', 'NOT IN THE ONTOLOGY, but suggestions are available'],
-		['in ontology', 'Inaccurately marked as "in ontology". Please update its how-to entry'],
-	] as const)('explains a "%s" placeholder in its gloss', (ontology_status, expected_gloss) => {
-		const merged = merge_how_to_results({ concepts: [], how_to_results: [hint({ ontology_status })] })
-
-		expect(merged[0].gloss).toBe(expected_gloss)
-	})
-
-	it('falls back to a generic gloss for an unknown status', () => {
-		const merged = merge_how_to_results({ concepts: [], how_to_results: [hint({ ontology_status: 'mystery' as HowToHint['ontology_status'] })] })
-
-		expect(merged[0].gloss).toBe('Unexpected Ontology Status. Please update its how-to entry')
-	})
-
 	it('groups several hints for the same missing concept under one placeholder', () => {
-		const orphan = hint({ stem: 'swaddle', part_of_speech: 'Verb', ontology_status: 'suggested' })
+		const orphan = hint({ stem: 'swaddle', part_of_speech: 'Verb' })
 		const another = { ...orphan, explication: 'another' }
 
 		const merged = merge_how_to_results({ concepts: [], how_to_results: [orphan, another] })

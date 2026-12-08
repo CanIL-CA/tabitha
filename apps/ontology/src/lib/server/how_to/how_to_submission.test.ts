@@ -8,14 +8,12 @@ const VALID_BODY = {
 	structure: 'X has fellowship with Y',
 	pairing: 'friendship',
 	explication: 'X and Y spend time together',
-	ontology_status: 'not used',
-	level: -1,
 	notes: '',
 }
 
 describe('parse_how_to_submission', () => {
 	it('accepts a new entry, trimming its stem and dropping fields the form never sends', () => {
-		expect(parse_how_to_submission({ ...VALID_BODY, unexpected: 'ignored' })).toEqual({ ...VALID_BODY, stem: 'fellowship' })
+		expect(parse_how_to_submission({ ...VALID_BODY, ontology_status: 'approved', level: 2 })).toEqual({ ...VALID_BODY, stem: 'fellowship' })
 	})
 
 	it('keeps the id of the entry being edited', () => {
@@ -32,9 +30,6 @@ describe('parse_how_to_submission', () => {
 		['an empty stem', { ...VALID_BODY, stem: '  ' }],
 		['a lowercase sense', { ...VALID_BODY, sense: 'a' }],
 		['a two-letter sense', { ...VALID_BODY, sense: 'AB' }],
-		['an unknown ontology status', { ...VALID_BODY, ontology_status: 'maybe' }],
-		['a level above 4', { ...VALID_BODY, level: 5 }],
-		['a level as text', { ...VALID_BODY, level: '2' }],
 		['an id that is not a whole number', { ...VALID_BODY, id: '12' }],
 	])('rejects %s', (_, body) => {
 		expect(parse_how_to_submission(body)).toHaveProperty('problem')

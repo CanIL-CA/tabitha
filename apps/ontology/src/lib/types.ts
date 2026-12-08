@@ -1,4 +1,4 @@
-import type { OntologyStatus, ConceptKey, SimplificationHint, Reference, PartOfSpeech, SourceEntity } from '@tabitha/types'
+import type { OntologyStatus, ConceptKey, HowToEntry, Reference, PartOfSpeech, SourceEntity } from '@tabitha/types'
 
 export type DbRowExample = {
 	ref_type: string
@@ -32,8 +32,9 @@ export type Concept = Omit<DbRowConcept, 'level' | 'curated_examples' | 'part_of
 }
 
 // A how-to entry as the Complex_Terms table holds it, with the id that edits refer to
-export type HowToHint = SimplificationHint & {
+export type HowToHint = ConceptKey & HowToEntry & {
 	id: number
+	notes: string | null
 }
 
 //===============
@@ -47,8 +48,6 @@ export type HowToFields = {
 	structure: string
 	pairing: string
 	explication: string
-	ontology_status: OntologyStatus
-	level: number
 	notes: string
 }
 
@@ -58,10 +57,15 @@ export type HowToChangeData = {
 	[Field in keyof HowToFields]?: FieldChangeData<HowToFields[Field]>
 }
 
+// Which entry a change is for, as it was when the change was recorded: an entry's term alone doesn't identify it
+export type HowToChangeEntry = ConceptKey & {
+	structure: string
+}
+
 export type HowToChange = {
 	id: number
 	how_to_id: number | null
-	entry: ConceptKey
+	entry: HowToChangeEntry
 	action: HowToChangeAction
 	data: HowToChangeData
 	suggested_by: WorkflowInfo | null

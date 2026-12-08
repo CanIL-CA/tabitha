@@ -1,5 +1,6 @@
 <script lang="ts">
 	import HowToForm from '#lib/how_to/HowToForm.svelte'
+	import { format_how_to_term } from '#lib/how_to/how_to.js'
 	import type { PageProps } from './$types'
 
 	let { data }: PageProps = $props()
@@ -7,9 +8,10 @@
 
 <article class="card bg-base-200 mx-auto w-[80%]">
 	<div class="card-body">
-		<h1 class="card-title">New how-to entry</h1>
-		<p class="text-sm">A suggestion for how to express a term, often one that isn't in the Ontology.</p>
+		<h1 class="card-title">
+			New how-to entry{data.term_locked ? ` for ${format_how_to_term(data.fields)}` : ''}
+		</h1>
 
-		<HowToForm fields={data.fields} />
+		<HowToForm fields={data.fields} term_locked={data.term_locked} />
 	</div>
 </article>

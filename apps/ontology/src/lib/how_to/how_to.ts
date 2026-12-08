@@ -1,29 +1,28 @@
 import type { HowToChange, HowToChangeData, HowToFields, HowToHint } from '#lib/types.js'
-import type { OntologyStatus } from '@tabitha/types'
+import type { ConceptKey } from '@tabitha/types'
 
-export const HOW_TO_FIELDS: (keyof HowToFields)[] = ['stem', 'sense', 'part_of_speech', 'structure', 'pairing', 'explication', 'ontology_status', 'level', 'notes']
+// Which term an entry is for. It can't change once the entry exists: a different term is a new entry.
+export const HOW_TO_KEY_FIELDS = ['stem', 'sense', 'part_of_speech'] as const satisfies (keyof HowToFields)[]
 
+// What an edit to an existing entry can change
+export const HOW_TO_EDITABLE_FIELDS = ['structure', 'pairing', 'explication', 'notes'] as const satisfies (keyof HowToFields)[]
+
+export const HOW_TO_FIELDS: (keyof HowToFields)[] = [...HOW_TO_KEY_FIELDS, ...HOW_TO_EDITABLE_FIELDS]
+
+// The headings the how-to document uses
 export const HOW_TO_FIELD_LABELS: Record<keyof HowToFields, string> = {
-	stem: 'Stem',
+	stem: 'Complex term',
 	sense: 'Sense',
 	part_of_speech: 'Part of speech',
-	structure: 'Structure',
-	pairing: 'Pairing',
+	structure: 'Structure (word combination)',
+	pairing: 'Suggested pairings',
 	explication: 'Explication',
-	ontology_status: 'Ontology status',
-	level: 'Level',
 	notes: 'Notes',
 }
 
-// The statuses the how-to sheet used, in the order the form offers them
-export const HOW_TO_STATUSES: OntologyStatus[] = ['in ontology', 'approved', 'suggested', 'not used']
-
-// Level -1 means the entry has no level
-export const NO_LEVEL = -1
-
 export function hint_fields(hint: HowToHint): HowToFields {
-	const { stem, sense, part_of_speech, structure, pairing, explication, ontology_status, level, notes } = hint
-	return { stem, sense, part_of_speech, structure, pairing, explication, ontology_status, level, notes: notes ?? '' }
+	const { stem, sense, part_of_speech, structure, pairing, explication, notes } = hint
+	return { stem, sense, part_of_speech, structure, pairing, explication, notes: notes ?? '' }
 }
 
 export const EMPTY_HOW_TO_FIELDS: HowToFields = {
@@ -33,15 +32,17 @@ export const EMPTY_HOW_TO_FIELDS: HowToFields = {
 	structure: '',
 	pairing: '',
 	explication: '',
-	ontology_status: 'not used',
-	level: NO_LEVEL,
 	notes: '',
 }
 
-// Only the fields that changed, each with its old and new value
+export function same_how_to_term({ a, b }: { a: HowToFields, b: HowToFields }): boolean {
+	return HOW_TO_KEY_FIELDS.every(field => a[field] === b[field])
+}
+
+// Only the editable fields that changed, each with its old and new value
 export function diff_how_to_fields({ submitted, current }: { submitted: HowToFields, current: HowToFields }): HowToChangeData {
 	return Object.fromEntries(
-		HOW_TO_FIELDS.flatMap(field => submitted[field] === current[field] ? [] : [[field, { old: current[field], value: submitted[field] }]]),
+		HOW_TO_EDITABLE_FIELDS.flatMap(field => submitted[field] === current[field] ? [] : [[field, { old: current[field], value: submitted[field] }]]),
 	)
 }
 
@@ -65,6 +66,7 @@ export function can_approve_how_to_change({ change, can_update }: { change: HowT
 	return !!change.suggested_by && !change.approved_by && can_update
 }
 
-export function format_how_to_level(level: number): string {
-	return level === NO_LEVEL ? 'N/A' : level.toString()
+// e.g. "disciple-A (Noun)", or "fellowship (Noun)" for a term that isn't in the Ontology
+export function format_how_to_term({ stem, sense, part_of_speech }: ConceptKey): string {
+	return `${stem}${sense ? `-${sense}` : ''} (${part_of_speech})`
 }

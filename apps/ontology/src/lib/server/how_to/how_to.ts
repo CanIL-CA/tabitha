@@ -1,6 +1,6 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
 import { error } from '@sveltejs/kit'
-import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, hint_fields } from '#lib/how_to/how_to.js'
+import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, hint_fields, same_how_to_term } from '#lib/how_to/how_to.js'
 import { get_user_names } from '../auth'
 import type { HowToChange, HowToChangeAction, HowToChangeData, HowToFields, HowToHint, OntologyUser, WorkflowInfo } from '#lib/types.js'
 import type { PartOfSpeech } from '@tabitha/types'
@@ -11,6 +11,7 @@ type DbHowToChange = {
 	stem: string
 	sense: string
 	part_of_speech: PartOfSpeech
+	structure: string
 	action: HowToChangeAction
 	data: string
 	suggested_by_id: number | null
@@ -77,6 +78,9 @@ export async function submit_how_to_create({ db, user, fields }: CreateOptions):
 
 export async function submit_how_to_update({ db, user, fields, id }: UpdateOptions): Promise<boolean> {
 	const current = await get_existing_fields({ db, id })
+	if (!same_how_to_term({ a: fields, b: current })) {
+		throw error(400, "An entry's term, sense and part of speech can't change. Delete it and add a new entry instead.")
+	}
 	const data = diff_how_to_fields({ submitted: fields, current })
 	if (!Object.keys(data).length) {
 		throw error(400, "This edit doesn't change anything.")
@@ -167,14 +171,15 @@ function insert_change_statement({ db, how_to_id, entry, action, data, date, sug
 	const how_to_id_sql = how_to_id === 'last inserted' ? 'last_insert_rowid()' : '?'
 	const how_to_id_values = how_to_id === 'last inserted' ? [] : [how_to_id]
 	const sql = `
-		INSERT INTO How_To_Changes (how_to_id, stem, sense, part_of_speech, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date)
-		VALUES (${how_to_id_sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO How_To_Changes (how_to_id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date)
+		VALUES (${how_to_id_sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 	return db.prepare(sql).bind(
 		...how_to_id_values,
 		entry.stem,
 		entry.sense,
 		entry.part_of_speech,
+		entry.structure,
 		action,
 		JSON.stringify(data),
 		suggested_by_id,
@@ -187,12 +192,12 @@ function insert_change_statement({ db, how_to_id, entry, action, data, date, sug
 // The statement that makes a change to Complex_Terms
 async function apply_statement({ db, change }: { db: D1DatabaseSession, change: HowToChange }): Promise<D1PreparedStatement> {
 	if (change.action === 'create') {
-		const { stem, sense, part_of_speech, structure, pairing, explication, ontology_status, level, notes } = apply_how_to_data({ current: EMPTY_HOW_TO_FIELDS, data: change.data })
+		const { stem, sense, part_of_speech, structure, pairing, explication, notes } = apply_how_to_data({ current: EMPTY_HOW_TO_FIELDS, data: change.data })
 		const sql = `
-			INSERT INTO Complex_Terms (stem, sense, part_of_speech, structure, pairing, explication, ontology_status, level, notes)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			INSERT INTO Complex_Terms (stem, sense, part_of_speech, structure, pairing, explication, notes)
+			VALUES (?, ?, ?, ?, ?, ?, ?)
 		`
-		return db.prepare(sql).bind(stem, sense, part_of_speech, structure, pairing, explication, ontology_status, level, notes)
+		return db.prepare(sql).bind(stem, sense, part_of_speech, structure, pairing, explication, notes)
 	}
 
 	const current = await get_existing_fields({ db, id: change.how_to_id! })
@@ -201,13 +206,13 @@ async function apply_statement({ db, change }: { db: D1DatabaseSession, change: 
 		return db.prepare('DELETE FROM Complex_Terms WHERE id = ?').bind(change.how_to_id)
 	}
 
-	const { stem, sense, part_of_speech, structure, pairing, explication, ontology_status, level, notes } = apply_how_to_data({ current, data: change.data })
+	const { structure, pairing, explication, notes } = apply_how_to_data({ current, data: change.data })
 	const sql = `
 		UPDATE Complex_Terms
-		SET stem = ?, sense = ?, part_of_speech = ?, structure = ?, pairing = ?, explication = ?, ontology_status = ?, level = ?, notes = ?
+		SET structure = ?, pairing = ?, explication = ?, notes = ?
 		WHERE id = ?
 	`
-	return db.prepare(sql).bind(stem, sense, part_of_speech, structure, pairing, explication, ontology_status, level, notes, change.how_to_id)
+	return db.prepare(sql).bind(structure, pairing, explication, notes, change.how_to_id)
 }
 
 async function get_existing_fields({ db, id }: { db: D1DatabaseSession, id: number }): Promise<HowToFields> {
@@ -224,11 +229,11 @@ async function get_how_to_change({ db, id }: { db: D1DatabaseSession, id: number
 }
 
 function transform(db_change: DbHowToChange): HowToChange {
-	const { id, how_to_id, stem, sense, part_of_speech, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date } = db_change
+	const { id, how_to_id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date } = db_change
 	return {
 		id,
 		how_to_id,
-		entry: { stem, sense, part_of_speech },
+		entry: { stem, sense, part_of_speech, structure },
 		action,
 		data: JSON.parse(data) as HowToChangeData,
 		suggested_by: suggested_by_id && suggested_date ? { id: suggested_by_id, date: new Date(suggested_date), name: '' } : null,

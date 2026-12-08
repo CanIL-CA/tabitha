@@ -7,7 +7,7 @@ import type { D1Database, VectorizeVector } from '@cloudflare/workers-types'
 const GATEWAY_ENV = { CLOUDFLARE_ACCOUNT_ID: 'account', AI_GATEWAY_TOKEN: 'token', GEMINI_PROJECT_ID: 'project', GEMINI_LOCATION: 'global' }
 
 type ConceptRow = { id: string, stem: string, sense: string, part_of_speech: string, level: number, categorization: string, examples: string, curated_examples: string, gloss: string, brief_gloss: string, occurrences: number }
-type ComplexTermRow = { id: number, stem: string, sense: string, part_of_speech: string, structure: string, pairing: string, explication: string, ontology_status: string, level: number, notes: string }
+type ComplexTermRow = { id: number, stem: string, sense: string, part_of_speech: string, structure: string, pairing: string, explication: string, notes: string }
 
 const REJOICE_ROW: ConceptRow = {
 	id: '1', stem: 'rejoice', sense: 'A', part_of_speech: 'Verb', level: 1, categorization: '', examples: '',
@@ -17,7 +17,7 @@ const REJOICE_ROW: ConceptRow = {
 // A how-to entry for a term the ontology doesn't have yet
 const FELLOWSHIP_ROW: ComplexTermRow = {
 	id: 1, stem: 'fellowship', sense: '', part_of_speech: 'Noun', structure: 'X has fellowship with Y', pairing: 'friendship',
-	explication: 'X and Y spend time together', ontology_status: 'suggested', level: 1, notes: '',
+	explication: 'X and Y spend time together', notes: '',
 }
 
 /** The database as the sync reads it: the Concepts and Complex_Terms tables, told apart by their SQL. */

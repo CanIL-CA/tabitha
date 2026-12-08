@@ -3,11 +3,15 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import { approve_how_to_change, count_how_to_changes_awaiting_approval, get_how_to_changes, get_pending_how_to_changes_for_entry, submit_how_to_create, submit_how_to_delete, submit_how_to_update } from './how_to'
-import { get_simplification_hints } from '../ontology'
+import { get_public_simplification_hints, get_simplification_hints } from '../ontology'
 import type { HowToFields, OntologyUser } from '#lib/types.js'
 
-// Complex_Terms as the live database had it before migration 0006, with entries from the how-to sheet
+// Complex_Terms as the live database had it before migration 0006, with entries from the how-to sheet,
+// beside the one concept among them that's in the Ontology
 const SCHEMA_BEFORE_0006 = `
+	CREATE TABLE Concepts (id TEXT, stem TEXT, sense TEXT, part_of_speech TEXT, level INTEGER);
+	CREATE INDEX idx_concepts_stem ON Concepts (stem COLLATE NOCASE);
+	INSERT INTO Concepts VALUES ('1', 'altar', 'A', 'Noun', 2);
 	CREATE TABLE Complex_Terms (stem TEXT, sense TEXT, part_of_speech TEXT, structure TEXT, pairing TEXT, explication TEXT, ontology_status TEXT, level INTEGER, notes TEXT);
 	CREATE INDEX idx_complex_terms_stem ON Complex_Terms (stem COLLATE NOCASE);
 	CREATE TABLE Version (version TEXT);
@@ -31,8 +35,6 @@ const COVENANT: HowToFields = {
 	structure: 'X makes a covenant with Y',
 	pairing: '',
 	explication: 'X and Y promise each other to do certain things',
-	ontology_status: 'not used',
-	level: -1,
 	notes: '',
 }
 
@@ -43,8 +45,6 @@ const FELLOWSHIP: HowToFields = {
 	structure: 'X has fellowship with Y',
 	pairing: 'friendship',
 	explication: 'X and Y spend time together',
-	ontology_status: 'not used',
-	level: -1,
 	notes: '',
 }
 
@@ -96,11 +96,11 @@ async function only_pending_change(db: D1DatabaseSession) {
 }
 
 describe('migration 0006', () => {
-	it('numbers the existing entries, keeping every column where it was', () => {
+	it('numbers the existing entries and drops the status and level the Sheet tracked', () => {
 		const { query } = create_test_db()
 
 		expect(query<{ name: string }>("SELECT name FROM pragma_table_info('Complex_Terms')").map(column => column.name))
-			.toEqual(['stem', 'sense', 'part_of_speech', 'structure', 'pairing', 'explication', 'ontology_status', 'level', 'notes', 'id'])
+			.toEqual(['id', 'stem', 'sense', 'part_of_speech', 'structure', 'pairing', 'explication', 'notes'])
 		expect(query('SELECT id, stem, structure FROM Complex_Terms ORDER BY id')).toEqual([
 			{ id: 1, stem: 'altar', structure: '' },
 			{ id: ALTAR_OF_GOD_ID, stem: 'altar', structure: 'altar of God//Yahweh' },
@@ -151,12 +151,19 @@ describe('editing an entry', () => {
 		const pending = await only_pending_change(db)
 
 		expect(pending.data).toEqual({ pairing: { old: 'friendship', value: 'companionship' } })
+		expect(pending.entry).toEqual({ stem: 'fellowship', sense: '', part_of_speech: 'Noun', structure: FELLOWSHIP.structure })
 		expect(await get_pending_how_to_changes_for_entry({ db, how_to_id: FELLOWSHIP_ID })).toHaveLength(1)
 		expect(query(`SELECT pairing FROM Complex_Terms WHERE id = ${FELLOWSHIP_ID}`)).toEqual([{ pairing: 'friendship' }])
 
 		await approve_how_to_change({ db, user: REVIEWER, id: pending.id })
 
 		expect(query(`SELECT pairing, explication FROM Complex_Terms WHERE id = ${FELLOWSHIP_ID}`)).toEqual([{ pairing: 'companionship', explication: FELLOWSHIP.explication }])
+	})
+
+	it("refuses an edit that changes the entry's term", async () => {
+		const { db } = create_test_db()
+
+		await expect(submit_how_to_update({ db, user: REVIEWER, fields: { ...FELLOWSHIP, sense: 'A' }, id: FELLOWSHIP_ID })).rejects.toMatchObject({ status: 400 })
 	})
 
 	it('refuses an edit that changes nothing', async () => {
@@ -201,6 +208,29 @@ describe('approving', () => {
 		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT })
 
 		expect(await count_how_to_changes_awaiting_approval({ db, can_update: false })).toBeNull()
+	})
+})
+
+describe('the public simplification_hints API', () => {
+	it("takes each hint's status and level from its concept, or marks the term as not in the Ontology", async () => {
+		const { db } = create_test_db()
+
+		const hints = await get_public_simplification_hints(db)({ q: '%', scope: 'stems', category: 'all' })
+		const fellowship_hints = await get_public_simplification_hints(db)({ q: 'fellowship', scope: 'stems', category: 'all' })
+
+		expect([...hints, ...fellowship_hints].map(({ stem, structure, ontology_status, level }) => ({ stem, structure, ontology_status, level }))).toEqual([
+			{ stem: 'altar', structure: '', ontology_status: 'in ontology', level: 2 },
+			{ stem: 'altar', structure: 'altar of God//Yahweh', ontology_status: 'in ontology', level: 2 },
+			{ stem: 'fellowship', structure: 'X has fellowship with Y', ontology_status: 'not used', level: -1 },
+		])
+	})
+
+	it('leaves out the id the app uses for its edit links', async () => {
+		const { db } = create_test_db()
+
+		const [hint] = await get_public_simplification_hints(db)({ q: 'fellowship', scope: 'stems', category: 'all' })
+
+		expect(hint).not.toHaveProperty('id')
 	})
 })
 

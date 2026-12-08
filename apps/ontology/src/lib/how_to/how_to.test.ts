@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_level } from './how_to'
+import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_term, same_how_to_term } from './how_to'
 import type { HowToChange, HowToFields } from '#lib/types.js'
 
 const ALTAR: HowToFields = {
@@ -9,8 +9,6 @@ const ALTAR: HowToFields = {
 	structure: 'altar of God',
 	pairing: '',
 	explication: 'structure of God _optionalButImportant',
-	ontology_status: 'in ontology',
-	level: 2,
 	notes: '',
 }
 
@@ -19,7 +17,7 @@ function change({ suggested, approved }: { suggested: boolean, approved: boolean
 	return {
 		id: 1,
 		how_to_id: 1,
-		entry: { stem: 'altar', sense: 'A', part_of_speech: 'Noun' },
+		entry: { stem: 'altar', sense: 'A', part_of_speech: 'Noun', structure: 'altar of God' },
 		action: 'update',
 		data: {},
 		suggested_by: suggested ? workflow : null,
@@ -29,16 +27,30 @@ function change({ suggested, approved }: { suggested: boolean, approved: boolean
 
 describe('diff_how_to_fields', () => {
 	it('records only the fields that changed, with their old and new values', () => {
-		const submitted = { ...ALTAR, structure: 'altar of God//Yahweh', level: 3 }
+		const submitted = { ...ALTAR, structure: 'altar of God//Yahweh', notes: 'from Genesis' }
 
 		expect(diff_how_to_fields({ submitted, current: ALTAR })).toEqual({
 			structure: { old: 'altar of God', value: 'altar of God//Yahweh' },
-			level: { old: 2, value: 3 },
+			notes: { old: '', value: 'from Genesis' },
 		})
 	})
 
 	it('records nothing when nothing changed', () => {
 		expect(diff_how_to_fields({ submitted: { ...ALTAR }, current: ALTAR })).toEqual({})
+	})
+})
+
+describe('same_how_to_term', () => {
+	it('matches entries for the same term, whatever else differs', () => {
+		expect(same_how_to_term({ a: ALTAR, b: { ...ALTAR, structure: 'altar of Baal' } })).toBe(true)
+	})
+
+	it.each([
+		['stem', { ...ALTAR, stem: 'Altar' }],
+		['sense', { ...ALTAR, sense: 'B' }],
+		['part of speech', { ...ALTAR, part_of_speech: 'Verb' as const }],
+	])('tells terms apart by %s', (_, other) => {
+		expect(same_how_to_term({ a: ALTAR, b: other })).toBe(false)
 	})
 })
 
@@ -77,12 +89,11 @@ describe('can_approve_how_to_change', () => {
 	})
 })
 
-describe('format_how_to_level', () => {
+describe('format_how_to_term', () => {
 	it.each([
-		[-1, 'N/A'],
-		[0, '0'],
-		[2, '2'],
-	])('shows level %i as %s', (level, shown) => {
-		expect(format_how_to_level(level)).toBe(shown)
+		[{ stem: 'disciple', sense: 'A', part_of_speech: 'Noun' as const }, 'disciple-A (Noun)'],
+		[{ stem: 'fellowship', sense: '', part_of_speech: 'Noun' as const }, 'fellowship (Noun)'],
+	])('shows %o as %s', (term, shown) => {
+		expect(format_how_to_term(term)).toBe(shown)
 	})
 })
