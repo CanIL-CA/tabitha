@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './canil.css';
+@import './entities.css';
 
 /* Scans packages/ui/src (this file's parent directory) so consuming apps' Tailwind
 	 builds pick up classes used only in shared components like Brand.svelte and
