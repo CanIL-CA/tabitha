@@ -1,5 +1,7 @@
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
-import { merge_how_to_results } from './ontology'
+import type { D1DatabaseSession } from '@cloudflare/workers-types'
+import { get_concepts, get_public_simplification_hints, merge_how_to_results } from './ontology'
 import type { Concept, HowToHint } from '#lib/types.js'
 
 function concept({ stem = 'baby', sense = 'A', part_of_speech = 'Noun' as Concept['part_of_speech'] } = {}): Concept {
@@ -99,5 +101,89 @@ describe('merge_how_to_results', () => {
 
 		expect(merged).toHaveLength(1)
 		expect(merged[0].how_to_hints).toEqual([orphan, another])
+	})
+})
+
+// The columns search reads, as they're defined in the Ontology snapshots (tools/databases/snapshots), with stems from the Ontology
+const SEARCH_SCHEMA = `
+	CREATE TABLE Concepts (id INTEGER, stem TEXT, sense TEXT, part_of_speech TEXT, level INTEGER, gloss TEXT, categorization TEXT, curated_examples TEXT);
+	CREATE TABLE Complex_Terms (id INTEGER, stem TEXT, sense TEXT, part_of_speech TEXT, structure TEXT, pairing TEXT, explication TEXT, notes TEXT);
+	CREATE TABLE Changes (id INTEGER, concept_stem TEXT, concept_sense TEXT, concept_part_of_speech TEXT, data TEXT, action TEXT, suggested_date TEXT, approved_date TEXT, applied_date TEXT);
+	INSERT INTO Concepts VALUES (1, '-Begin Episode', 'A', 'Adposition', 1, 'marks the beginning of a new episode', '', '');
+	INSERT INTO Concepts VALUES (2, 'Day-of-Atonement', 'A', 'Noun', 4, 'the day Israel''s sins were forgiven', '', '');
+	INSERT INTO Concepts VALUES (3, 'atonement', 'A', 'Noun', 3, 'the removal of sin', '', '');
+	INSERT INTO Concepts VALUES (4, 'take-off', 'A', 'Verb', 2, 'to remove clothing', '', '');
+	INSERT INTO Concepts VALUES (5, 'off', 'A', 'Adverb', 1, 'away from', '', '');
+	INSERT INTO Concepts VALUES (6, 'offer', 'A', 'Verb', 2, 'to give as a sacrifice', '', '');
+	INSERT INTO Concepts VALUES (7, 'tree', 'A', 'Noun', 1, 'a large plant', '', '');
+	INSERT INTO Concepts VALUES (8, 'tree-fig', 'A', 'Noun', 2, 'a tree that grows figs', '', '');
+	INSERT INTO Concepts VALUES (9, 'bend-over', 'A', 'Verb', 2, 'to lower the upper body', '', '');
+	INSERT INTO Complex_Terms VALUES (1, 'bend-over', 'A', 'Verb', 'structure', 'pairing', 'explication', '');
+	INSERT INTO Complex_Terms VALUES (2, 'broom-tree-or-bush', '', 'Noun', 'structure', 'pairing', 'explication', '');
+`
+
+// Wraps an in-memory SQLite database in the slice of D1's session API that search uses
+function create_search_db(): D1DatabaseSession {
+	const sqlite = new DatabaseSync(':memory:')
+	sqlite.exec(SEARCH_SCHEMA)
+
+	const statement = ({ sql, params }: { sql: string, params: SQLInputValue[] }) => ({
+		all: async () => ({ results: sqlite.prepare(sql).all(...params) }),
+	})
+
+	return {
+		prepare: (sql: string) => ({ ...statement({ sql, params: [] }), bind: (...params: SQLInputValue[]) => statement({ sql, params }) }),
+	} as unknown as D1DatabaseSession
+}
+
+async function search(q: string): Promise<Concept[]> {
+	return get_concepts(create_search_db())({ q, scope: 'stems', category: '' })
+}
+
+const stems_of = (concepts: Concept[]) => concepts.map(concept => concept.stem)
+
+describe('get_concepts', () => {
+	it('finds whole words inside hyphenated terms, but not parts of words', async () => {
+		const stems = stems_of(await search('off'))
+
+		expect(stems.sort()).toEqual(['off', 'take-off'])
+	})
+
+	it('lists exact matches first', async () => {
+		const stems = stems_of(await search('atonement'))
+
+		expect(stems).toEqual(['atonement', 'Day-of-Atonement'])
+	})
+
+	it('finds how-to terms by a word inside them', async () => {
+		const stems = stems_of(await search('tree'))
+
+		expect(stems.sort()).toEqual(['broom-tree-or-bush', 'tree', 'tree-fig'])
+	})
+
+	it("keeps a how-to term with its concept when a word inside it matches, so it isn't labeled as missing from the Ontology", async () => {
+		const [bend_over] = await search('over')
+
+		expect(bend_over.stem).toBe('bend-over')
+		expect(bend_over.status).toBe('in ontology')
+		expect(bend_over.how_to_hints).toHaveLength(1)
+	})
+
+	it('matches the whole stem when the search has wildcards', async () => {
+		const stems = stems_of(await search('tree*'))
+
+		expect(stems.sort()).toEqual(['tree', 'tree-fig'])
+	})
+
+	it('finds nothing for an empty search, even stems that start with a hyphen', async () => {
+		expect(await search('')).toEqual([])
+	})
+})
+
+describe('get_public_simplification_hints', () => {
+	it('matches whole stems only, so API lookups are unchanged', async () => {
+		const hints = await get_public_simplification_hints(create_search_db())({ q: 'over', scope: 'stems', category: '' })
+
+		expect(hints).toEqual([])
 	})
 })

@@ -88,12 +88,13 @@ export const get_concepts =(db: D1DatabaseSession) => async (concept_filter: Con
 			.add_filter('sense = ?', [parsed_concept.sense])
 	} else {
 		const normalized_q = normalize_wildcards(concept_filter.q)
+		const [stem_sql, stem_params] = stem_or_word_filter(normalized_q)
 
 		const scope_filters: Record<string, [string, string[]]> = {
-			stems: ['stem LIKE ?', [normalized_q]],
-			semantic: ['stem LIKE ?', [normalized_q]],
+			stems: [stem_sql, stem_params],
+			semantic: [stem_sql, stem_params],
 			glosses: ['gloss LIKE ?', [`%${normalized_q}%`]],
-			all: ['stem LIKE ? OR gloss LIKE ?', [normalized_q, `%${normalized_q}%`]],
+			all: [`${stem_sql} OR gloss LIKE ?`, [...stem_params, `%${normalized_q}%`]],
 		}
 		const filter_clause = scope_filters[concept_filter.scope] ?? scope_filters.stems
 		query_builder.add_filter(filter_clause[0], filter_clause[1])
@@ -110,7 +111,23 @@ export const get_concepts =(db: D1DatabaseSession) => async (concept_filter: Con
 	}
 
 	const how_to_results = await get_simplification_hints(db)(concept_filter)
-	return merge_how_to_results({ concepts, how_to_results })
+	return exact_matches_first({ concepts: merge_how_to_results({ concepts, how_to_results }), q: concept_filter.q })
+}
+
+// Whole words inside a hyphenated term match too: 'off' finds take-off, but 'of' doesn't find off.
+// instr() rather than LIKE, since D1 rejects LIKE patterns over 50 bytes.
+const STEM_OR_WORD_SQL = `stem LIKE ? OR instr('-' || lower(stem) || '-', '-' || lower(?) || '-') > 0`
+
+/** An empty search, or one with wildcards, matches the whole stem, as it always has */
+function stem_or_word_filter(q: string): [string, string[]] {
+	if (!q || /[%_]/.test(q)) return ['stem LIKE ?', [q]]
+
+	return [STEM_OR_WORD_SQL, [q, q]]
+}
+
+function exact_matches_first({ concepts, q }: { concepts: Concept[], q: string }): Concept[] {
+	const is_exact = (concept: Concept) => concept.stem.toLowerCase() === q.toLowerCase()
+	return [...concepts.filter(is_exact), ...concepts.filter(concept => !is_exact(concept))]
 }
 
 function transform(match_from_db: DbRowConcept): Concept {
@@ -139,7 +156,7 @@ export async function get_version(db: D1DatabaseSession): Promise<string> {
  * case-insensitive match, will accept % as a wildcard as well as sense-specific search, e.g., love-A
  */
 export const get_simplification_hints = (db: D1DatabaseSession) => async (filter: ConceptSearchFilter): Promise<HowToHint[]> => {
-	const query_builder = build_hints_query({ db, filter, columns: '*' })
+	const query_builder = build_hints_query({ db, filter, columns: '*', match_words: true })
 	if (!query_builder) return []
 
 	const { results } = await query_builder.prepare().all<HowToHint>()
@@ -177,7 +194,8 @@ export const get_public_simplification_hints = (db: D1DatabaseSession) => async 
 	}))
 }
 
-function build_hints_query({ db, filter, columns }: { db: D1DatabaseSession, filter: ConceptSearchFilter, columns: string }): ConceptQueryBuilder | null {
+/** The public API keeps matching whole stems only, so its callers' lookups don't change */
+function build_hints_query({ db, filter, columns, match_words = false }: { db: D1DatabaseSession, filter: ConceptSearchFilter, columns: string, match_words?: boolean }): ConceptQueryBuilder | null {
 	if (filter.scope === 'glosses') {
 		// a glosses search doesn't make sense for simplification hints
 		return null
@@ -196,7 +214,8 @@ function build_hints_query({ db, filter, columns }: { db: D1DatabaseSession, fil
 			.add_filter('sense = ?', [parsed_filter.sense])
 	} else {
 		const normalized_q = normalize_wildcards(filter.q)
-		query_builder.add_filter('stem LIKE ?', [normalized_q])
+		const [stem_sql, stem_params] = match_words ? stem_or_word_filter(normalized_q) : ['stem LIKE ?', [normalized_q]]
+		query_builder.add_filter(stem_sql, stem_params)
 
 		if (normalized_q === '%') {
 			// if the query is just a wildcard, just return hints for existing concepts (ones with a sense),
