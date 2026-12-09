@@ -1,5 +1,5 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
-import type { ChangesUserInfo,  SourceChange, SourceChangeBatch, NewSourceChange } from '#lib/types.js'
+import type { ChangeLogBatch, ChangesUserInfo, SourceChange, SourceChangeBatch, NewSourceChange } from '#lib/types.js'
 import type { Reference } from '@tabitha/types'
 import { get_user_names } from '@tabitha/auth'
 
@@ -62,11 +62,32 @@ export async function get_change_batches(db: D1DatabaseSession): Promise<SourceC
 	const sql = `
 		SELECT *
 		FROM ChangeBatches
-		ORDER BY id
+		ORDER BY id DESC
 	`
 
 	const { results } = await db.prepare(sql).all<DbChangeBatch>()
 	return results.map(to_source_change_batch)
+}
+
+/** Every batch, newest first, with the verses its changes touch. */
+export async function get_change_log({ db, type }: { db: D1DatabaseSession, type: string }): Promise<ChangeLogBatch[]> {
+	const sql = `
+		SELECT batch_id, id_primary, id_secondary, id_tertiary
+		FROM Changes
+		ORDER BY id
+	`
+
+	const [batches, { results }] = await Promise.all([
+		get_change_batches(db),
+		db.prepare(sql).all<Pick<DbChange, 'batch_id' | 'id_primary' | 'id_secondary' | 'id_tertiary'>>(),
+	])
+
+	const changes_by_batch = Map.groupBy(results, change => change.batch_id)
+
+	return batches.map(batch => ({
+		...batch,
+		references: (changes_by_batch.get(batch.id) ?? []).map(({ id_primary, id_secondary, id_tertiary }) => ({ type, id_primary, id_secondary, id_tertiary })),
+	}))
 }
 
 export async function get_change_batch({ db, batch_id }: { db: D1DatabaseSession, batch_id: number }): Promise<SourceChangeBatch | undefined> {
@@ -272,21 +293,30 @@ function to_source_change({ row, type }: { row: DbChangeWithBatch, type: string 
 	}
 }
 
-export async function transform_with_users({ changes, locals }: { changes: SourceChange[], locals: App.Locals }): Promise<SourceChange[]> {
-	const user_names = locals ? await get_user_names(locals) : new Map()
+type NameBatchUsersOptions<Batch extends SourceChangeBatch> = {
+	batch: Batch
+	user_names: Map<number, string>
+}
 
-	function apply_username(info: ChangesUserInfo | null): ChangesUserInfo | null {
-		return info ? { id: undefined, name: user_names.get(info.id) ?? '' } : null
+// Swaps each user id for a display name, so ids never reach the browser.
+function name_batch_users<Batch extends SourceChangeBatch>({ batch, user_names }: NameBatchUsersOptions<Batch>): Batch {
+	const to_named = (info: ChangesUserInfo): ChangesUserInfo => ({ id: undefined, name: user_names.get(info.id!) ?? '' })
+
+	return {
+		...batch,
+		user: to_named(batch.user),
+		approved_by: batch.approved_by ? to_named(batch.approved_by) : null,
 	}
+}
 
-	return changes.map(change => ({
-		...change,
-		batch: {
-			...change.batch,
-			user: apply_username(change.batch.user)!,
-			approved_by: apply_username(change.batch.approved_by)
-		}
-	}))
+export async function transform_with_users({ changes, locals }: { changes: SourceChange[], locals: App.Locals }): Promise<SourceChange[]> {
+	const user_names = await get_user_names(locals)
+	return changes.map(change => ({ ...change, batch: name_batch_users({ batch: change.batch, user_names }) }))
+}
+
+export async function transform_batches_with_users<Batch extends SourceChangeBatch>({ batches, locals }: { batches: Batch[], locals: App.Locals }): Promise<Batch[]> {
+	const user_names = await get_user_names(locals)
+	return batches.map(batch => name_batch_users({ batch, user_names }))
 }
 
 export async function get_version(db: D1DatabaseSession): Promise<string> {

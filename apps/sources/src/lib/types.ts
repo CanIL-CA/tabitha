@@ -138,3 +138,7 @@ export type NewSourceChange = Pick<SourceChange, 'reference' | 'phase_1_encoding
 export type SourceChangeSubmission = Pick<NewSourceChange, 'phase_1_encoding' | 'semantic_encoding' | 'notes' | 'batch_name' | 'batch_comment'>
 
 export type SourceBatchEditableData = Pick<SourceChangeBatch, 'name' | 'comment'>
+
+export type ChangeLogBatch = SourceChangeBatch & {
+	references: Reference[]
+}
