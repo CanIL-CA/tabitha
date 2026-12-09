@@ -56,8 +56,12 @@ async function update_status(d1_database_name: string): Promise<void> {
 	rmSync(sql_file)
 
 	log.step(`Writing ${snapshot_name}...`)
-	const raw_dump = await $`sqlite3 --escape off ${raw_path} .dump`.text()
-	await Bun.write(snapshot_path, to_d1_importable(raw_dump))
+	const sqlite_version = await $`sqlite3 --version`.text()
+	const snapshot = to_d1_importable(await $`sqlite3 ${escape_off_args(sqlite_version)} ${raw_path} .dump`.text())
+	if (snapshot.includes('unistr(')) {
+		throw new Error(`The dump of ${raw_name} holds unistr() calls, which D1 rejects (sqlite3 ${sqlite_version.split(' ')[0]}). Nothing was uploaded to R2.`)
+	}
+	await Bun.write(snapshot_path, snapshot)
 
 	if (in_r2) {
 		for (const [key, file] of [[`raw/${raw_name}`, raw_path], [`snapshots/${snapshot_name}`, snapshot_path]]) {
@@ -69,6 +73,17 @@ async function update_status(d1_database_name: string): Promise<void> {
 	}
 
 	log.summary()
+}
+
+/**
+ * sqlite3 3.50 and later write control characters in a dump as unistr() calls, which D1 rejects,
+ * unless told `--escape off`. Older versions, such as the one on GitHub's Ubuntu runners, don't
+ * know that option and never write unistr().
+ */
+export function escape_off_args(sqlite_version: string): string[] {
+	const [major, minor] = sqlite_version.split('.').map(Number)
+	const supports_escape = major > 3 || major === 3 && minor >= 50
+	return supports_escape ? ['--escape', 'off'] : []
 }
 
 async function download_raw({ raw_name, raw_path }: { raw_name: string, raw_path: string }): Promise<void> {
