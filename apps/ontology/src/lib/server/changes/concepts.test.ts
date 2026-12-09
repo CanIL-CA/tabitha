@@ -43,15 +43,15 @@ describe('compare_stems', () => {
 // The columns get_stem_senses reads, as they're defined in the Ontology snapshots (tools/databases/snapshots)
 const SCHEMA = `
 	CREATE TABLE Concepts (id INTEGER, stem TEXT, sense TEXT, part_of_speech TEXT, gloss TEXT, level INTEGER);
-	CREATE TABLE Changes (id INTEGER PRIMARY KEY, concept_stem TEXT, concept_sense TEXT, concept_part_of_speech TEXT, action TEXT, data TEXT, approved_date TEXT, applied_date TEXT);
+	CREATE TABLE Changes (id INTEGER PRIMARY KEY, concept_stem TEXT, concept_sense TEXT, concept_part_of_speech TEXT, action TEXT, data TEXT, status TEXT);
 	INSERT INTO Concepts VALUES (1, 'run', 'A', 'Verb', '(simple) to move fast', 1);
 	INSERT INTO Concepts VALUES (2, 'run', 'B', 'Verb', '(complex) to manage', 2);
 	INSERT INTO Concepts VALUES (3, 'run', 'A', 'Noun', '(simple) a fast race', 1);
 	INSERT INTO Concepts VALUES (4, 'Run', 'A', 'Verb', '(proper name) a place', 4);
-	INSERT INTO Changes VALUES (1, 'run', 'C', 'Verb', 'create', '{"gloss":{"value":"(simple) to flow"}}', NULL, NULL);
-	INSERT INTO Changes VALUES (2, 'run', 'D', 'Verb', 'create', '{"gloss":{"value":"(complex) to campaign"}}', '2026-10-01', NULL);
-	INSERT INTO Changes VALUES (3, 'run', 'E', 'Verb', 'create', '{"gloss":{"value":"already applied"}}', '2026-10-01', '2026-10-02');
-	INSERT INTO Changes VALUES (4, 'run', 'A', 'Verb', 'update', '{"gloss":{"value":"an edit"}}', NULL, NULL);
+	INSERT INTO Changes VALUES (1, 'run', 'C', 'Verb', 'create', '{"gloss":{"value":"(simple) to flow"}}', 'suggested');
+	INSERT INTO Changes VALUES (2, 'run', 'D', 'Verb', 'create', '{"gloss":{"value":"(complex) to campaign"}}', 'approved');
+	INSERT INTO Changes VALUES (3, 'run', 'E', 'Verb', 'create', '{"gloss":{"value":"already applied"}}', 'applied');
+	INSERT INTO Changes VALUES (4, 'run', 'A', 'Verb', 'update', '{"gloss":{"value":"an edit"}}', 'suggested');
 `
 
 // Wraps an in-memory SQLite database in the slice of D1's session API that get_stem_senses uses
