@@ -21,6 +21,10 @@
 
 	// svelte-ignore state_referenced_locally
 	let concept_data = $state(data.concept_data)
+	// svelte-ignore state_referenced_locally
+	let comment = $state(data.comment)
+	// a user who can't add concepts directly records a suggestion, and so does anyone editing one
+	let is_suggestion = $derived(Boolean(data.change_id) || !data.user?.permissions.can_add)
 
 	let validation = $derived(validate_concept(concept_data))
 	let can_save = $derived(concept_data.stem && concept_data.sense && concept_data.part_of_speech && Object.keys(validation.errors).length === 0)
@@ -49,7 +53,7 @@
 		dismiss_toast()
 
 		try {
-			const outcome = await enqueue({ action: 'create', body: { ...$state.snapshot(concept_data), change_id: data.change_id } })
+			const outcome = await enqueue({ action: 'create', body: { ...$state.snapshot(concept_data), change_id: data.change_id, comment: is_suggestion ? comment : undefined } })
 
 			if (outcome.type === 'failed') {
 				error_message = outcome.message
@@ -247,6 +251,14 @@
 					<p class="label text-xs text-error">{validation.errors.categories[0]}</p>
 				{/if}
 			</section>
+
+			{#if is_suggestion}
+				<fieldset class="fieldset">
+					<legend class="fieldset-legend font-semibold">Comment for the reviewer</legend>
+					<p id="comment-hint" class="label text-xs text-accent">optional - why you're suggesting this concept</p>
+					<textarea name="comment" bind:value={comment} aria-describedby="comment-hint" class="textarea textarea-bordered field-sizing-content w-full" rows="2"></textarea>
+				</fieldset>
+			{/if}
 
 			<div class="flex gap-2">
 				<button type="submit" disabled={!can_save || saving} class="btn btn-primary">

@@ -194,6 +194,12 @@
 								<span class="text-xs opacity-75 font-mono">{change.suggested_by.name}</span>
 							</div>
 						{/if}
+						{#if change.comment}
+							<p class="mt-1 flex items-start gap-1 text-xs italic whitespace-pre-line">
+								<Icon icon="mdi:comment-text-outline" class="h-4 w-4 shrink-0" />
+								{change.comment}
+							</p>
+						{/if}
 					</td>
 					<td>
 						{#if change.approved_by}

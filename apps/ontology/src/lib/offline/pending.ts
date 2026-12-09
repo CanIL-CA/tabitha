@@ -22,6 +22,7 @@ function to_change({ mutation, concept }: { mutation: QueuedMutation, concept?: 
 			} })
 			: create_change_fields(change_data),
 		action: mutation.action,
+		...change_data.comment?.trim() ? { comment: change_data.comment.trim() } : {},
 		suggested_by: null,
 		approved_by: null,
 		applied_date: null,

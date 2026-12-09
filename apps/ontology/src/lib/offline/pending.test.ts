@@ -32,7 +32,7 @@ const NOUN_BODY: ConceptUpdateData = {
 function mutation({ client_id, action, body = NOUN_BODY }: {
 	readonly client_id: string
 	readonly action: QueuedMutation['action']
-	readonly body?: ConceptUpdateData
+	readonly body?: QueuedMutation['body']
 }): QueuedMutation {
 	return { client_id, action, body, status: 'pending', retry_count: 0 }
 }
@@ -166,6 +166,15 @@ describe('check_for_pending_creates', () => {
 				categories: { value: [] },
 			},
 		})
+	})
+
+	it("carries a queued suggestion's comment apart from the field changes", async () => {
+		queue_holds(mutation({ client_id: 'a', action: 'create', body: { ...NOUN_BODY, comment: 'Needed for Luke 2:12' } }))
+
+		const [change] = await check_for_pending_creates()
+
+		expect(change.comment).toBe('Needed for Luke 2:12')
+		expect(change.data).not.toHaveProperty('comment')
 	})
 
 	it('returns nothing when no creates are queued', async () => {

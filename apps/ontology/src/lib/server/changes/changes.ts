@@ -78,6 +78,19 @@ type ChangeSubmission = {
 	readonly action: OntologyChangeAction
 	readonly data: ConceptUpdateData
 	readonly user: OntologyUser
+	// only kept for a suggestion: a change applied directly has no reviewer to read it
+	readonly comment?: string
+}
+
+// The data JSON as stored: the field changes, plus the suggester's comment beside them.
+type StoredChangeData = OntologyChangeDataFields & {
+	comment?: string
+}
+
+function stringify_change_data({ change_data, comment }: { change_data: OntologyChangeDataFields, comment?: string }): string {
+	const trimmed_comment = comment?.trim()
+	const stored: StoredChangeData = trimmed_comment ? { ...change_data, comment: trimmed_comment } : change_data
+	return JSON.stringify(stored)
 }
 
 async function prepare_change_data({ db, action, data }: Pick<ChangeSubmission, 'db' | 'action' | 'data'>) {
@@ -89,7 +102,7 @@ async function prepare_change_data({ db, action, data }: Pick<ChangeSubmission, 
 }
 
 // Records an edit as an unapproved, unapplied suggestion, for an authorized user to review later.
-export async function suggest_change({ db, action, data, user }: ChangeSubmission): Promise<boolean> {
+export async function suggest_change({ db, action, data, user, comment }: ChangeSubmission): Promise<boolean> {
 	const { stem, sense, part_of_speech, change_data } = await prepare_change_data({ db, action, data })
 
 	const sql = `
@@ -105,7 +118,7 @@ export async function suggest_change({ db, action, data, user }: ChangeSubmissio
 		VALUES (?, ?, ?, ?, ?, ?, ?)
 	`
 	await db.prepare(sql)
-		.bind(stem, sense, part_of_speech, JSON.stringify(change_data), action, user.id!, new Date().toISOString())
+		.bind(stem, sense, part_of_speech, stringify_change_data({ change_data, comment }), action, user.id!, new Date().toISOString())
 		.run()
 	return false
 }
@@ -240,13 +253,13 @@ export async function get_and_validate_change({ id, action, locals }: GetAndVali
 	return change
 }
 
-type EditSuggestedChangeOptions = Pick<ChangeSubmission, 'db' | 'action' | 'data'> & {
+type EditSuggestedChangeOptions = Pick<ChangeSubmission, 'db' | 'action' | 'data' | 'comment'> & {
 	readonly id: number
 }
 
 // Rewrites a still-unapproved suggestion in place, re-diffing it against the concept's current data.
 // It stays a suggestion awaiting approval, so it's never applied here.
-export async function edit_suggested_change({ db, action, data, id }: EditSuggestedChangeOptions): Promise<boolean> {
+export async function edit_suggested_change({ db, action, data, comment, id }: EditSuggestedChangeOptions): Promise<boolean> {
 	const { stem, sense, part_of_speech, change_data } = await prepare_change_data({ db, action, data })
 
 	const sql = `
@@ -255,7 +268,7 @@ export async function edit_suggested_change({ db, action, data, id }: EditSugges
 		WHERE id = ? AND approved_date IS NULL
 	`
 	await db.prepare(sql)
-		.bind(stem, sense, part_of_speech, JSON.stringify(change_data), id)
+		.bind(stem, sense, part_of_speech, stringify_change_data({ change_data, comment }), id)
 		.run()
 	return false
 }
@@ -278,6 +291,13 @@ export async function approve_change({ db, id, user }: ApproveChangeOptions): Pr
 	return (await get_change({ db, id }))!
 }
 
+// A comment is the suggester's note to a reviewer, so pages and APIs anyone can see leave it out.
+export function without_comment(change: OntologyChange): OntologyChange {
+	const public_change = { ...change }
+	delete public_change.comment
+	return public_change
+}
+
 function transform(db_change: DbOntologyChange): OntologyChange {
 	const {
 		id,
@@ -293,6 +313,7 @@ function transform(db_change: DbOntologyChange): OntologyChange {
 		applied_date,
 		version,
 	} = db_change
+	const { comment, ...fields } = JSON.parse(data) as StoredChangeData
 
 	return {
 		id,
@@ -301,8 +322,9 @@ function transform(db_change: DbOntologyChange): OntologyChange {
 			sense: concept_sense,
 			part_of_speech: concept_part_of_speech,
 		},
-		data: JSON.parse(data) as OntologyChangeDataFields,
+		data: fields,
 		action,
+		...comment ? { comment } : {},
 		suggested_by: suggested_by_id && suggested_date ? { id: suggested_by_id, date: new Date(suggested_date), name: '' } : null,
 		approved_by: approved_by_id && approved_date ? { id: approved_by_id, date: new Date(approved_date), name: '' } : null,
 		applied_date: applied_date ? new Date(applied_date) : null,

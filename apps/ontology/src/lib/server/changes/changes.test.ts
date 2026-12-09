@@ -5,6 +5,7 @@ import { get_concept_for_update } from './concepts'
 import type { OntologyChange, ConceptCreateData, OntologyUser } from '#lib/types.js'
 import {
 	apply_change_directly,
+	apply_pending_changes,
 	approve_change,
 	can_approve_change,
 	can_edit_change,
@@ -15,6 +16,7 @@ import {
 	get_change_from_url,
 	get_pending_changes_for_concept,
 	suggest_change,
+	without_comment,
 } from './changes'
 
 // The tables changes.ts and the modules it calls read and write, as they're defined in the Ontology
@@ -168,6 +170,38 @@ describe('suggest_change', () => {
 		])
 		expect(query<{ stem: string }>(CONCEPT_STEMS_SQL).map(({ stem }) => stem)).toEqual(['faith', 'trust'])
 	})
+
+	it("stores the suggester's comment in the data JSON, and reads it back apart from the field changes", async () => {
+		const { db, query } = create_test_db()
+
+		await suggest_change({ db, action: 'create', data: create_data, user, comment: '  Needed for "peace on earth" in Luke 2:14 ' })
+
+		expect(query("SELECT json_extract(data, '$.comment') AS comment FROM Changes")).toEqual([{ comment: 'Needed for "peace on earth" in Luke 2:14' }])
+		const change = (await get_change({ db, id: 1 }))!
+		expect(change.comment).toBe('Needed for "peace on earth" in Luke 2:14')
+		expect(change.data).not.toHaveProperty('comment')
+	})
+
+	it('records no comment when it is blank', async () => {
+		const { db } = create_test_db()
+
+		await suggest_change({ db, action: 'create', data: create_data, user, comment: '   ' })
+
+		expect((await get_change({ db, id: 1 }))!).not.toHaveProperty('comment')
+	})
+
+	it('applies a commented suggestion once approved, leaving the comment out of the concept', async () => {
+		const { db, query } = create_test_db()
+		await suggest_change({ db, action: 'create', data: create_data, user, comment: 'Needed for Luke 2:14' })
+		await approve_change({ db, id: 1, user })
+
+		const { count } = await apply_pending_changes(db)
+
+		expect(count).toBe(1)
+		expect(query("SELECT gloss, brief_gloss, curated_examples FROM Concepts WHERE stem = 'peace'")).toEqual([
+			{ gloss: 'a state of calm', brief_gloss: '', curated_examples: '' },
+		])
+	})
 })
 
 describe('apply_change_directly', () => {
@@ -190,6 +224,14 @@ describe('apply_change_directly', () => {
 		expect(change).toMatchObject({ action: 'create', suggested_by_id: null, approved_by_id: user.id, version: '3.0.9501' })
 		expect(change.applied_date).not.toBeNull()
 		expect(query<{ version: string }>('SELECT version FROM Version')).toEqual([{ version: '3.0.9501' }])
+	})
+
+	it('keeps no comment, since there is no reviewer to read it', async () => {
+		const { db } = create_test_db()
+
+		await apply_change_directly({ db, action: 'create', data: create_data, user, comment: 'Needed for Luke 2:14' })
+
+		expect((await get_change({ db, id: 1 }))!).not.toHaveProperty('comment')
 	})
 })
 
@@ -360,5 +402,34 @@ describe('edit_suggested_change', () => {
 		await edit_suggested_change({ db, id: 1, action: 'create', data: create_data })
 
 		expect((await get_change({ db, id: 1 }))!.data).toEqual({})
+	})
+
+	const commented_suggestion = `INSERT INTO Changes (id, concept_stem, concept_sense, concept_part_of_speech, action, data, suggested_by_id, suggested_date)
+		VALUES (1, 'peace', 'A', 'Noun', 'create', '{"comment":"Needed for Luke 2:14"}', 2, '2026-10-01T00:00:00.000Z')`
+
+	it('replaces the comment', async () => {
+		const { db, query } = create_test_db()
+		query(commented_suggestion)
+
+		await edit_suggested_change({ db, id: 1, action: 'create', data: create_data, comment: 'Also covers Isaiah 9:6' })
+
+		expect((await get_change({ db, id: 1 }))!.comment).toBe('Also covers Isaiah 9:6')
+	})
+
+	it('clears the comment when it is left blank', async () => {
+		const { db, query } = create_test_db()
+		query(commented_suggestion)
+
+		await edit_suggested_change({ db, id: 1, action: 'create', data: create_data, comment: '' })
+
+		expect((await get_change({ db, id: 1 }))!).not.toHaveProperty('comment')
+	})
+})
+
+describe('without_comment', () => {
+	it('leaves out the comment and keeps everything else', () => {
+		const change = make_change({ data: { gloss: { value: 'a state of calm' } } })
+
+		expect(without_comment({ ...change, comment: 'Needed for Luke 2:14' })).toEqual(change)
 	})
 })

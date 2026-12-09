@@ -101,6 +101,8 @@ export type OntologyChange = {
 	concept: ConceptKey
 	data: OntologyChangeDataFields
 	action: OntologyChangeAction
+	// the suggester's note to whoever reviews the suggestion
+	comment?: string
 	suggested_by: WorkflowInfo | null
 	approved_by: WorkflowInfo | null
 	applied_date: Date | null
@@ -135,9 +137,10 @@ export type SaveResult = 'applied' | 'pending' | 'queued'
 // for the create/update Concept pages
 
 // What the create/update pages submit: change_id is set when the save edits an existing, still-unapproved
-// suggestion in place instead of recording a new change.
+// suggestion in place instead of recording a new change. A comment is kept only when the save is a suggestion.
 export type ConceptSubmission = ConceptUpdateData & {
 	change_id?: number
+	comment?: string
 }
 
 export type SenseStatus = 'in ontology' | 'suggested' | 'approved' | 'unsynced'
