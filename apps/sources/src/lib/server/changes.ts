@@ -1,4 +1,4 @@
-import type { D1DatabaseSession } from '@cloudflare/workers-types'
+import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
 import type { ChangesUserInfo,  SourceChange, SourceChangeBatch, NewSourceChange } from '#lib/types.js'
 import type { Reference, SourceStatus } from '@tabitha/types'
 import { get_user_names } from '@tabitha/auth'
@@ -70,6 +70,17 @@ export async function get_change_batches(db: D1DatabaseSession): Promise<SourceC
 	return results.map(to_source_change_batch)
 }
 
+export async function get_change_batch({ db, batch_id }: { db: D1DatabaseSession, batch_id: number }): Promise<SourceChangeBatch | undefined> {
+	const sql = `
+		SELECT *
+		FROM ChangeBatches
+		WHERE id = ?
+	`
+
+	const result = await db.prepare(sql).bind(batch_id).first<DbChangeBatch>()
+	return result ? to_source_change_batch(result) : undefined
+}
+
 export async function get_changes_for_batch({ db, type, batch_id }: { db: D1DatabaseSession, type: string, batch_id: number }): Promise<SourceChange[]> {
 	const sql = `
 		${CHANGE_WITH_BATCH_SELECT}
@@ -97,7 +108,7 @@ export async function get_changes_for_reference({ db, reference }: { db: D1Datab
 
 // For now every save starts its own batch. Both inserts run in one D1 batch, so they commit
 // or fail together, and last_insert_rowid() links the change to the batch just created.
-export async function save_source_change({ db, change }: { db: D1DatabaseSession, change: NewSourceChange }): Promise<SourceChange> {
+export async function save_single_source_change({ db, change }: { db: D1DatabaseSession, change: NewSourceChange }): Promise<SourceChange> {
 	const insert_batch_sql = `
 		INSERT INTO ChangeBatches (name, comment, base_version, user_id)
 		VALUES (?, ?, (SELECT version FROM Version LIMIT 1), ?)
@@ -140,6 +151,90 @@ export async function save_source_change({ db, change }: { db: D1DatabaseSession
 		semantic_encoding: db_change.semantic_encoding,
 		notes: db_change.notes,
 		saved_date: new Date(db_change.saved_date),
+	}
+}
+
+export async function approve_batch({ db, batch_id, user_id }: { db: D1DatabaseSession, batch_id: number, user_id: number }): Promise<SourceChangeBatch> {
+	const sql = `
+		UPDATE ChangeBatches
+		SET approved_by_id = ?, approved_date = ?
+		WHERE id = ? AND approved_date IS NULL
+	`
+	await db.prepare(sql).bind(user_id, new Date().toISOString(), batch_id).run()
+
+	return (await get_change_batch({ db, batch_id }))!
+}
+
+export async function apply_single_change_directly({ db, change }: { db: D1DatabaseSession, change: NewSourceChange }): Promise<SourceChangeBatch> {
+	const saved_change = await save_single_source_change({ db, change })
+	const approved_batch = await approve_batch({ db, batch_id: saved_change.batch.id, user_id: change.user_id })
+	const applied_batch = await apply_batch({ db, type: change.reference.type, batch: approved_batch })
+
+	if (applied_batch.applied_date && applied_batch.version) {
+		await set_version({ db, version: applied_batch.version })
+	}
+
+	return applied_batch
+}
+
+async function apply_batch({ db, type, batch }: { db: D1DatabaseSession, type: string, batch: SourceChangeBatch }): Promise<SourceChangeBatch> {
+	try {
+		const changes = await get_changes_for_batch({ db, type, batch_id: batch.id })
+
+		const statements: D1PreparedStatement[] = []
+
+		if (batch.encoding_status) {
+			const change_statement = db.prepare(`
+				UPDATE Sources
+				SET phase_1_encoding = ?, semantic_encoding = ?, notes = ?, status = ?
+				WHERE id_primary = ? AND id_secondary = ? AND id_tertiary = ?
+			`)
+			for (const { reference, phase_1_encoding, semantic_encoding, notes } of changes) {
+				const { id_primary, id_secondary, id_tertiary } = reference
+				statements.push(change_statement.bind(phase_1_encoding, semantic_encoding, notes, batch.encoding_status, id_primary, id_secondary, id_tertiary))
+			}
+		} else {
+			const change_statement = db.prepare(`
+				UPDATE Sources
+				SET phase_1_encoding = ?, semantic_encoding = ?, notes = ?
+				WHERE id_primary = ? AND id_secondary = ? AND id_tertiary = ?
+			`)
+			for (const { reference, phase_1_encoding, semantic_encoding, notes } of changes) {
+				const { id_primary, id_secondary, id_tertiary } = reference
+				statements.push(change_statement.bind(phase_1_encoding, semantic_encoding, notes, id_primary, id_secondary, id_tertiary))
+			}
+		}
+
+		const version = await get_next_version(db)
+		const applied_date = new Date().toISOString()
+
+		const update_batch_statement = db.prepare(`
+			UPDATE ChangeBatches
+			SET applied_date = ?, version = ?
+			WHERE id = ?
+		`).bind(applied_date, version, batch.id)
+
+		statements.push(update_batch_statement)
+
+		await db.batch(statements)
+
+		return {
+			...batch,
+			applied_date: new Date(applied_date),
+			version,
+		}
+
+	} catch (err: unknown) {
+		const message = err instanceof Error ? err.message : String(err)
+		console.error(`Failed to apply batch ${batch.id}: ${message}`)
+
+		const sql = `
+			UPDATE ChangeBatches
+			SET version = ?
+			WHERE id = ?
+		`
+		await db.prepare(sql).bind('Failed', batch.id).run()
+		return { ...batch, version: 'Failed' }
 	}
 }
 
@@ -208,4 +303,32 @@ export async function transform_with_users({ changes, locals }: { changes: Sourc
 			approved_by: apply_username(change.batch.approved_by)
 		}
 	}))
+}
+
+export async function get_version(db: D1DatabaseSession): Promise<string> {
+	const sql = `
+		SELECT version
+		FROM Version
+	`
+	const version = await db.prepare(sql).first<string>('version')
+	return version || ''
+}
+
+async function set_version({ db, version }: { db: D1DatabaseSession, version: string }) {
+	const sql = `
+		UPDATE Version
+		SET version = ?
+	`
+	await db.prepare(sql).bind(version).run()
+}
+
+async function get_next_version(db: D1DatabaseSession): Promise<string> {
+	const current_version = await get_version(db)
+
+	// Any data update only ever bumps the patch version number.
+	// See CONTRIBUTING.md for what would bump a major and minor version.
+
+	// e.g. "1.1.5" -> [1, 1, 5]
+	const [major, minor, patch] = current_version.split('.').map(Number)
+	return [major, minor, patch + 1].join('.')
 }

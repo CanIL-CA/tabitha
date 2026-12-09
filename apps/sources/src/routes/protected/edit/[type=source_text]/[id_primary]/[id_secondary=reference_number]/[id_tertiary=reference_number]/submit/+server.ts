@@ -1,4 +1,4 @@
-import { save_source_change } from '#lib/server/changes.js'
+import { apply_single_change_directly } from '#lib/server/changes.js'
 import { parse_new_source_submission } from '#lib/server/source_submission.js'
 import { error } from '@sveltejs/kit'
 import { read_json_body } from '@tabitha/api-client'
@@ -16,8 +16,12 @@ export async function POST({ request, locals, params: { type, id_primary, id_sec
 		...submission,
 	}
 
+	if (!locals.user!.permissions.can_update) {
+		throw error(401, 'You need permission to update a source.')
+	}
+
 	try {
-		await save_source_change({ db: locals.db, change })
+		await apply_single_change_directly({ db: locals.db, change })
 		return Response.json({ applied: true })
 	} catch (err: unknown) {
 		const message = err instanceof Error ? err.message : String(err)
