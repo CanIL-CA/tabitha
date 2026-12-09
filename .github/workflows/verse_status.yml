@@ -1,0 +1,37 @@
+name: Verse Status
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: "0 8 * * *" # Daily, 08:00 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: verse-status
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update verse status from Kanboard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Workspace
+        uses: ./.github/actions/setup-workspace
+
+      # migrate:status dumps the updated database with the sqlite3 CLI
+      - name: Ensure sqlite3
+        run: command -v sqlite3 || (sudo apt-get update && sudo apt-get install -y --no-install-recommends sqlite3)
+
+      - name: Update the production Sources_Bible database and its R2 copies
+        run: bun run migrate:status
+        working-directory: tools/databases
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # D1 Write and Workers R2 Storage Write, the same access as the backup
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DB_BACKUPS }}
+          KANBOARD_TOKEN: ${{ secrets.KANBOARD_TOKEN }}

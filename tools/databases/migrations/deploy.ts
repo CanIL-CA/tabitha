@@ -1,7 +1,6 @@
 import { $ } from 'bun'
 import { basename, join } from 'path'
 import type { PlannedTask, TaskFamily } from './plan'
-import { apply_status_to_d1 } from './sources/update_status'
 import { create_logger } from './log'
 
 const log = create_logger('Deploy')
@@ -28,7 +27,6 @@ type D1Database = {
 type DeployOptions = {
 	readonly task: PlannedTask
 	readonly dump_file: string
-	readonly date: string
 }
 
 /**
@@ -36,19 +34,11 @@ type DeployOptions = {
  * the owning app's wrangler.jsonc binding at it. Production keeps reading the old database until
  * that wrangler.jsonc change is merged and deployed, so a run from a branch never touches it.
  */
-export async function deploy_to_d1({ task, dump_file, date }: DeployOptions): Promise<void> {
+export async function deploy_to_d1({ task, dump_file }: DeployOptions): Promise<void> {
 	const database_name = basename(task.output_file, '.tabitha.sqlite') // => Sources_Bible_2025-10-22
 	const binding = `DB_${task.id}`
 
 	const database = await create_and_load({ database_name, dump_file })
-
-	// A freshly-deployed Bible db doesn't carry status data (Sources migration only applies status
-	// to the local build if a status CSV happened to be available at that time) -- reapply the latest
-	// known status immediately so a new deploy never regresses to stale/no status. The status CSVs
-	// cover only the Bible.
-	if (task.id === 'Sources_Bible') {
-		await apply_status_to_d1({ d1_database_name: database_name, csv_dir: join(import.meta.dir, '../data/status'), date })
-	}
 
 	if (READ_REPLICATED_FAMILIES.has(task.family)) {
 		await enable_read_replication(database)
