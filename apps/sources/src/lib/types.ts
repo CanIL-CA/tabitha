@@ -104,7 +104,6 @@ export type SourceChangeBatch = {
 	name: string
 	comment: string
 	base_version: string
-	encoding_status: Omit<SourceStatus, 'Unknown'> | null
 	user: ChangesUserInfo
 	suggested_date: Date | null
 	approved_by: ChangesUserInfo | null

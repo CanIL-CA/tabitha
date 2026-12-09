@@ -1,6 +1,6 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
 import type { ChangesUserInfo,  SourceChange, SourceChangeBatch, NewSourceChange } from '#lib/types.js'
-import type { Reference, SourceStatus } from '@tabitha/types'
+import type { Reference } from '@tabitha/types'
 import { get_user_names } from '@tabitha/auth'
 
 // Each source text has its own database, so the Changes tables carry no `type` column:
@@ -23,7 +23,6 @@ type DbChangeBatch = {
 	name: string
 	comment: string
 	base_version: string
-	encoding_status: string | null
 	user_id: number
 	suggested_date: string | null
 	approved_by_id: number | null
@@ -138,7 +137,6 @@ export async function save_single_source_change({ db, change }: { db: D1Database
 			name: db_batch.name,
 			comment: db_batch.comment,
 			base_version: db_batch.base_version,
-			encoding_status: null,
 			user: { id: user_id, name: '' },
 			suggested_date: null,
 			approved_by: null,
@@ -183,26 +181,14 @@ async function apply_batch({ db, type, batch }: { db: D1DatabaseSession, type: s
 
 		const statements: D1PreparedStatement[] = []
 
-		if (batch.encoding_status) {
-			const change_statement = db.prepare(`
-				UPDATE Sources
-				SET phase_1_encoding = ?, semantic_encoding = ?, notes = ?, status = ?
-				WHERE id_primary = ? AND id_secondary = ? AND id_tertiary = ?
-			`)
-			for (const { reference, phase_1_encoding, semantic_encoding, notes } of changes) {
-				const { id_primary, id_secondary, id_tertiary } = reference
-				statements.push(change_statement.bind(phase_1_encoding, semantic_encoding, notes, batch.encoding_status, id_primary, id_secondary, id_tertiary))
-			}
-		} else {
-			const change_statement = db.prepare(`
-				UPDATE Sources
-				SET phase_1_encoding = ?, semantic_encoding = ?, notes = ?
-				WHERE id_primary = ? AND id_secondary = ? AND id_tertiary = ?
-			`)
-			for (const { reference, phase_1_encoding, semantic_encoding, notes } of changes) {
-				const { id_primary, id_secondary, id_tertiary } = reference
-				statements.push(change_statement.bind(phase_1_encoding, semantic_encoding, notes, id_primary, id_secondary, id_tertiary))
-			}
+		const change_statement = db.prepare(`
+			UPDATE Sources
+			SET phase_1_encoding = ?, semantic_encoding = ?, notes = ?
+			WHERE id_primary = ? AND id_secondary = ? AND id_tertiary = ?
+		`)
+		for (const { reference, phase_1_encoding, semantic_encoding, notes } of changes) {
+			const { id_primary, id_secondary, id_tertiary } = reference
+			statements.push(change_statement.bind(phase_1_encoding, semantic_encoding, notes, id_primary, id_secondary, id_tertiary))
 		}
 
 		const version = await get_next_version(db)
@@ -247,7 +233,6 @@ function to_source_change_batch(batch: DbChangeBatch): SourceChangeBatch {
 		name: batch.name,
 		comment: batch.comment,
 		base_version: batch.base_version,
-		encoding_status: batch.encoding_status ? batch.encoding_status as SourceStatus : null,
 		user: to_user_info(batch.user_id),
 		suggested_date: to_date(batch.suggested_date),
 		approved_by: batch.approved_by_id === null ? null : to_user_info(batch.approved_by_id),
@@ -263,7 +248,6 @@ function to_source_change({ row, type }: { row: DbChangeWithBatch, type: string 
 		name: row.batch_name,
 		comment: row.batch_comment,
 		base_version: row.batch_base_version,
-		encoding_status: null,
 		user_id: row.batch_user_id,
 		suggested_date: row.batch_suggested_date,
 		approved_by_id: row.batch_approved_by_id,
