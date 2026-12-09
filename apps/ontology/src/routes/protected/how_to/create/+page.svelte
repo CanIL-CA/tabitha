@@ -9,7 +9,7 @@
 <article class="card bg-base-200 mx-auto w-[80%]">
 	<div class="card-body">
 		<h1 class="card-title">
-			New how-to entry{data.term_locked ? ` for ${format_how_to_term(data.fields)}` : ''}
+			New how-to entry for {data.term_locked ? format_how_to_term(data.fields) : 'an unused term'}
 		</h1>
 
 		<HowToForm fields={data.fields} term_locked={data.term_locked} />

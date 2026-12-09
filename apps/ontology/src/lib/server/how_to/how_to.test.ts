@@ -18,7 +18,7 @@ const SCHEMA_BEFORE_0006 = `
 	INSERT INTO Version VALUES ('4.3.3');
 	INSERT INTO Complex_Terms VALUES ('altar', 'A', 'Noun', '', '', 'Generic: "structure [that people give gifts/sacrifices to God on]"', 'in ontology', 2, '');
 	INSERT INTO Complex_Terms VALUES ('altar', 'A', 'Noun', 'altar of God//Yahweh', '', '"structure of God//Yahweh _optionalButImportant"', 'in ontology', 2, '');
-	INSERT INTO Complex_Terms VALUES ('fellowship', '', 'Noun', 'X has fellowship with Y', 'friendship', 'X and Y spend time together', 'not used', -1, '');
+	INSERT INTO Complex_Terms VALUES ('fellowship', '', 'Noun', 'X has fellowship with Y', '', 'X and Y spend time together', 'not used', -1, '');
 `
 const ALTAR_OF_GOD_ID = 2
 const FELLOWSHIP_ID = 3
@@ -43,7 +43,7 @@ const FELLOWSHIP: HowToFields = {
 	sense: '',
 	part_of_speech: 'Noun',
 	structure: 'X has fellowship with Y',
-	pairing: 'friendship',
+	pairing: '',
 	explication: 'X and Y spend time together',
 	notes: '',
 }
@@ -140,24 +140,40 @@ describe('adding an entry', () => {
 		expect(approved.approved_by).toMatchObject({ id: REVIEWER.id })
 		expect(await count_how_to_changes_awaiting_approval({ db, can_update: true })).toBe(0)
 	})
+
+	it("accepts a new entry for a concept's term", async () => {
+		const { db, query } = create_test_db()
+
+		await submit_how_to_create({ db, user: REVIEWER, fields: { ...COVENANT, stem: 'altar', sense: 'A', structure: 'altar of stones' } })
+
+		expect(query("SELECT stem, sense FROM Complex_Terms WHERE structure = 'altar of stones'")).toEqual([{ stem: 'altar', sense: 'A' }])
+	})
+
+	it('refuses a sense the Ontology has no concept for, leaving nothing to approve', async () => {
+		const { db } = create_test_db()
+
+		await expect(submit_how_to_create({ db, user: MEMBER, fields: { ...COVENANT, sense: 'A' } })).rejects.toMatchObject({ status: 400 })
+		await expect(submit_how_to_create({ db, user: MEMBER, fields: { ...COVENANT, stem: 'Altar', sense: 'A' } })).rejects.toMatchObject({ status: 400 })
+		expect(await get_how_to_changes(db)).toEqual([])
+	})
 })
 
 describe('editing an entry', () => {
 	it('records only the fields a member changed, and applies them once approved', async () => {
 		const { db, query } = create_test_db()
-		const fields = { ...FELLOWSHIP, pairing: 'companionship' }
+		const fields = { ...FELLOWSHIP, explication: 'X and Y are friends' }
 
 		await submit_how_to_update({ db, user: MEMBER, fields, id: FELLOWSHIP_ID })
 		const pending = await only_pending_change(db)
 
-		expect(pending.data).toEqual({ pairing: { old: 'friendship', value: 'companionship' } })
+		expect(pending.data).toEqual({ explication: { old: FELLOWSHIP.explication, value: 'X and Y are friends' } })
 		expect(pending.entry).toEqual({ stem: 'fellowship', sense: '', part_of_speech: 'Noun', structure: FELLOWSHIP.structure })
 		expect(await get_pending_how_to_changes_for_entry({ db, how_to_id: FELLOWSHIP_ID })).toHaveLength(1)
-		expect(query(`SELECT pairing FROM Complex_Terms WHERE id = ${FELLOWSHIP_ID}`)).toEqual([{ pairing: 'friendship' }])
+		expect(query(`SELECT explication FROM Complex_Terms WHERE id = ${FELLOWSHIP_ID}`)).toEqual([{ explication: FELLOWSHIP.explication }])
 
 		await approve_how_to_change({ db, user: REVIEWER, id: pending.id })
 
-		expect(query(`SELECT pairing, explication FROM Complex_Terms WHERE id = ${FELLOWSHIP_ID}`)).toEqual([{ pairing: 'companionship', explication: FELLOWSHIP.explication }])
+		expect(query(`SELECT structure, explication FROM Complex_Terms WHERE id = ${FELLOWSHIP_ID}`)).toEqual([{ structure: FELLOWSHIP.structure, explication: 'X and Y are friends' }])
 	})
 
 	it("refuses an edit that changes the entry's term", async () => {
@@ -174,7 +190,7 @@ describe('editing an entry', () => {
 
 	it('refuses to approve an edit to an entry deleted since, leaving it waiting', async () => {
 		const { db } = create_test_db()
-		await submit_how_to_update({ db, user: MEMBER, fields: { ...FELLOWSHIP, pairing: 'companionship' }, id: FELLOWSHIP_ID })
+		await submit_how_to_update({ db, user: MEMBER, fields: { ...FELLOWSHIP, explication: 'X and Y are friends' }, id: FELLOWSHIP_ID })
 		await submit_how_to_delete({ db, user: REVIEWER, id: FELLOWSHIP_ID })
 
 		await expect(approve_how_to_change({ db, user: REVIEWER, id: (await only_pending_change(db)).id })).rejects.toMatchObject({ status: 409 })
@@ -208,21 +224,6 @@ describe('approving', () => {
 		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT })
 
 		expect(await count_how_to_changes_awaiting_approval({ db, can_update: false })).toBeNull()
-	})
-})
-
-describe('the history', () => {
-	it("tells whether each change's term is in the Ontology", async () => {
-		const { db } = create_test_db()
-		await submit_how_to_delete({ db, user: REVIEWER, id: ALTAR_OF_GOD_ID })
-		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT })
-
-		const changes = await get_how_to_changes(db)
-
-		expect(changes.map(({ entry, term_in_ontology }) => ({ stem: entry.stem, term_in_ontology })).sort((a, b) => a.stem.localeCompare(b.stem))).toEqual([
-			{ stem: 'altar', term_in_ontology: true },
-			{ stem: 'covenant', term_in_ontology: false },
-		])
 	})
 })
 

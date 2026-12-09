@@ -20,6 +20,22 @@ export const HOW_TO_FIELD_LABELS: Record<keyof HowToFields, string> = {
 	notes: 'Notes',
 }
 
+// An unused term isn't a complex term, and only a complex term in the Ontology has an explication
+const UNUSED_TERM_FIELD_LABELS: Record<keyof HowToFields, string> = {
+	...HOW_TO_FIELD_LABELS,
+	stem: 'Unused term',
+	explication: 'Suggestion',
+}
+
+// An unused term is one that isn't in the Ontology, so it has no sense
+export function is_unused_term({ sense }: Pick<ConceptKey, 'sense'>): boolean {
+	return !sense
+}
+
+export function how_to_field_labels(term: Pick<ConceptKey, 'sense'>): Record<keyof HowToFields, string> {
+	return is_unused_term(term) ? UNUSED_TERM_FIELD_LABELS : HOW_TO_FIELD_LABELS
+}
+
 export function hint_fields(hint: HowToHint): HowToFields {
 	const { stem, sense, part_of_speech, structure, pairing, explication, notes } = hint
 	return { stem, sense, part_of_speech, structure, pairing, explication, notes: notes ?? '' }
@@ -66,7 +82,7 @@ export function can_approve_how_to_change({ change, can_update }: { change: HowT
 	return !!change.suggested_by && !change.approved_by && can_update
 }
 
-// e.g. "disciple-A (Noun)", or "fellowship (Noun)" for a term that isn't in the Ontology
+// e.g. "disciple-A (Noun)", or "fellowship (Noun)" for an unused term
 export function format_how_to_term({ stem, sense, part_of_speech }: ConceptKey): string {
 	return `${stem}${sense ? `-${sense}` : ''} (${part_of_speech})`
 }

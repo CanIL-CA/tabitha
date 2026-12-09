@@ -3,7 +3,7 @@
 	import { page } from '$app/state'
 	import Icon from '@iconify/svelte'
 	import { Toast } from '@tabitha/ui'
-	import { HOW_TO_EDITABLE_FIELDS, HOW_TO_FIELD_LABELS, format_how_to_term } from '#lib/how_to/how_to.js'
+	import { HOW_TO_EDITABLE_FIELDS, HOW_TO_FIELD_LABELS, format_how_to_term, is_unused_term } from '#lib/how_to/how_to.js'
 	import { format_datetime } from '#lib/format.js'
 	import type { HowToChange, HowToChangeAction } from '#lib/types.js'
 	import type { PageProps } from './$types'
@@ -85,8 +85,8 @@
 							<a href="/?q={encodeURIComponent(change.entry.stem)}" target="_blank" class="link link-hover">
 								{format_how_to_term(change.entry)}
 							</a>
-							{#if !change.term_in_ontology}
-								<span class="badge badge-error badge-sm whitespace-nowrap">Not in the Ontology</span>
+							{#if is_unused_term(change.entry)}
+								<span class="badge badge-error badge-sm whitespace-nowrap">Unused term</span>
 							{/if}
 						</td>
 						{#each HOW_TO_EDITABLE_FIELDS as field (field)}

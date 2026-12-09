@@ -6,7 +6,7 @@ const VALID_BODY = {
 	sense: '',
 	part_of_speech: 'Noun',
 	structure: 'X has fellowship with Y',
-	pairing: 'friendship',
+	pairing: '',
 	explication: 'X and Y spend time together',
 	notes: '',
 }
@@ -24,8 +24,13 @@ describe('parse_how_to_submission', () => {
 		expect(parse_how_to_submission({ ...VALID_BODY, part_of_speech: 'Phrase' })).toMatchObject({ part_of_speech: 'Phrase' })
 	})
 
+	it('accepts a suggested pairing for a term with a sense', () => {
+		expect(parse_how_to_submission({ ...VALID_BODY, sense: 'A', pairing: 'friendship' })).toMatchObject({ pairing: 'friendship' })
+	})
+
 	it.each([
 		['a body that is not an object', [VALID_BODY]],
+		['a suggested pairing for an unused term', { ...VALID_BODY, pairing: 'friendship' }],
 		['a missing field', { ...VALID_BODY, notes: undefined }],
 		['an empty stem', { ...VALID_BODY, stem: '  ' }],
 		['a lowercase sense', { ...VALID_BODY, sense: 'a' }],

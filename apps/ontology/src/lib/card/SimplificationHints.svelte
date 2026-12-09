@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Icon from '@iconify/svelte'
 	import { page } from '$app/state'
-	import { HOW_TO_FIELD_LABELS } from '#lib/how_to/how_to.js'
+	import { how_to_field_labels, is_unused_term } from '#lib/how_to/how_to.js'
 	import type { Concept } from '#lib/types.js'
 
 	type Props = {
@@ -12,7 +12,9 @@
 
 	let can_edit = $derived(page.data.user?.permissions.has_protected_access)
 	let new_entry_label = $derived(page.data.user?.permissions.can_update ? 'Add how-to entry' : 'Suggest new how-to entry')
-	let column_count = $derived(can_edit ? 4 : 3)
+	let unused_term = $derived(is_unused_term(concept))
+	let labels = $derived(how_to_field_labels(concept))
+	let column_count = $derived((unused_term ? 2 : 3) + (can_edit ? 1 : 0))
 	let new_entry_params = $derived(new URLSearchParams({ stem: concept.stem, sense: concept.sense, part_of_speech: concept.part_of_speech }))
 </script>
 
@@ -21,9 +23,11 @@
 	<table class="table">
 		<thead>
 			<tr>
-				<th>{HOW_TO_FIELD_LABELS.structure}</th>
-				<th>{HOW_TO_FIELD_LABELS.pairing}</th>
-				<th>{HOW_TO_FIELD_LABELS.explication}</th>
+				<th>{labels.structure}</th>
+				{#if !unused_term}
+					<th>{labels.pairing}</th>
+				{/if}
+				<th>{labels.explication}</th>
 				{#if can_edit}
 					<th><span class="sr-only">Edit</span></th>
 				{/if}
@@ -33,7 +37,9 @@
 			{#each concept.how_to_hints as { id, structure, pairing, explication }}
 				<tr>
 					<td>{structure || '–'}</td>
-					<td>{pairing || '–'}</td>
+					{#if !unused_term}
+						<td>{pairing || '–'}</td>
+					{/if}
 					<td>{explication || '–'}</td>
 					{#if can_edit}
 						<td class="w-px">

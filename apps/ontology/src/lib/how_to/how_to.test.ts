@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_term, same_how_to_term } from './how_to'
+import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_term, how_to_field_labels, is_unused_term, same_how_to_term } from './how_to'
 import type { HowToChange, HowToFields } from '#lib/types.js'
 
 const ALTAR: HowToFields = {
@@ -18,7 +18,6 @@ function change({ suggested, approved }: { suggested: boolean, approved: boolean
 		id: 1,
 		how_to_id: 1,
 		entry: { stem: 'altar', sense: 'A', part_of_speech: 'Noun', structure: 'altar of God' },
-		term_in_ontology: true,
 		action: 'update',
 		data: {},
 		suggested_by: suggested ? workflow : null,
@@ -87,6 +86,20 @@ describe('can_approve_how_to_change', () => {
 		['for an edit that was applied directly', change({ suggested: false, approved: true }), true],
 	])('refuses approval %s', (_, pending_change, can_update) => {
 		expect(can_approve_how_to_change({ change: pending_change, can_update })).toBe(false)
+	})
+})
+
+describe('is_unused_term', () => {
+	it('takes a term with no sense to be one that is not in the Ontology', () => {
+		expect(is_unused_term({ sense: '' })).toBe(true)
+		expect(is_unused_term({ sense: 'A' })).toBe(false)
+	})
+})
+
+describe('how_to_field_labels', () => {
+	it("labels an unused term's fields as the how-to document does, and a complex term's as before", () => {
+		expect(how_to_field_labels({ sense: '' })).toMatchObject({ stem: 'Unused term', explication: 'Suggestion', structure: 'Structure (word combination)' })
+		expect(how_to_field_labels({ sense: 'A' })).toMatchObject({ stem: 'Complex term', explication: 'Explication' })
 	})
 })
 

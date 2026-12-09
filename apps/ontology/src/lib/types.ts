@@ -66,8 +66,6 @@ export type HowToChange = {
 	id: number
 	how_to_id: number | null
 	entry: HowToChangeEntry
-	// whether the entry's term has a concept, as the Ontology is now
-	term_in_ontology: boolean
 	action: HowToChangeAction
 	data: HowToChangeData
 	suggested_by: WorkflowInfo | null

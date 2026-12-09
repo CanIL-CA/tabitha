@@ -15,6 +15,7 @@ export function parse_how_to_submission(body: unknown): HowToSubmission | BodyPr
 	if (!stem.trim()) return { problem: 'stem must not be empty' }
 	if (!/^[A-Z]?$/.test(sense)) return { problem: 'sense must be a single capital letter, or empty' }
 	if (!part_of_speech.trim()) return { problem: 'part_of_speech must not be empty' }
+	if (!sense && pairing.trim()) return { problem: 'An unused term (one with no sense) has no suggested pairings' }
 	if (id !== undefined && !Number.isInteger(id)) return { problem: 'id must be a whole number' }
 
 	return {
