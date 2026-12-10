@@ -11,6 +11,7 @@
 	import CuratedExampleEntities from '#lib/curated_example/CuratedExampleEntities.svelte'
 	import { enqueue } from '#lib/offline/sync.js'
 	import { create_fallback_concept } from '#lib/transformers.js'
+	import { format_reference } from '@tabitha/domain/format'
 	import type { SaveResult } from '#lib/types.js'
 
 	let { data }: PageProps = $props()
@@ -99,7 +100,7 @@
 			<section class="flex flex-col gap-2">
 				<div class="flex items-center justify-between">
 					<h3 class="font-semibold">
-						{data.reference.id_primary} {data.reference.id_secondary}:{data.reference.id_tertiary}
+						{format_reference(data.reference)}
 					</h3>
 					<button type="button" onclick={() => editor.reset()} class="btn btn-sm btn-ghost">
 						<Icon icon="mdi:restore" class="h-4 w-4" />

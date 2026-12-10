@@ -10,7 +10,7 @@
 	import AddConceptButton from '#lib/AddConceptButton.svelte'
 	import { ALL_STATUSES, NO_CHANGE_FILTERS, filter_changes } from '#lib/changes/change_filters.js'
 	import { CHANGES_BATCH_SIZE, apply_pending_changes, approve_change, reject_change } from '#lib/changes/changes.js'
-	import { format_datetime, format_time } from '#lib/format.js'
+	import { format_datetime, format_time } from '@tabitha/domain/format'
 	import type { OntologyChange } from '#lib/types.js'
 	import type { ConceptKey } from '@tabitha/types'
 	import { onMount, tick } from 'svelte'

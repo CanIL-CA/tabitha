@@ -2,7 +2,7 @@
 	import type { PageProps } from './$types'
 	import { page } from '$app/state'
 	import { Header, Footer } from '#lib/index.js'
-	import { format_datetime } from '#lib/format.js'
+	import { format_reference, format_datetime } from '@tabitha/domain/format'
 
 	let { data }: PageProps = $props()
 </script>
@@ -41,7 +41,7 @@
 						<div class="flex flex-wrap gap-x-2">
 							{#each batch.references as { type, id_primary, id_secondary, id_tertiary } (`${id_primary}/${id_secondary}/${id_tertiary}`)}
 								<a href="/{type}/{id_primary}/{id_secondary}/{id_tertiary}" target="_blank" class="link link-hover">
-									{id_primary} {id_secondary}:{id_tertiary}
+									{format_reference({ type, id_primary, id_secondary, id_tertiary })}
 								</a>
 							{/each}
 						</div>

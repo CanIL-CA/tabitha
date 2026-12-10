@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '@iconify/svelte'
+	import { format_reference } from '@tabitha/domain/format'
 	import type { ContextArguments, Reference, SourceStatus } from '@tabitha/types'
 
 	type Props = {
@@ -9,13 +10,11 @@
 	}
 
 	let { reference, context, book_status }: Props = $props()
-
-	let { id_primary, id_secondary, id_tertiary } = $derived(reference)
 </script>
 
 <section class="flex">
 	<span class="min-w-1/6 w-1/6 flex-shrink-0 whitespace-nowrap">
-		{id_primary} {id_secondary}:{id_tertiary}
+		{format_reference(reference)}
 
 		{#if book_status !== 'Ready to Translate'}
 			<div class="dropdown dropdown-hover">

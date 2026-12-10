@@ -3,6 +3,7 @@
 	import Navigation from '#lib/Navigation.svelte'
 	import SidebarContainer from '#lib/SidebarContainer.svelte'
 	import Icon from '@iconify/svelte'
+	import { format_reference } from '@tabitha/domain/format'
 	import type { LayoutProps } from './$types'
 
 	let { data, children }: LayoutProps = $props()
@@ -12,14 +13,14 @@
 </script>
 
 <svelte:head>
-	<title>{current.id_primary} {current.id_secondary}:{current.id_tertiary} - TaBiThA Sources</title>
+	<title>{format_reference(current)} - TaBiThA Sources</title>
 </svelte:head>
 
 <SidebarContainer>
 	<div class="sticky top-0 z-sticky bg-base-100">
 		<Header>
 			<div class="flex flex-wrap justify-between ml-5">
-				<Navigation nav_data={data.nav_data} />
+				<Navigation {nav_data} />
 
 				<div class="flex gap-2">
 					{#if data.user?.permissions.has_protected_access}

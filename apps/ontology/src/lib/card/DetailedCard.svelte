@@ -12,6 +12,7 @@
 	import { Category } from './categorization'
 	import { CONCEPT_FILTERS } from '#lib/search/filters.js'
 	import { structure_curated_example_encoding } from '#lib/transformers.ts'
+	import { format_reference } from '@tabitha/domain/format'
 	import CuratedExampleEntities from '#lib/curated_example/CuratedExampleEntities.svelte'
 	import type { Concept } from '#lib/types.js'
 	import type { PartOfSpeech } from '@tabitha/types'
@@ -88,8 +89,7 @@
 												{sentence}
 											</span>
 											<cite data-tip="Source: {reference.type}" class="tooltip tooltip-right tooltip-info block w-fit text-start text-xs">
-												({reference.id_primary}
-												{reference.id_secondary}:{reference.id_tertiary})
+												({format_reference(reference)})
 											</cite>
 										</div>
 									</div>

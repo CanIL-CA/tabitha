@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Icon from '@iconify/svelte'
 	import type { PageProps } from './$types'
-	import { format_datetime } from '#lib/format.js'
+	import { format_datetime } from '@tabitha/domain/format'
 
 	let { data }: PageProps = $props()
 

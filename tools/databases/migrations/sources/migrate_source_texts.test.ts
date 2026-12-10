@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { migrate_source_texts } from './migrate_source_texts'
+import { format_reference } from '@tabitha/domain/format'
 
 const temp_dirs: string[] = []
 afterEach(() => {
@@ -56,7 +57,7 @@ describe('migrate_source_texts', () => {
 
 		migrate_source_texts({ tabitha_sources_db: db, tbta_sources_from_input: [path] })
 
-		expect(read_sources_rows(db).map(({ id_primary, id_secondary, id_tertiary }) => `${id_primary} ${id_secondary}:${id_tertiary}`).toSorted()).toEqual([
+		expect(read_sources_rows(db).map(source_row => format_reference(source_row)).toSorted()).toEqual([
 			'Adjectives 1:26', 'Noun Phrases 1:1', 'Nouns 1:1', 'Theta Grid 1:1',
 		])
 	})

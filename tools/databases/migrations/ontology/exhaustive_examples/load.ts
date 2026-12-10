@@ -1,5 +1,6 @@
 import type Database from 'bun:sqlite'
 import { primary_id_index, primary_id_name } from '@tabitha/domain/source'
+import { format_reference } from '@tabitha/domain/format'
 import { find_word_context, encoding_warnings } from './example_context'
 import { transform_semantic_encoding } from './semantic_encoding'
 import { create_logger, is_verbose } from '../../log'
@@ -40,11 +41,7 @@ async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources
 	db_sources_complex: Database
 }) {
 	log.step('Fetching all source encoding...')
-	type Source = {
-		type: string
-		id_primary: string
-		id_secondary: string
-		id_tertiary: string
+	type Source = SourceReference & {
 		semantic_encoding: string
 	}
 
@@ -66,7 +63,7 @@ async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources
 
 	log.step('Collecting occurrences...')
 
-	let current_reference: ExampleSourceReference = { type: '', id_primary: '', ref_id_primary: 0, id_secondary: '', id_tertiary: '' }
+	let current_reference: ExampleSourceReference = { type: '', id_primary: '', ref_id_primary: 0, id_secondary: 0, id_tertiary: 0 }
 	const unknown_primaries = new Set<string>()
 	let current_index = 0
 	for (const { semantic_encoding, type, id_primary, id_secondary, id_tertiary } of all_sources) {
@@ -93,10 +90,10 @@ async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources
 
 		// Find the occurrences of complex concepts that were explicated. db_sources_complex contains the verses after
 		// the Complex Concept Insertion rules have been applied. Pairings have also been reduced to just the complex word.
-		const complex_verse = db_sources_complex.query<{ semantic_encoding: string }, string[]>(`
+		const complex_verse = db_sources_complex.query<{ semantic_encoding: string }, [string, string, number, number]>(`
 			SELECT semantic_encoding
 			FROM Sources
-			WHERE type = ? AND id_primary = ? AND id_secondary LIKE ? AND id_tertiary LIKE ?
+			WHERE type = ? AND id_primary = ? AND id_secondary = ? AND id_tertiary = ?
 		`).get(type, id_primary, id_secondary, id_tertiary)
 		if (complex_verse) {
 			function normalize_complex_contexts_for_comparison(contexts: [Concept, ContextArguments][]): [Concept, string][] {
@@ -159,15 +156,16 @@ async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources
 			}
 		}
 
+		const reference = format_reference({ type, id_primary, id_secondary, id_tertiary })
+
 		if (encoding_warnings.length > 0) {
-			const reference = `${id_primary} ${id_secondary}:${id_tertiary}`
 			for (const message of encoding_warnings) {
 				log.warn(message, reference)
 			}
 			encoding_warnings.length = 0
 		}
 
-		log.progress(`${id_primary} ${id_secondary}:${id_tertiary}`, current_index, all_sources.length)
+		log.progress(reference, current_index, all_sources.length)
 	}
 
 	log.finish_progress()

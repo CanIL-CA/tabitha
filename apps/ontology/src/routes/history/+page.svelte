@@ -2,7 +2,7 @@
 	import type { PageProps } from './$types'
 	import Icon from '@iconify/svelte'
 	import ChangeDiffData from '#lib/changes/ChangeDiffData.svelte'
-	import { format_datetime } from '#lib/format.js'
+	import { format_datetime } from '@tabitha/domain/format'
 	import ChangeFilters from '#lib/changes/ChangeFilters.svelte'
 	import MoreLink from '#lib/changes/MoreLink.svelte'
 	import { APPLIED_CHANGE_FILTERS, HISTORY_STATUSES, filter_changes } from '#lib/changes/change_filters.js'

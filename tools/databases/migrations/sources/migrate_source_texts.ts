@@ -2,6 +2,7 @@ import Database from 'bun:sqlite'
 import { basename } from 'path'
 import { create_logger } from '../log'
 import { CREATE_SOURCES_TABLE } from './schema'
+import { format_reference } from '@tabitha/domain/format'
 
 const log = create_logger('Sources migration')
 
@@ -56,7 +57,7 @@ export function migrate_source_texts({ tabitha_sources_db, tbta_sources_from_inp
 				}
 				inserted++
 
-				log.progress(`${id_primary} ${id_secondary}:${id_tertiary}`, index + 1, rows.length)
+				log.progress(format_reference(row), index + 1, rows.length)
 			}
 
 			log.finish_progress()

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { fade } from 'svelte/transition'
+	import { format_reference } from '@tabitha/domain/format'
 	import SourceData from './SourceData.svelte'
 	import type { PhraseSearchHit } from '#lib/types.js'
 
@@ -18,7 +19,6 @@
 	}
 
 	let is_open = $derived(Boolean(open))
-	let { id_primary, id_secondary, id_tertiary } = $derived(hit.reference)
 
 	function toggle(e: MouseEvent) {
 		e.preventDefault()
@@ -30,7 +30,7 @@
 	<summary onclick={toggle} class="collapse-title border border-base-200 hover:bg-base-200">
 		<section class="flex gap-2">
 			<span class="min-w-1/8 w-1/8 shrink-0 font-semibold flex flex-col items-start gap-1">
-				<span class="whitespace-nowrap">{id_primary} {id_secondary}:{id_tertiary}</span>
+				<span class="whitespace-nowrap">{format_reference(hit.reference)}</span>
 				{#if hit.source_label}
 					<em class="badge badge-xs badge-info font-normal" title="Verse text shown is from {hit.source_label}">
 						{hit.source_label}

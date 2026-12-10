@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import { MAX_HITS, parse_phase_1_query, search_phase_1, to_match_segments } from './phase_1_search'
+import { format_reference } from '@tabitha/domain/format'
 
 type Row = { id_primary: string, id_secondary: string, id_tertiary: string, phase_1_encoding: string, status: string }
 
@@ -152,7 +153,7 @@ describe('search_phase_1', () => {
 
 		const { hits } = await search_phase_1({ db, q: 'God' })
 
-		expect(hits.map(({ reference: { id_primary, id_secondary, id_tertiary } }) => `${id_primary} ${id_secondary}:${id_tertiary}`))
+		expect(hits.map(({ reference }) => format_reference(reference)))
 			.toEqual(['Genesis 2:1', 'John 1:9', 'John 1:10'])
 		expect(hits[0].status).toBe('Not Started')
 	})
