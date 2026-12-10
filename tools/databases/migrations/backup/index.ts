@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { create_logger } from '../log'
 import { BUCKET, PUBLIC_BASE_URL } from '../r2_sync'
 import { select_backup_database, type ListedDatabase } from './select_database'
+import { drop_private_tables, PRIVATE_TABLES } from './public_download'
 
 const log = create_logger('DB Backup')
 
@@ -20,6 +21,10 @@ log.step('Creating db from dump...')
 const db_from_dump = await create_db(dump_filename)
 
 const backup_name = get_backup_name(db_from_dump)
+
+// The snapshot below keeps every table: local dev and CI load it.
+log.step(`Dropping ${PRIVATE_TABLES.join(', ')} from the public download...`)
+drop_private_tables(db_from_dump)
 
 log.step(`Uploading ${db_from_dump.filename} to R2...`)
 // Every version is kept: classic TBTA's updater downloads db-backups/Ontology_<version>.tabitha.sqlite
