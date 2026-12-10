@@ -127,14 +127,7 @@ bun run examples:rebuild <production|preview> \
   raw/Sources_CommunityDevelopmentTexts_YYYY-MM-DD.tabitha.sqlite
 ```
 
-A migration run rebuilds the Previews copy itself when a source text or English changed (English carries the complex concept insertion rules), and prints the production command.
-
-A concept moving to or from complex (level 2 or 3) on the Ontology website changes how its examples are marked, but no file above. To rebuild for that alone, leave the files out and it uses the latest builds in `raw/`. Run `bun run r2:pull -- raw` first, so they're the ones production has:
-
-```bash
-cd tools/databases
-bun run examples:rebuild <production|preview>
-```
+A migration run rebuilds the Previews copy itself, and prints the production command, when a source text changed or the delivered Ontology has newer complex concept insertion rules (see below). Sources_Complex is made with English's copy of the rules, which is where they're written, so the run warns when new rules arrive without an English.
 
 It refuses to write when the rebuild has more than 20% fewer examples than the live table, which usually means Sources failed to load. The load goes in batches of about 4 MB, because D1 handles one batch at a time and a single 96 MB import made most reads fail. It takes a few minutes, and a few reads may still fail with transient errors, so run it against production at a quiet time.
 

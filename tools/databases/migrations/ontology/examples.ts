@@ -1,14 +1,12 @@
 import Database from 'bun:sqlite'
-import { SOURCE_TEXTS } from '@tabitha/domain/source'
 import { load_examples, UPDATE_OCCURRENCES_SQL } from './exhaustive_examples/load'
 import { execute_file, export_to_sqlite, parse_target, read_ontology_database_name, to_d1_importable, type OntologyTarget } from './live'
 import { create_logger } from '../log'
-import { latest_dated_file } from '../resolve_dated_file'
 import { run_sqlite3_for_d1 } from '../sqlite_for_d1'
 
 const log = create_logger('Ontology examples')
 
-const USAGE = 'Usage: bun ontology/examples.ts <production|preview> [raw/Sources_Complex_YYYY-MM-DD.tabitha.sqlite raw/Sources_<text>_YYYY-MM-DD.tabitha.sqlite...]'
+const USAGE = 'Usage: bun ontology/examples.ts <production|preview> raw/Sources_Complex_YYYY-MM-DD.tabitha.sqlite raw/Sources_<text>_YYYY-MM-DD.tabitha.sqlite...'
 
 // A rebuild that loses more than this share of the live examples usually means Sources failed to load.
 const MAX_EXAMPLES_DROP = 0.2
@@ -128,29 +126,10 @@ function count_examples(db: Database): number {
 	return db.query<{ count: number }, []>('SELECT COUNT(*) AS count FROM Exhaustive_Examples').get()?.count ?? 0
 }
 
-/**
- * The latest Sources_Complex and Sources_<text> builds in raw/. A concept moving to or from complex on
- * the Ontology website changes none of them, so they're what a rebuild for that alone reads.
- */
-function latest_examples_inputs(): { sources_complex_file: string, sources_files: string[] } {
-	const families = ['Sources_Complex', ...SOURCE_TEXTS.map(text => `Sources_${text}`)]
-	const found = families.map(family => ({ family, file: latest_dated_file({ dir: 'raw', family, ext: 'tabitha.sqlite' }) }))
-	const missing = found.filter(({ file }) => !file).map(({ family }) => family)
-	if (missing.length > 0) throw new Error(`No ${missing.join(', ')} in raw/ (run "bun run r2:pull -- raw").`)
-
-	const [sources_complex_file, ...sources_files] = found.map(({ file }) => `raw/${file}`)
-	log.step(`Rebuilding from the latest builds in raw/: ${[sources_complex_file, ...sources_files].join(', ')}`)
-	return { sources_complex_file, sources_files }
-}
-
 if (import.meta.main) {
-	const [target_arg, ...file_args] = Bun.argv.slice(2)
-	if (file_args.length === 1) throw new Error(USAGE)
+	const [target_arg, sources_complex_file, ...sources_files] = Bun.argv.slice(2)
+	if (!sources_complex_file || sources_files.length === 0) throw new Error(USAGE)
 
-	const inputs = file_args.length > 0
-		? { sources_complex_file: file_args[0], sources_files: file_args.slice(1) }
-		: latest_examples_inputs()
-
-	await rebuild_examples({ target: parse_target(target_arg), ...inputs })
+	await rebuild_examples({ target: parse_target(target_arg), sources_files, sources_complex_file })
 	log.summary()
 }

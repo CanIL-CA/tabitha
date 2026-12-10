@@ -136,19 +136,28 @@ export function old_inputs_message({ tasks }: {
 	return `No new export in this delivery for ${rebuilt.length} rebuilt database(s), so they're built from earlier runs' exports:\n${lines.join('\n')}\nIf a newer export exists for any of them, stop and add it to the delivery.`
 }
 
+export type ExamplesRebuild = {
+	reason: string
+	warning?: string
+}
+
 /**
- * Why this run rebuilds the Ontology examples, or undefined when nothing they're built from changed.
- * They read every source text, and a Sources_Complex whose complex concept insertion rules come from
- * English.sqlite, so a new English matters even without a new Sources build.
+ * Whether this run rebuilds the Ontology examples, and why. They read every source text, and a
+ * Sources_Complex made with the complex concept insertion rules in English.sqlite. English's own rules
+ * version is never bumped, so `new_rules` says whether the delivered Ontology, where TBTA publishes
+ * the rules, has a newer version than production.
  */
-export function examples_rebuild_reason({ tasks }: {
+export function examples_rebuild({ tasks, new_rules }: {
 	tasks: PlannedTask[]
-}): string | undefined {
+	new_rules: boolean
+}): ExamplesRebuild | undefined {
 	const rebuilt_sources = tasks.filter(task => task.family === 'Sources' && task.changed).map(task => task.id)
-	if (rebuilt_sources.length > 0) return `new build of ${rebuilt_sources.join(', ')}`
+	if (rebuilt_sources.length > 0) return { reason: `new build of ${rebuilt_sources.join(', ')}` }
+	if (!new_rules) return undefined
 
-	const english = tasks.find(task => task.id === 'Targets_English')
-	if (english?.new_inputs.length) return 'new English, which carries the complex concept insertion rules'
+	const reason = 'newer complex concept insertion rules in the delivered Ontology'
+	const english_delivered = Boolean(tasks.find(task => task.id === 'Targets_English')?.new_inputs.length)
+	if (english_delivered) return { reason }
 
-	return undefined
+	return { reason, warning: "This delivery has no English, so the examples are rebuilt with the previous English's rules, which may not include the new ones." }
 }
