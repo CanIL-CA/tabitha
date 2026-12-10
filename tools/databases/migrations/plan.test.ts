@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import Database from 'bun:sqlite'
-import { examples_rebuild, old_inputs_message, plan_migration } from './plan'
+import { examples_rebuild_reason, old_inputs_message, plan_migration } from './plan'
 import { SOURCES_SCHEMA_VERSION } from './sources/schema'
 import { TARGETS_SCHEMA_VERSION } from './targets/schema'
 import { write_schema_version } from './schema_version'
@@ -308,42 +308,30 @@ describe('old_inputs_message', () => {
 	})
 })
 
-describe('examples_rebuild', () => {
+describe('examples_rebuild_reason', () => {
 	const run = '2026-12-04'
 
 	it('rebuilds for a new source text build, naming it', async () => {
 		touch(`Bible_${run}.tbta.sqlite`)
 
-		const rebuild = examples_rebuild({ tasks: (await plan_migration(run)).tasks, new_rules: false })
+		const reason = examples_rebuild_reason({ tasks: (await plan_migration(run)).tasks, english_rules_changed: false })
 
-		expect(rebuild?.reason).toContain('Sources_Bible')
-		expect(rebuild?.warning).toBeUndefined()
+		expect(reason).toContain('Sources_Bible')
 	})
 
-	it("doesn't rebuild for a new English without newer rules", async () => {
+	it("doesn't rebuild for a new English whose rules didn't change", async () => {
 		touch(`English_${run}.tbta.sqlite`)
 
-		const rebuild = examples_rebuild({ tasks: (await plan_migration(run)).tasks, new_rules: false })
+		const reason = examples_rebuild_reason({ tasks: (await plan_migration(run)).tasks, english_rules_changed: false })
 
-		expect(rebuild).toBeUndefined()
+		expect(reason).toBeUndefined()
 	})
 
-	it('rebuilds for newer rules delivered with an English', async () => {
+	it('rebuilds when English brings changed rules, without a new Sources build', async () => {
 		touch(`English_${run}.tbta.sqlite`)
 
-		const rebuild = examples_rebuild({ tasks: (await plan_migration(run)).tasks, new_rules: true })
+		const reason = examples_rebuild_reason({ tasks: (await plan_migration(run)).tasks, english_rules_changed: true })
 
-		expect(rebuild).toBeDefined()
-		expect(rebuild?.warning).toBeUndefined()
-	})
-
-	it('warns when newer rules arrive without an English', async () => {
-		touch('English_2026-07-31.tbta.sqlite')
-		touch('Targets_English_2026-07-31.tabitha.sqlite')
-
-		const rebuild = examples_rebuild({ tasks: (await plan_migration(run)).tasks, new_rules: true })
-
-		expect(rebuild).toBeDefined()
-		expect(rebuild?.warning).toBeDefined()
+		expect(reason).toBeDefined()
 	})
 })

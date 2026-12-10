@@ -171,6 +171,35 @@ function read_local_fingerprint({ ontology_path, query }: {
 	}
 }
 
+// TBTA rewrites References with where each rule last fired, and renumbers ID, so neither is a change.
+const RULE_COLUMNS_NOT_COMPARED = ['ID', 'References']
+
+/**
+ * Whether two language databases hold different complex concept insertion rules. The rules are
+ * written in the English project, and its own rules version is never bumped, so their content is
+ * the only sign they changed. Row order doesn't count.
+ */
+export function complex_rules_differ({ language_path, previous_language_path }: {
+	language_path: string
+	previous_language_path: string
+}): boolean {
+	const [rules, previous_rules] = [language_path, previous_language_path].map(path => read_comparable_rules({ path }))
+	return !Bun.deepEquals(rules, previous_rules)
+}
+
+function read_comparable_rules({ path }: { path: string }): string[] {
+	const db = new Database(path, { readonly: true })
+	try {
+		const columns = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${RULES_TABLE}')`).all()
+			.map(column => column.name)
+			.filter(name => !RULE_COLUMNS_NOT_COMPARED.includes(name))
+		const row_sql = `json_object(${columns.map(column => `'${column}', "${column}"`).join(', ')})`
+		return db.query<{ row: string }, []>(`SELECT ${row_sql} AS row FROM ${RULES_TABLE}`).all().map(rule => rule.row).sort()
+	} finally {
+		db.close(true)
+	}
+}
+
 /** Accepts what a TBTA delivery comes as (a directory or zip, through intake) as well as a plain Ontology file. */
 async function with_delivered_ontology({ source, use }: {
 	source: string
