@@ -169,7 +169,7 @@ The Auth database isn't part of this pipeline. Its whole schema (permission tabl
 
 #### Verse Status
 
-The encoding team tracks each Bible passage as a card on the [Kanboard](https://kanboard.canil.ca) board "Bible Master Encoding": the card's title names the passage (`Romans 1:1-16`) and its column is its stage. `migrations/sources/kanboard_status.ts` reads every card, open and closed, and maps each column to one of the five statuses the Sources app shows (`STATUS_BY_COLUMN`). A card in a column with no mapping stops the run, so a new or renamed column gets a status before anything is written. Cards whose title isn't a Bible passage (test cards) are skipped, and two cards with the same title are reported. A chapter with no card is Not Started.
+The encoding team tracks each Bible passage as a card on the [Kanboard](https://kanboard.canil.ca) board "Bible Master Encoding": the card's title names the passage (`Romans 1:1-16`) and its column is its stage. `migrations/sources/kanboard_status.ts` reads every card, open and closed, and maps each column to one of the five statuses the Sources app shows (`STATUS_BY_COLUMN`). A card in a column with no mapping stops the run, so a new or renamed column gets a status before anything is written. Cards whose title isn't a Bible passage (test cards) are skipped, and two cards with the same title are reported. A verse or chapter with no card is Not Started, including one whose card was deleted or retitled.
 
 It reads Kanboard as the viewer-only user `tabitha-status` (`tools/databases/.env`). Put that user's API token in `tools/databases/.env.local` as `KANBOARD_TOKEN`.
 

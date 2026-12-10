@@ -30,6 +30,13 @@ async function update_verse_status({ verse_statuses, runner }: {
 }): Promise<void> {
 	log.step('Loading verse statuses into Sources table...')
 
+	// Cards cover only the passages someone has started, so every other verse is Not Started.
+	// Resetting first also clears a status whose card was deleted or retitled.
+	runner.run(`
+		UPDATE Sources
+		SET status = 'Not Started'
+	`)
+
 	for (const [index, { range, status }] of verse_statuses.entries()) {
 		const { type, id_primary, id_secondary, id_tertiary_start, id_tertiary_end } = range
 
