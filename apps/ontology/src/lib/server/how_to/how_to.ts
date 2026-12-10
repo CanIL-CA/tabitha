@@ -1,8 +1,8 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
 import { error } from '@sveltejs/kit'
 import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_term, hint_fields, is_unused_term, same_how_to_term } from '#lib/how_to/how_to.js'
-import { get_user_names } from '../auth'
-import type { HowToChange, HowToChangeAction, HowToChangeData, HowToFields, HowToHint, OntologyUser, WorkflowInfo } from '#lib/types.js'
+import { get_user_names, type OntologyUser } from '@tabitha/auth'
+import type { HowToChange, HowToChangeAction, HowToChangeData, HowToFields, HowToHint, WorkflowInfo } from '#lib/types.js'
 import type { ConceptKey, PartOfSpeech } from '@tabitha/types'
 
 type DbHowToChange = {
