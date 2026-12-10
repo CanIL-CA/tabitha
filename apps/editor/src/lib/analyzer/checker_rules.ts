@@ -242,7 +242,7 @@ const builtin_checker_rules: BuiltInRule[] = [
 			context: create_context_filter({}),
 			action: message_set_action(function* ({ trigger_token: token }) {
 				// a complex pairing word should always be level 2 or 3
-				if (token.pairing && !check_token_level(LOOKUP_FILTERS.IS_LEVEL_COMPLEX)(token.pairing)) {
+				if (token.pairing && token.pairing.lookup_results.length && !check_token_level(LOOKUP_FILTERS.IS_LEVEL_COMPLEX)(token.pairing)) {
 					yield { token_to_flag: token.pairing, error: 'Word must be a level 2 or 3.' }
 				}
 			}),

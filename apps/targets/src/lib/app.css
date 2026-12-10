@@ -1,18 +1,1 @@
 @import '@tabitha/ui/theme.css';
-
-/* Matches apps/ontology's entity color-coding, so this reads the same way there does. */
-.entity-NP, .entity-N {
-	color: #aa795d;
-}
-.entity-VP, .entity-V {
-	color: #507a8b;
-}
-.entity-AdjP, .entity-Adj {
-	color: #548159;
-}
-.entity-AdvP, .entity-Adv {
-	color: #86CBA7;
-}
-.entity-Adp {
-	color: #86657C;
-}

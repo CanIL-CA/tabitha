@@ -1,10 +1,9 @@
 import { building } from '$app/env'
 import { AUTH_COOKIE_DOMAIN, BETTER_AUTH_SECRET, GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, OAUTH_REDIRECT_PROXY_URL } from '$app/env/private'
 import { PUBLIC_CORS_ALLOW_LOCALHOST, PUBLIC_ONTOLOGY_API_HOST, PUBLIC_RATE_LIMIT_DISABLED, PUBLIC_SERVICE_BINDINGS_DISABLED, PUBLIC_TARGETS_API_HOST } from '$app/env/public'
-import { get_user_info } from '#lib/server/auth.js'
 import { SOURCES_AUTH_SETTINGS } from '#lib/server/better_auth.js'
 import { use_service_bindings } from '@tabitha/api-client'
-import { create_auth, type Auth } from '@tabitha/auth'
+import { create_auth, get_app_user, type Auth } from '@tabitha/auth'
 import { create_cors_handle } from '@tabitha/cors'
 import { with_timeout } from '@tabitha/d1'
 import { noindex_handle } from '@tabitha/noindex'
@@ -88,11 +87,7 @@ const authn_handle: Handle = async function authn_handle({ event, resolve }) {
 
 	const session = await auth.api.getSession({ headers: event.request.headers })
 	if (session?.user.email) {
-		event.locals.user = {
-			email: session.user.email,
-			name: session.user.name,
-			...await get_user_info({ db_auth: event.locals.db_auth, email: session.user.email }),
-		}
+		event.locals.user = await get_app_user({ db_auth: event.locals.db_auth, user: session.user, app: 'sources' })
 	}
 
 	return svelteKitHandler({ event, resolve, auth, building })

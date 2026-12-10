@@ -1,6 +1,6 @@
 // A source text's database schema. Bump SOURCES_SCHEMA_VERSION with any change here: the plan fully
 // rebuilds a text whose prior output has a different MAJOR.MINOR (see ../schema_version.ts).
-export const SOURCES_SCHEMA_VERSION = '1.1'
+export const SOURCES_SCHEMA_VERSION = '1.2'
 
 // One row per verse (or the equivalent unit of a non-Bible text). How a reference reads, such as a
 // bridged verse, is a display concern; the data keeps chapter and verse as numbers.
@@ -50,7 +50,6 @@ export const CREATE_CHANGE_BATCHES_TABLE = `
 		name					TEXT NOT NULL,
 		comment				TEXT NOT NULL,
 		base_version		TEXT NOT NULL,
-		encoding_status	TEXT,		-- NULL if there should be no effect
 		user_id				INTEGER NOT NULL,	-- never NULL, because we track the 'working' state
 		suggested_date		TEXT,		-- NULL if not submitted for approval
 		approved_by_id		INTEGER,	-- NULL if not yet approved

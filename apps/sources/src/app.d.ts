@@ -1,6 +1,6 @@
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import type { SourceText } from '@tabitha/domain'
-import type { SourcesUser } from '#lib/types.js'
+import type { SourcesUser } from '@tabitha/auth'
 
 // See https://kit.svelte.dev/docs/types#app
 // for information about these interfaces

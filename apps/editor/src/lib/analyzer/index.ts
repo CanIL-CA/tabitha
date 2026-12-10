@@ -1,16 +1,14 @@
 import { phrasify } from '#lib/parser/phrasify.js'
-import { flatten_sentences } from '#lib/parser/clausify.ts'
 import { entityfy } from './entityfy'
 import { replace_gaps } from './gaps'
 import { order_constituents } from './ordering'
 import { assign_noun_list_indexes, replace_or_insert_noun_relations, replace_punctuation, move_format_markers_out_of_clauses } from './other_rules'
 import type { EditorAnalyzeResult, EditorAnalyzedEntity } from '@tabitha/types'
-import type { Sentence } from '#lib/types.js'
+import type { Sentence, Token } from '#lib/types.js'
 import { simplify_tokens } from '#lib/server/check.ts'
 import { parse } from '#lib/parser/index.ts'
 import { ANALYZER_CHECKER_RULES } from './checker_rules'
 import { apply_rules } from '#lib/rules/rules_processor.ts'
-import { token_has_error } from '#lib/token.ts'
 
 export function analyze(sentences: Sentence[]): EditorAnalyzedEntity[] {
 	sentences = replace_punctuation(sentences)
@@ -42,6 +40,18 @@ export async function get_analyze_result(text: string): Promise<EditorAnalyzeRes
 	}
 }
 
-function has_error(sentences: Sentence[]): boolean {
-	return flatten_sentences(sentences).some(token_has_error)
+export function has_error(sentences: Sentence[]): boolean {
+	return sentences.map(({ clause }) => clause).flatMap(expand_token).some(token => token.messages.some(msg => msg.label === 'error'))
+}
+
+export function expand_token(token: Token): Token[] {
+	if (token.pairing) {
+		return [token, token.pairing]
+	} else if (token.pronoun) {
+		return [token, token.pronoun]
+	} else if (token.sub_tokens.length) {
+		return [token, ...token.sub_tokens.flatMap(expand_token)]
+	} else {
+		return [token]
+	}
 }

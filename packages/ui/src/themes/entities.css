@@ -1,0 +1,57 @@
+/* Semantic-encoding entity colors, shared by every app that renders an encoding.
+	 A category class, built from the entity's category abbreviation (`entity-{category_abbr}`),
+	 only sets the colors; add `entity-text`, `entity-bg` or `entity-border` on the same
+	 element to apply them:
+	 `<span class="entity-NP entity-text">` or `<div class="badge entity-N entity-bg">`.
+	 Con, Par, Phr and period have no text color: as plain text they read like ordinary text.
+	 The colors don't inherit, so a badge nested in a colored phrase stays uncolored when its
+	 own category has no color.
+*/
+@property --entity-color { syntax: '*'; inherits: false; }
+@property --entity-fill { syntax: '*'; inherits: false; }
+@property --entity-fill-content { syntax: '*'; inherits: false; }
+
+.entity-N, .entity-NP {
+	--entity-color: #aa795d;
+	--entity-fill: #aa795d;
+	--entity-fill-content: whitesmoke;
+}
+.entity-V, .entity-VP {
+	--entity-color: #507a8b;
+	--entity-fill: #507a8b;
+	--entity-fill-content: whitesmoke;
+}
+.entity-Adj, .entity-AdjP {
+	--entity-color: #548159;
+	--entity-fill: #548159;
+	--entity-fill-content: whitesmoke;
+}
+.entity-Adv, .entity-AdvP {
+	--entity-color: #86CBA7;
+	--entity-fill: #86CBA7;
+	--entity-fill-content: #222222;
+}
+.entity-Adp {
+	--entity-color: #86657C;
+	--entity-fill: #86657C;
+	--entity-fill-content: whitesmoke;
+}
+.entity-Con {
+	--entity-fill: #E3E3E3;
+	--entity-fill-content: #222222;
+}
+.entity-Par, .entity-Phr, .entity-period {
+	--entity-fill: #4c4c4c;
+	--entity-fill-content: whitesmoke;
+}
+
+.entity-text {
+	color: var(--entity-color, currentColor);
+}
+.entity-bg {
+	color: var(--entity-fill-content, currentColor);
+	background-color: var(--entity-fill, transparent);
+}
+.entity-border {
+	border-color: var(--entity-color, currentColor);
+}

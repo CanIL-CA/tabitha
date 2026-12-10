@@ -25,7 +25,7 @@
 	}
 
 	function get_style_class(index: number): string {
-		return `entity-${get_boundary_category(index)}`
+		return `entity-text entity-${get_boundary_category(index)}`
 	}
 </script>
 
