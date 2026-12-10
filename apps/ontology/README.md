@@ -26,6 +26,7 @@
     - `complex_term` (`string`, required) — Complex term to query.
     - `category` (`string`, optional) — Grammatical category.
   - **Example:** `/simplification_hints?complex_term=disciple`
+  - **Response:** each hint's `ontology_status` and `level` come from its concept: `in ontology` at the concept's level, or `not used` at level `-1` when the term isn't in the Ontology.
 
 ### 3. Concept Usage Examples API
 
@@ -82,25 +83,24 @@ bun run db:load:ontology
 
 For complete database tooling and snapshots documentation, see [tools/databases/README.md](../../tools/databases/README.md).
 
-### 4. Complex Terms Synchronization
+### 4. How-To Entries and the Scheduled Sync
 
-Complex terms and simplification hints are synchronized from Google Sheets every 12 hours, or manually on demand.
+How-to entries (the `Complex_Terms` table) suggest how to express a term, often one that isn't in the Ontology. They're edited in the app: from the how-to table on a concept card, or at `/protected/how_to/create` for a new term. An edit by someone with `UPDATE_CONCEPT` applies straight away; anyone else's waits at `/protected/how_to/changes` until someone with `UPDATE_CONCEPT` approves it. Every edit is recorded in `How_To_Changes`, separate from the concept history, and doesn't change the Ontology version.
 
-- **Scheduled**: the separate [`scheduler`](../scheduler/README.md) Worker's cron calls `POST /scheduled/sync` through a service binding, which syncs complex terms and then the semantic search index (section 5). The endpoint only accepts the shared `SCHEDULER_TOKEN`. This app can't hold the cron itself, because SvelteKit's Cloudflare adapter never calls a `scheduled` export ([ADR 0018](../../docs/decisions/0018-scheduled-work-via-scheduler-worker.md)).
-- **Manual Sync via UI**: Sign in to the app, navigate to `/protected`, and click **"Sync Complex Terms Now"** (complex terms only).
+- **Scheduled**: the separate [`scheduler`](../scheduler/README.md) Worker's cron calls `POST /scheduled/sync` through a service binding, which updates the semantic search index (section 5). The endpoint only accepts the shared `SCHEDULER_TOKEN`. This app can't hold the cron itself, because SvelteKit's Cloudflare adapter never calls a `scheduled` export ([ADR 0018](../../docs/decisions/0018-scheduled-work-via-scheduler-worker.md)).
 - **Testing the scheduled sync locally**: with `SCHEDULER_TOKEN` set in `apps/ontology/.env.local` and `bun run dev:ontology` running:
 
   ```bash
   curl -X POST -H "Authorization: Bearer $SCHEDULER_TOKEN" -H "Content-Type: application/json" http://localhost:3056/scheduled/sync
   ```
 
-  Locally, the complex-terms half runs for real, but the embedding half can't reach Vectorize (see section 5).
+  Locally, the embedding sync can't reach Vectorize (see section 5).
 
 ### 5. Semantic Search Index
 
 The **Semantic Search** scope finds related concepts by comparing embeddings (vectors describing each concept's meaning) stored in a Cloudflare Vectorize index, `ontology-concepts`, bound as `VECTORIZE_Concepts`. See [ADR 0016](../../docs/decisions/0016-semantic-search-via-vectorize-embeddings.md) for why.
 
-The index holds derived data only. It is rebuilt from D1 by the same 12-hour scheduled sync as the complex terms (the embedding sync runs right after them), so it never needs a manual rebuild. Each run re-embeds only concepts whose gloss or how-to hint changed. The **"Sync Complex Terms Now"** button doesn't touch embeddings.
+The index holds derived data only. It is rebuilt from D1 by the 12-hour scheduled sync, so it never needs a manual rebuild. Each run re-embeds only concepts whose gloss or how-to entries changed, so an edit can take up to 12 hours to reach semantic search.
 
 - **One-time setup** (per Cloudflare account; production and preview share the index). Create the index before the first deploy that binds it, or the deploy fails:
 

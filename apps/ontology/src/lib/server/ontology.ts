@@ -3,7 +3,7 @@ import { normalize_wildcards, parse_concept_sense, concepts_match } from '@tabit
 import { primary_id_name } from '@tabitha/domain/source'
 import { decode_categorization, transform_curated_examples } from '#lib/transformers.js'
 import { get_pending_changes, without_comment } from './changes/changes'
-import type { Concept, DbRowConcept, DbRowExample } from '#lib/types.js'
+import type { Concept, DbRowConcept, DbRowExample, HowToHint } from '#lib/types.js'
 import type { ConceptKey, ConceptSearchFilter, ConceptExample, SimplificationHint } from '@tabitha/types'
 import type { ConceptLookupKey } from './concept_embeddings'
 
@@ -15,7 +15,7 @@ export async function get_all_concepts(db: D1DatabaseSession): Promise<Concept[]
 	const { results } = await db.prepare('SELECT * FROM Concepts').all<DbRowConcept>()
 	const concepts = results.map(transform)
 
-	const { results: how_to_results } = await db.prepare('SELECT * FROM Complex_Terms').all<SimplificationHint>()
+	const { results: how_to_results } = await db.prepare('SELECT * FROM Complex_Terms').all<HowToHint>()
 
 	return merge_how_to_results({ concepts, how_to_results })
 }
@@ -33,7 +33,7 @@ export async function get_concepts_by_keys({ db, keys }: { db: D1DatabaseSession
 
 	const [{ results: concept_rows }, { results: how_to_results }] = await Promise.all([
 		db.prepare(`SELECT * FROM Concepts WHERE ${where_clause}`).bind(...params).all<DbRowConcept>(),
-		db.prepare(`SELECT * FROM Complex_Terms WHERE ${where_clause}`).bind(...params).all<SimplificationHint>(),
+		db.prepare(`SELECT * FROM Complex_Terms WHERE ${where_clause}`).bind(...params).all<HowToHint>(),
 	])
 
 	return merge_how_to_results({ concepts: concept_rows.map(transform), how_to_results })
@@ -56,7 +56,7 @@ export async function get_concepts_by_stems({ db, stems }: { db: D1DatabaseSessi
 	// `stem COLLATE NOCASE` matches the NOCASE stem indexes; `lower(stem)` would scan the whole table
 	const [concept_rows, how_to_results] = await Promise.all([
 		Promise.all(stem_chunks.map(chunk_stems => select_by_stems<DbRowConcept>({ sql: `SELECT * FROM Concepts WHERE stem COLLATE NOCASE IN (${placeholders(chunk_stems)}) ORDER BY id`, stems: chunk_stems }))),
-		Promise.all(stem_chunks.map(chunk_stems => select_by_stems<SimplificationHint>({ sql: `SELECT * FROM Complex_Terms WHERE stem COLLATE NOCASE IN (${placeholders(chunk_stems)})`, stems: chunk_stems }))),
+		Promise.all(stem_chunks.map(chunk_stems => select_by_stems<HowToHint>({ sql: `SELECT * FROM Complex_Terms WHERE stem COLLATE NOCASE IN (${placeholders(chunk_stems)})`, stems: chunk_stems }))),
 	])
 
 	return merge_how_to_results({ concepts: concept_rows.flat().map(transform), how_to_results: how_to_results.flat() })
@@ -75,7 +75,7 @@ export async function get_concepts_by_stems({ db, stems }: { db: D1DatabaseSessi
  * case-insensitive match, will accept % as a wildcard as well as sense-specific search, e.g., love-A
  */
 export const get_concepts =(db: D1DatabaseSession) => async (concept_filter: ConceptSearchFilter): Promise<Concept[]> => {
-	const query_builder = build_concept_query({ db, table: 'Concepts' })
+	const query_builder = build_concept_query({ db, table: 'Concepts', columns: '*' })
 
 	if (concept_filter.category && concept_filter.category !== 'all') {
 		query_builder.add_filter('part_of_speech = ?', [concept_filter.category])
@@ -88,12 +88,13 @@ export const get_concepts =(db: D1DatabaseSession) => async (concept_filter: Con
 			.add_filter('sense = ?', [parsed_concept.sense])
 	} else {
 		const normalized_q = normalize_wildcards(concept_filter.q)
+		const [stem_sql, stem_params] = stem_or_word_filter(normalized_q)
 
 		const scope_filters: Record<string, [string, string[]]> = {
-			stems: ['stem LIKE ?', [normalized_q]],
-			semantic: ['stem LIKE ?', [normalized_q]],
+			stems: [stem_sql, stem_params],
+			semantic: [stem_sql, stem_params],
 			glosses: ['gloss LIKE ?', [`%${normalized_q}%`]],
-			all: ['stem LIKE ? OR gloss LIKE ?', [normalized_q, `%${normalized_q}%`]],
+			all: [`${stem_sql} OR gloss LIKE ?`, [...stem_params, `%${normalized_q}%`]],
 		}
 		const filter_clause = scope_filters[concept_filter.scope] ?? scope_filters.stems
 		query_builder.add_filter(filter_clause[0], filter_clause[1])
@@ -110,7 +111,23 @@ export const get_concepts =(db: D1DatabaseSession) => async (concept_filter: Con
 	}
 
 	const how_to_results = await get_simplification_hints(db)(concept_filter)
-	return merge_how_to_results({ concepts, how_to_results })
+	return exact_matches_first({ concepts: merge_how_to_results({ concepts, how_to_results }), q: concept_filter.q })
+}
+
+// Whole words inside a hyphenated term match too: 'off' finds take-off, but 'of' doesn't find off.
+// instr() rather than LIKE, since D1 rejects LIKE patterns over 50 bytes.
+const STEM_OR_WORD_SQL = `stem LIKE ? OR instr('-' || lower(stem) || '-', '-' || lower(?) || '-') > 0`
+
+/** An empty search, or one with wildcards, matches the whole stem, as it always has */
+function stem_or_word_filter(q: string): [string, string[]] {
+	if (!q || /[%_]/.test(q)) return ['stem LIKE ?', [q]]
+
+	return [STEM_OR_WORD_SQL, [q, q]]
+}
+
+function exact_matches_first({ concepts, q }: { concepts: Concept[], q: string }): Concept[] {
+	const is_exact = (concept: Concept) => concept.stem.toLowerCase() === q.toLowerCase()
+	return [...concepts.filter(is_exact), ...concepts.filter(concept => !is_exact(concept))]
 }
 
 function transform(match_from_db: DbRowConcept): Concept {
@@ -138,13 +155,53 @@ export async function get_version(db: D1DatabaseSession): Promise<string> {
 /**
  * case-insensitive match, will accept % as a wildcard as well as sense-specific search, e.g., love-A
  */
-export const get_simplification_hints = (db: D1DatabaseSession) => async (filter: ConceptSearchFilter): Promise<SimplificationHint[]> => {
+export const get_simplification_hints = (db: D1DatabaseSession) => async (filter: ConceptSearchFilter): Promise<HowToHint[]> => {
+	const query_builder = build_hints_query({ db, filter, columns: '*', match_words: true })
+	if (!query_builder) return []
+
+	const { results } = await query_builder.prepare().all<HowToHint>()
+	return results
+}
+
+// The level of the hint's own concept, or NULL when the term isn't in the Ontology. The NOCASE comparison
+// lets the lookup use the stem index; the plain one keeps the match case-sensitive, like the rest of the app.
+const CONCEPT_LEVEL_SQL = `
+	SELECT level
+	FROM Concepts
+	WHERE Concepts.stem = Complex_Terms.stem COLLATE NOCASE
+		AND Concepts.stem = Complex_Terms.stem
+		AND Concepts.sense = Complex_Terms.sense
+		AND Concepts.part_of_speech = Complex_Terms.part_of_speech`
+
+/**
+ * The hints the public simplification_hints API returns. Entries no longer record a status or level, so
+ * both come from the hint's concept: "in ontology" at the concept's level, or "not used" at level -1.
+ */
+export const get_public_simplification_hints = (db: D1DatabaseSession) => async (filter: ConceptSearchFilter): Promise<SimplificationHint[]> => {
+	const query_builder = build_hints_query({ db, filter, columns: `Complex_Terms.*, (${CONCEPT_LEVEL_SQL}) AS concept_level` })
+	if (!query_builder) return []
+
+	const { results } = await query_builder.prepare().all<HowToHint & { concept_level: number | null }>()
+	return results.map(({ stem, sense, part_of_speech, structure, pairing, explication, concept_level }) => ({
+		stem,
+		sense,
+		part_of_speech,
+		structure,
+		pairing,
+		explication,
+		ontology_status: concept_level === null ? 'not used' : 'in ontology',
+		level: concept_level ?? -1,
+	}))
+}
+
+/** The public API keeps matching whole stems only, so its callers' lookups don't change */
+function build_hints_query({ db, filter, columns, match_words = false }: { db: D1DatabaseSession, filter: ConceptSearchFilter, columns: string, match_words?: boolean }): ConceptQueryBuilder | null {
 	if (filter.scope === 'glosses') {
 		// a glosses search doesn't make sense for simplification hints
-		return []
+		return null
 	}
 
-	const query_builder = build_concept_query({ db, table: 'Complex_Terms' })
+	const query_builder = build_concept_query({ db, table: 'Complex_Terms', columns })
 
 	if (filter.category && filter.category !== 'all') {
 		query_builder.add_filter('part_of_speech = ?', [filter.category])
@@ -157,27 +214,17 @@ export const get_simplification_hints = (db: D1DatabaseSession) => async (filter
 			.add_filter('sense = ?', [parsed_filter.sense])
 	} else {
 		const normalized_q = normalize_wildcards(filter.q)
-		query_builder.add_filter('stem LIKE ?', [normalized_q])
+		const [stem_sql, stem_params] = match_words ? stem_or_word_filter(normalized_q) : ['stem LIKE ?', [normalized_q]]
+		query_builder.add_filter(stem_sql, stem_params)
 
 		if (normalized_q === '%') {
 			// if the query is just a wildcard, just return hints for existing concepts (ones with a sense),
 			// as the user only wants to see what's actually in the ontology
-			query_builder.add_filter('sense LIKE "_"', [])
+			query_builder.add_filter("sense LIKE '_'", [])
 		}
 	}
 
-	const { results } = await query_builder.prepare().all<SimplificationHint>()
-
-	return results.map(({ stem, sense, part_of_speech, structure, pairing, explication, ontology_status, level }) => ({
-		stem,
-		sense,
-		part_of_speech,
-		structure,
-		pairing,
-		explication,
-		ontology_status,
-		level,
-	}))
+	return query_builder
 }
 
 /**
@@ -217,7 +264,7 @@ export const get_examples = (db: D1DatabaseSession) => async (
 
 type MergeHowToResultsOptions = {
 	readonly concepts: Concept[]
-	readonly how_to_results: SimplificationHint[]
+	readonly how_to_results: HowToHint[]
 }
 
 export function merge_how_to_results({ concepts, how_to_results }: MergeHowToResultsOptions): Concept[] {
@@ -241,30 +288,23 @@ export function merge_how_to_results({ concepts, how_to_results }: MergeHowToRes
 	}
 	return merged_concepts
 
-	function create_how_to_result(hint: SimplificationHint): Concept {
-		const level = hint.level === -1 ? 'N/A' : hint.level.toString()
-		const gloss_map = new Map([
-			['approved', 'Not yet in the Ontology, but will be added in a future update'],
-			['suggested', 'Not in the Ontology, but has been suggested, and discussion is ongoing'],
-			['not used', 'NOT IN THE ONTOLOGY, but suggestions are available'],
-			['in ontology', 'Inaccurately marked as "in ontology". Please update the How-To document'],
-		])
-		const gloss = gloss_map.get(hint.ontology_status) ?? 'Unexpected Ontology Status. Please update the How-To document'
+	// A hint whose concept isn't among the results is for a term that isn't in the Ontology
+	function create_how_to_result(hint: HowToHint): Concept {
 		return {
 			id: create_concept_key(hint),
 			stem: hint.stem,
 			sense: hint.sense,
 			part_of_speech: hint.part_of_speech,
-			level,
+			level: 'N/A',
 			categorization: '',
 			examples: '',
-			gloss,
+			gloss: 'NOT IN THE ONTOLOGY, but suggestions are available',
 			brief_gloss: '',
 			occurrences: 0,
 			categories: [],
 			curated_examples: [],
 			curated_examples_raw: '',
-			status: hint.ontology_status,
+			status: 'not used',
 			how_to_hints: [hint],
 			pending_changes: [],
 		}
@@ -281,7 +321,7 @@ type ConceptQueryBuilder = {
 	prepare: () => D1PreparedStatement
 }
 
-function build_concept_query({ db, table }: { db: D1DatabaseSession, table: string }): ConceptQueryBuilder {
+function build_concept_query({ db, table, columns }: { db: D1DatabaseSession, table: string, columns: string }): ConceptQueryBuilder {
 	const all_filters: string[] = []
 	const all_params: (string | number)[] = []
 	let order_by_sql = ''
@@ -299,7 +339,7 @@ function build_concept_query({ db, table }: { db: D1DatabaseSession, table: stri
 		prepare(): D1PreparedStatement {
 			const joined_filters = all_filters.map(filter => `(${filter})`).join(' AND ')
 			return db.prepare(`
-				SELECT *
+				SELECT ${columns}
 				FROM ${table}
 				WHERE ${joined_filters}
 				${order_by_sql}`).bind(...all_params)

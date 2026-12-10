@@ -4,7 +4,7 @@ A cron-only Cloudflare Worker. It has no UI, no public URL, and no app logic of 
 
 | Cron | Job |
 | --- | --- |
-| `0 */12 * * *` (00:00 and 12:00 UTC) | `ontology`'s `POST /scheduled/sync`: complex terms from Google Sheets, then concept embeddings for semantic search |
+| `0 */12 * * *` (00:00 and 12:00 UTC) | `ontology`'s `POST /scheduled/sync`: concept embeddings for semantic search |
 | `*/15 * * * *` | Health check: fetches each production app's public URL and fails the run on a non-2xx answer or a 10-second timeout. Workers Issues alerts on the failure. `HEALTH_CHECK_URLS` in `src/index.ts` must match the apps' `wrangler.jsonc` custom domains, which a test enforces |
 
 ## Adding a job

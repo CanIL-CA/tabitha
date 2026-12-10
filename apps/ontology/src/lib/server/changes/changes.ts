@@ -1,4 +1,4 @@
-import type { D1DatabaseSession } from '@cloudflare/workers-types'
+import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
 import { error } from '@sveltejs/kit'
 import { create_concept, get_concept_for_update, update_concept } from './concepts'
 import { get_version } from '#lib/server/ontology.js'
@@ -18,10 +18,27 @@ import type {
 } from '#lib/types.js'
 import { get_user_names } from '../auth'
 
+// Each change with who suggested and approved it, the suggester's comment, and when it was applied, taken from its events.
+// The columns are listed, not Changes.*, so the query reads the same before and after the old workflow columns are dropped.
+const CHANGE_ROWS = `
+	SELECT
+		Changes.id, concept_stem, concept_sense, concept_part_of_speech, data, action, version, status,
+		suggested.user_id AS suggested_by_id, suggested.date AS suggested_date, suggested.note AS comment,
+		approved.user_id AS approved_by_id, approved.date AS approved_date,
+		applied.date AS applied_date
+	FROM Changes
+	LEFT JOIN Change_Events AS suggested ON suggested.change_id = Changes.id AND suggested.event = 'suggested'
+	LEFT JOIN Change_Events AS approved ON approved.change_id = Changes.id AND approved.event = 'approved'
+	LEFT JOIN Change_Events AS applied ON applied.change_id = Changes.id AND applied.event = 'applied'
+`
+
+// Pending: still waiting to be approved or applied
+const PENDING_STATUSES = `('suggested', 'approved')`
+
 export async function get_all_changes(db: D1DatabaseSession): Promise<OntologyChange[]> {
 	const sql = `
 		SELECT *
-		FROM Changes
+		FROM (${CHANGE_ROWS})
 		ORDER BY applied_date DESC NULLS FIRST, approved_date DESC NULLS FIRST, suggested_date DESC
 	`
 	const { results } = await db.prepare(sql).all<DbOntologyChange>()
@@ -31,8 +48,8 @@ export async function get_all_changes(db: D1DatabaseSession): Promise<OntologyCh
 export async function get_pending_changes(db: D1DatabaseSession): Promise<OntologyChange[]> {
 	const sql = `
 		SELECT *
-		FROM Changes
-		WHERE applied_date IS NULL
+		FROM (${CHANGE_ROWS})
+		WHERE status IN ${PENDING_STATUSES}
 		ORDER BY approved_date DESC NULLS FIRST, suggested_date DESC
 	`
 	const { results } = await db.prepare(sql).all<DbOntologyChange>()
@@ -42,8 +59,8 @@ export async function get_pending_changes(db: D1DatabaseSession): Promise<Ontolo
 export async function get_pending_changes_for_concept({ db, concept_key }: { db: D1DatabaseSession, concept_key: ConceptKey }): Promise<OntologyChange[]> {
 	const sql = `
 		SELECT *
-		FROM Changes
-		WHERE applied_date IS NULL AND concept_stem = ? AND concept_sense = ? AND concept_part_of_speech = ?
+		FROM (${CHANGE_ROWS})
+		WHERE status IN ${PENDING_STATUSES} AND concept_stem = ? AND concept_sense = ? AND concept_part_of_speech = ?
 		ORDER BY approved_date DESC NULLS FIRST, suggested_date DESC
 	`
 	const { stem, sense, part_of_speech } = concept_key
@@ -53,12 +70,12 @@ export async function get_pending_changes_for_concept({ db, concept_key }: { db:
 
 export async function get_version_applied_date({ db, version }: { db: D1DatabaseSession, version: string }): Promise<Date | null> {
 	const sql = `
-		SELECT applied_date
+		SELECT Change_Events.date AS applied_date
 		FROM Changes
-		WHERE version = ?
+		JOIN Change_Events ON Change_Events.change_id = Changes.id AND Change_Events.event = 'applied'
+		WHERE Changes.version = ?
 		LIMIT 1
 	`
-	// If the version has been set, the applied_date is guaranteed to be non-null
 	const result = await db.prepare(sql).bind(version).first<{ applied_date: string }>()
 	return result ? new Date(result.applied_date) : null
 }
@@ -69,7 +86,7 @@ type GetChangeOptions = {
 }
 
 export async function get_change({ db, id }: GetChangeOptions): Promise<OntologyChange | null> {
-	const db_change = await db.prepare('SELECT * FROM Changes WHERE id = ?').bind(id).first<DbOntologyChange>()
+	const db_change = await db.prepare(`SELECT * FROM (${CHANGE_ROWS}) WHERE id = ?`).bind(id).first<DbOntologyChange>()
 	return db_change ? transform(db_change) : null
 }
 
@@ -82,15 +99,9 @@ type ChangeSubmission = {
 	readonly comment?: string
 }
 
-// The data JSON as stored: the field changes, plus the suggester's comment beside them.
-type StoredChangeData = OntologyChangeDataFields & {
-	comment?: string
-}
-
-function stringify_change_data({ change_data, comment }: { change_data: OntologyChangeDataFields, comment?: string }): string {
-	const trimmed_comment = comment?.trim()
-	const stored: StoredChangeData = trimmed_comment ? { ...change_data, comment: trimmed_comment } : change_data
-	return JSON.stringify(stored)
+// A blank comment is stored as no comment
+function trim_comment(comment?: string): string | null {
+	return comment?.trim() || null
 }
 
 async function prepare_change_data({ db, action, data }: Pick<ChangeSubmission, 'db' | 'action' | 'data'>) {
@@ -105,21 +116,7 @@ async function prepare_change_data({ db, action, data }: Pick<ChangeSubmission, 
 export async function suggest_change({ db, action, data, user, comment }: ChangeSubmission): Promise<boolean> {
 	const { stem, sense, part_of_speech, change_data } = await prepare_change_data({ db, action, data })
 
-	const sql = `
-		INSERT INTO Changes (
-			concept_stem,
-			concept_sense,
-			concept_part_of_speech,
-			data,
-			action,
-			suggested_by_id,
-			suggested_date
-			)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`
-	await db.prepare(sql)
-		.bind(stem, sense, part_of_speech, stringify_change_data({ change_data, comment }), action, user.id!, new Date().toISOString())
-		.run()
+	await db.batch(record_change_statements({ db, stem, sense, part_of_speech, change_data, action, status: 'suggested', user_id: user.id!, date: new Date().toISOString(), note: trim_comment(comment) }))
 	return false
 }
 
@@ -128,26 +125,11 @@ export async function suggest_change({ db, action, data, user, comment }: Change
 export async function apply_change_directly({ db, action, data, user }: ChangeSubmission): Promise<boolean> {
 	const { stem, sense, part_of_speech, change_data } = await prepare_change_data({ db, action, data })
 
-	const sql = `
-		INSERT INTO Changes (
-			concept_stem,
-			concept_sense,
-			concept_part_of_speech,
-			data,
-			action,
-			approved_by_id,
-			approved_date
-			)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`
-
 	const approved_date = new Date().toISOString()
-	const result = await db.prepare(sql)
-		.bind(stem, sense, part_of_speech, JSON.stringify(change_data), action, user.id!, approved_date)
-		.run()
+	const [insert_result] = await db.batch(record_change_statements({ db, stem, sense, part_of_speech, change_data, action, status: 'approved', user_id: user.id!, date: approved_date }))
 
 	const change: OntologyChange = {
-		id: result.meta.last_row_id,
+		id: insert_result.meta.last_row_id,
 		concept: { stem, sense, part_of_speech },
 		data: change_data,
 		action,
@@ -165,6 +147,33 @@ export async function apply_change_directly({ db, action, data, user }: ChangeSu
 	}
 
 	return !!applied.applied_date
+}
+
+type RecordChangeOptions = ConceptKey & {
+	readonly db: D1DatabaseSession
+	readonly change_data: OntologyChangeDataFields
+	readonly action: OntologyChangeAction
+	// a suggestion waits for approval; an authorized user's own change starts out approved
+	readonly status: 'suggested' | 'approved'
+	readonly user_id: number
+	readonly date: string
+	readonly note?: string | null
+}
+
+// A new change and its first event, run together in one batch: the event's change is the row just inserted.
+function record_change_statements({ db, stem, sense, part_of_speech, change_data, action, status, user_id, date, note = null }: RecordChangeOptions): D1PreparedStatement[] {
+	const insert_change = `
+		INSERT INTO Changes (concept_stem, concept_sense, concept_part_of_speech, data, action, status)
+		VALUES (?, ?, ?, ?, ?, ?)
+	`
+	const insert_event = `
+		INSERT INTO Change_Events (change_id, event, user_id, date, note)
+		VALUES (last_insert_rowid(), ?, ?, ?, ?)
+	`
+	return [
+		db.prepare(insert_change).bind(stem, sense, part_of_speech, JSON.stringify(change_data), action, status),
+		db.prepare(insert_event).bind(status, user_id, date, note),
+	]
 }
 
 type CanApproveChangeOptions = {
@@ -190,8 +199,8 @@ export async function count_changes_awaiting_approval({ db, permissions }: Count
 
 	const sql = `
 		SELECT *
-		FROM Changes
-		WHERE suggested_by_id IS NOT NULL AND approved_date IS NULL
+		FROM (${CHANGE_ROWS})
+		WHERE status = 'suggested'
 	`
 	const { results } = await db.prepare(sql).all<DbOntologyChange>()
 	return results.map(transform).filter(change => can_approve_change({ change, permissions })).length
@@ -253,23 +262,38 @@ export async function get_and_validate_change({ id, action, locals }: GetAndVali
 	return change
 }
 
-type EditSuggestedChangeOptions = Pick<ChangeSubmission, 'db' | 'action' | 'data' | 'comment'> & {
+type EditSuggestedChangeOptions = Pick<ChangeSubmission, 'db' | 'action' | 'data' | 'user' | 'comment'> & {
 	readonly id: number
 }
 
-// Rewrites a still-unapproved suggestion in place, re-diffing it against the concept's current data.
-// It stays a suggestion awaiting approval, so it's never applied here.
-export async function edit_suggested_change({ db, action, data, comment, id }: EditSuggestedChangeOptions): Promise<boolean> {
+// Rewrites a still-unapproved suggestion and its comment in place, re-diffing it against the concept's current
+// data, and records who edited it. It stays a suggestion awaiting approval, so it's never applied here.
+export async function edit_suggested_change({ db, action, data, user, comment, id }: EditSuggestedChangeOptions): Promise<boolean> {
 	const { stem, sense, part_of_speech, change_data } = await prepare_change_data({ db, action, data })
 
-	const sql = `
+	// The events go first: all three check the change is still a suggestion, and the update doesn't change that
+	const record_edit = `
+		INSERT INTO Change_Events (change_id, event, user_id, date)
+		SELECT id, 'edited', ?, ?
+		FROM Changes
+		WHERE id = ? AND status = 'suggested'
+	`
+	// The comment stays on the suggestion, so whoever edits it rewrites the suggester's note there
+	const update_comment = `
+		UPDATE Change_Events
+		SET note = ?
+		WHERE event = 'suggested' AND change_id = (SELECT id FROM Changes WHERE id = ? AND status = 'suggested')
+	`
+	const update = `
 		UPDATE Changes
 		SET concept_stem = ?, concept_sense = ?, concept_part_of_speech = ?, data = ?
-		WHERE id = ? AND approved_date IS NULL
+		WHERE id = ? AND status = 'suggested'
 	`
-	await db.prepare(sql)
-		.bind(stem, sense, part_of_speech, stringify_change_data({ change_data, comment }), id)
-		.run()
+	await db.batch([
+		db.prepare(record_edit).bind(user.id!, new Date().toISOString(), id),
+		db.prepare(update_comment).bind(trim_comment(comment), id),
+		db.prepare(update).bind(stem, sense, part_of_speech, JSON.stringify(change_data), id),
+	])
 	return false
 }
 
@@ -280,13 +304,24 @@ type ApproveChangeOptions = {
 }
 
 // Approves a suggested change so the existing apply-pending machinery will pick it up.
+// Only a suggestion can be approved, so approving one again keeps the first approver.
 export async function approve_change({ db, id, user }: ApproveChangeOptions): Promise<OntologyChange> {
-	const sql = `
-		UPDATE Changes
-		SET approved_by_id = ?, approved_date = ?
-		WHERE id = ? AND approved_date IS NULL
+	// The event goes first, while the change is still a suggestion
+	const record_approval = `
+		INSERT INTO Change_Events (change_id, event, user_id, date)
+		SELECT id, 'approved', ?, ?
+		FROM Changes
+		WHERE id = ? AND status = 'suggested'
 	`
-	await db.prepare(sql).bind(user.id!, new Date().toISOString(), id).run()
+	const update = `
+		UPDATE Changes
+		SET status = 'approved'
+		WHERE id = ? AND status = 'suggested'
+	`
+	await db.batch([
+		db.prepare(record_approval).bind(user.id!, new Date().toISOString(), id),
+		db.prepare(update).bind(id),
+	])
 
 	return (await get_change({ db, id }))!
 }
@@ -306,6 +341,7 @@ function transform(db_change: DbOntologyChange): OntologyChange {
 		concept_part_of_speech,
 		data,
 		action,
+		comment,
 		suggested_by_id,
 		suggested_date,
 		approved_by_id,
@@ -313,7 +349,6 @@ function transform(db_change: DbOntologyChange): OntologyChange {
 		applied_date,
 		version,
 	} = db_change
-	const { comment, ...fields } = JSON.parse(data) as StoredChangeData
 
 	return {
 		id,
@@ -322,7 +357,7 @@ function transform(db_change: DbOntologyChange): OntologyChange {
 			sense: concept_sense,
 			part_of_speech: concept_part_of_speech,
 		},
-		data: fields,
+		data: JSON.parse(data) as OntologyChangeDataFields,
 		action,
 		...comment ? { comment } : {},
 		suggested_by: suggested_by_id && suggested_date ? { id: suggested_by_id, date: new Date(suggested_date), name: '' } : null,
@@ -349,8 +384,8 @@ export async function transform_with_users({ changes, locals }: { changes: Ontol
 export async function apply_pending_changes(db: D1DatabaseSession): Promise<ApplyPendingResult> {
 	const sql = `
 		SELECT *
-		FROM Changes
-		WHERE approved_date IS NOT NULL AND applied_date IS NULL
+		FROM (${CHANGE_ROWS})
+		WHERE status = 'approved'
 	`
 	const { results } = await db.prepare(sql).all<DbOntologyChange>()
 	const pending_changes = results.map(transform)
@@ -395,7 +430,7 @@ type ApplyOneChangeOptions = {
 	readonly applied_date: string
 }
 
-// On failure, applying stays pending (applied_date left null) for the /protected/changes review flow to retry.
+// On failure, the change stays approved and unapplied, for the /protected/changes review flow to retry.
 async function apply_one_change({ db, change, version, applied_date }: ApplyOneChangeOptions): Promise<OntologyChange> {
 	try {
 		if (change.action === 'create') {
@@ -422,12 +457,19 @@ async function apply_one_change({ db, change, version, applied_date }: ApplyOneC
 			await update_concept({ db, data: update_data })
 		}
 
-		const sql = `
+		const update = `
 			UPDATE Changes
-			SET applied_date = ?, version = ?
+			SET status = 'applied', version = ?
 			WHERE id = ?
 		`
-		await db.prepare(sql).bind(applied_date, version, change.id).run()
+		const record_applied = `
+			INSERT INTO Change_Events (change_id, event, date)
+			VALUES (?, 'applied', ?)
+		`
+		await db.batch([
+			db.prepare(update).bind(version, change.id),
+			db.prepare(record_applied).bind(change.id, applied_date),
+		])
 		return { ...change, applied_date: new Date(applied_date), version }
 	} catch (err: unknown) {
 		const message = err instanceof Error ? err.message : String(err)

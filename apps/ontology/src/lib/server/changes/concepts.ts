@@ -58,9 +58,9 @@ export async function get_stem_senses({ db, stem, part_of_speech }: GetStemSense
 		FROM Concepts
 		WHERE stem = ? AND part_of_speech = ?
 		UNION ALL
-		SELECT concept_sense, COALESCE(json_extract(data, '$.gloss.value'), ''), CASE WHEN approved_date IS NULL THEN 'suggested' ELSE 'approved' END, id
+		SELECT concept_sense, COALESCE(json_extract(data, '$.gloss.value'), ''), status, id
 		FROM Changes
-		WHERE action = 'create' AND applied_date IS NULL AND concept_stem = ? AND concept_part_of_speech = ?
+		WHERE action = 'create' AND status IN ('suggested', 'approved') AND concept_stem = ? AND concept_part_of_speech = ?
 		ORDER BY sense
 	`
 

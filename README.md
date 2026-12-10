@@ -87,7 +87,6 @@ tabitha/
 ├── packages/
 │   ├── ai/             # Shared LLM plumbing: AI Gateway routing, retries, credentials (@tabitha/ai)
 │   ├── api-client/     # Typed HTTP clients for calling one app's API from another (@tabitha/api-client)
-│   ├── complex-terms/  # How-to sheet -> Complex_Terms rows, for ontology's sync (@tabitha/complex-terms)
 │   ├── cors/           # Shared CORS allowed-origin handling for app APIs (@tabitha/cors)
 │   ├── domain/         # Shared domain data & helpers: registries, books, audiences, patterns (@tabitha/domain)
 │   ├── eslint-config/  # Shared ESLint 9 configuration (@tabitha/eslint-config)
