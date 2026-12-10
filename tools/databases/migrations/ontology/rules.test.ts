@@ -3,7 +3,7 @@ import Database from 'bun:sqlite'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { BUMP_PATCH_SQL, is_newer_rules_version, read_delivered_rules, rules_import_problem, rules_import_sql, rules_version_label, type RulesState } from './rules'
+import { BUMP_PATCH_SQL, complex_rules_differ, is_newer_rules_version, read_delivered_rules, rules_import_problem, rules_import_sql, rules_version_label, type RulesState } from './rules'
 
 // How TBTA stores rules version 1.04: a 4-byte float, read back as a double.
 const STORED_1_04 = 1.0399999618530273
@@ -147,5 +147,44 @@ describe('BUMP_PATCH_SQL', () => {
 		db.run(BUMP_PATCH_SQL)
 
 		expect(db.query('SELECT version FROM Version').get()).toEqual({ version: bumped })
+	})
+})
+
+describe('complex_rules_differ', () => {
+	type Rule = { id: number, input_structures: string, references: string }
+
+	const SHEOL: Rule = { id: 1, input_structures: '[N:Sheol]', references: 'Psa 16:10' }
+	const MOAT: Rule = { id: 2, input_structures: '[N:moat]', references: 'Dan 9:25' }
+
+	function write_language({ name, rules }: { name: string, rules: Rule[] }): string {
+		const path = join(temp_dir, `${name}.sqlite`)
+		const db = new Database(path, { create: true })
+		db.run('CREATE TABLE Rules_ComplexConcepts (ID INTEGER PRIMARY KEY, GroupName TEXT, InputStructures TEXT, "References" TEXT)')
+		for (const rule of rules) {
+			db.run('INSERT INTO Rules_ComplexConcepts VALUES (?, ?, ?, ?)', [rule.id, 'Complex Object Insertion Rules', rule.input_structures, rule.references])
+		}
+		db.close(true)
+		return path
+	}
+
+	it('ignores IDs, References and row order, which TBTA rewrites', () => {
+		const previous_language_path = write_language({ name: 'English_previous_same', rules: [SHEOL, MOAT] })
+		const language_path = write_language({ name: 'English_same', rules: [{ ...MOAT, id: 7, references: '' }, { ...SHEOL, id: 9, references: 'Luk 16:23' }] })
+
+		expect(complex_rules_differ({ language_path, previous_language_path })).toBe(false)
+	})
+
+	it('sees a changed rule', () => {
+		const previous_language_path = write_language({ name: 'English_previous_changed', rules: [SHEOL, MOAT] })
+		const language_path = write_language({ name: 'English_changed', rules: [SHEOL, { ...MOAT, input_structures: '[N:moat][Adj:long]' }] })
+
+		expect(complex_rules_differ({ language_path, previous_language_path })).toBe(true)
+	})
+
+	it('sees an added rule', () => {
+		const previous_language_path = write_language({ name: 'English_previous_added', rules: [SHEOL] })
+		const language_path = write_language({ name: 'English_added', rules: [SHEOL, MOAT] })
+
+		expect(complex_rules_differ({ language_path, previous_language_path })).toBe(true)
 	})
 })
