@@ -27,6 +27,29 @@ describe('migrate_source_status', () => {
 		expect(db.query('SELECT status FROM Sources').get()).toEqual({ status: 'Ready to Translate' })
 	})
 
+	it('marks a verse no card covers Not Started, as a fresh build leaves its status empty', async () => {
+		const db = new Database(':memory:')
+		db.run('CREATE TABLE Sources (type TEXT, id_primary TEXT, id_secondary INTEGER, id_tertiary INTEGER, status TEXT)')
+		db.run("INSERT INTO Sources VALUES ('Bible', 'Romans', 1, 16, ''), ('Bible', 'Romans', 1, 17, '')")
+
+		await migrate_source_status({ runner: bun_sqlite_runner(db), verse_statuses: [passage({ book: 'Romans', chapter: '1', verses: [1, 16], status: 'Final Review in Progress' })] })
+
+		expect(db.query('SELECT id_tertiary, status FROM Sources ORDER BY id_tertiary').all()).toEqual([
+			{ id_tertiary: 16, status: 'Final Review in Progress' },
+			{ id_tertiary: 17, status: 'Not Started' },
+		])
+	})
+
+	it('resets a verse whose card no longer covers it, rather than keeping its old status', async () => {
+		const db = new Database(':memory:')
+		db.run('CREATE TABLE Sources (type TEXT, id_primary TEXT, id_secondary INTEGER, id_tertiary INTEGER, status TEXT)')
+		db.run("INSERT INTO Sources VALUES ('Bible', 'Romans', 1, 17, 'Initial Analysis in Progress')")
+
+		await migrate_source_status({ runner: bun_sqlite_runner(db), verse_statuses: [passage({ book: 'Romans', chapter: '1', verses: [1, 16], status: 'Final Review in Progress' })] })
+
+		expect(db.query('SELECT status FROM Sources').get()).toEqual({ status: 'Not Started' })
+	})
+
 	it('gives a chapter with no card a Not Started row, so its book cannot read as finished', async () => {
 		const db = new Database(':memory:')
 		db.run('CREATE TABLE Sources (type TEXT, id_primary TEXT, id_secondary INTEGER, id_tertiary INTEGER, status TEXT)')
