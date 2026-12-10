@@ -135,3 +135,20 @@ export function old_inputs_message({ tasks }: {
 	const lines = rebuilt.map(task => `  ${task.id}: from ${task.migrate_args.map(path => basename(path)).join(', ')}`)
 	return `No new export in this delivery for ${rebuilt.length} rebuilt database(s), so they're built from earlier runs' exports:\n${lines.join('\n')}\nIf a newer export exists for any of them, stop and add it to the delivery.`
 }
+
+/**
+ * Why this run rebuilds the Ontology examples, or undefined when nothing they're built from changed.
+ * They read every source text, and a Sources_Complex whose complex concept insertion rules come from
+ * English.sqlite, so a new English matters even without a new Sources build.
+ */
+export function examples_rebuild_reason({ tasks }: {
+	tasks: PlannedTask[]
+}): string | undefined {
+	const rebuilt_sources = tasks.filter(task => task.family === 'Sources' && task.changed).map(task => task.id)
+	if (rebuilt_sources.length > 0) return `new build of ${rebuilt_sources.join(', ')}`
+
+	const english = tasks.find(task => task.id === 'Targets_English')
+	if (english?.new_inputs.length) return 'new English, which carries the complex concept insertion rules'
+
+	return undefined
+}

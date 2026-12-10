@@ -9,7 +9,7 @@ import { intake } from './intake'
 import { rebuild_examples } from './ontology/examples'
 import { read_ontology_database_name, to_d1_importable } from './ontology/live'
 import { import_rules, is_newer_rules_version, read_delivered_rules, read_live_rules, rules_version_label } from './ontology/rules'
-import { old_inputs_message, plan_migration, type TaskFamily, type TaskId } from './plan'
+import { examples_rebuild_reason, old_inputs_message, plan_migration, type TaskFamily, type TaskId } from './plan'
 import { resolve_dated_file } from './resolve_dated_file'
 import { run_sqlite3_for_d1 } from './sqlite_for_d1'
 import { choose_run, find_taken_runs, find_unfinished_runs } from './run'
@@ -170,14 +170,15 @@ try {
 		}
 	}
 
-	// The Ontology's Exhaustive_Examples are built from every source text, so a new build of any of
-	// them rebuilds the examples in the live Ontology D1, from each text's newest output. Only the
-	// Previews copy here: like the new Sources databases, production moves once the branch merges, by
-	// running the printed command. The complex concept examples come from a Sources_Complex generated
-	// for this run, even when the delivery has no English, so they never lag behind the Bible.
-	const sources_tasks = plan.tasks.filter(task => task.family === 'Sources')
-	if (sources_tasks.some(task => task.changed)) {
-		const sources_files = sources_tasks.map(task => task.output_file).filter(Boolean)
+	// A new build of any source text, or a new English, rebuilds the examples in the live Ontology D1,
+	// from each text's newest output. Only the Previews copy here: like the new Sources databases,
+	// production moves once the branch merges, by running the printed command. The complex concept
+	// examples come from a Sources_Complex generated for this run, even when the delivery has no
+	// English, so they never lag behind the Bible.
+	const examples_reason = examples_rebuild_reason({ tasks: plan.tasks })
+	if (examples_reason) {
+		log.step(`Rebuilding the Ontology examples (${examples_reason}).`)
+		const sources_files = plan.tasks.filter(task => task.family === 'Sources').map(task => task.output_file).filter(Boolean)
 
 		const complex_step = 'Sources_Complex:generated'
 		let sources_complex_file = `raw/Sources_Complex_${run}.tabitha.sqlite`
