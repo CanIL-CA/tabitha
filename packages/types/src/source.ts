@@ -59,7 +59,6 @@ export type SourceResult = Reference & {
 	phase_1_encoding: string
 	semantic_encoding: string
 	parsed_semantic_encoding: SourceEntity[]
-	comments: string
 	status: SourceStatus
 	notes: string
 }

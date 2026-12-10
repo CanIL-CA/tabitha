@@ -45,6 +45,7 @@ export function entityfy(sentences: Sentence[]): EditorAnalyzedEntity[] {
 
 		} else if (token.lookup_results.length) {
 			const concept = convert_to_concept(token)
+			// at this point, we can expect the concepts to be known by the ontology
 			const pairing_concept = token.pairing ? convert_to_concept(token.pairing) : null
 			const noun_list_index = token.tag['noun_index']
 			return [create_source_entity({ category, features, concept, pairing_concept, pairing_type: token.pairing_type, noun_list_index })]

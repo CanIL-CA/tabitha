@@ -31,12 +31,14 @@ type LwcInfo = {
 	code: string
 	no_notes_text?: string
 	no_tnn_text?: string
+	title_tag?: string	// The word each LWC's verse text uses to open a section heading, as in "Title: <heading>."
 }
 export const lwc_info: Record<string, LwcInfo> = {
 	'English': {
 		code: 'ENG',
 		no_notes_text: 'No notes for this verse based on the TBTA analysis.',
 		no_tnn_text: 'No Aquifer translator notes are available for this verse.',
+		title_tag: 'Title:',
 	},
 	// 'French': {
 	// 	code: 'FRE',
@@ -45,6 +47,7 @@ export const lwc_info: Record<string, LwcInfo> = {
 	'Indonesian': {
 		code: 'IND',
 		no_notes_text: 'Tidak ada saran untuk ayat ini berdasarkan analisis TBTA.',
+		title_tag: 'Judul:',
 	},
 	// 'Russian': {
 	// 	code: 'RUS',
@@ -53,10 +56,12 @@ export const lwc_info: Record<string, LwcInfo> = {
 	'Swahili': {
 		code: 'SWA',
 		no_notes_text: 'Hakuna mapendekezo ya mstari huu kulingana na uchambuzi wa TBTA.',
+		title_tag: 'Kichwa:',
 	},
 	'Tagalog': {
 		code: 'TAG',
 		no_notes_text: 'Walang mungkahi para sa talatang ito batay sa pagsusuri ng TBTA.',
+		title_tag: 'Pamagat:',
 	},
 }
 
@@ -111,9 +116,9 @@ export function get_no_tnn_text({ lwc, tnn_available }: { lwc: string, tnn_avail
 }
 
 export const BRIEF_HEADINGS_ENGLISH: Record<CopilotBriefSection, string> = {
-	'semantic_notes': 'TaBiThA SEMANTIC NOTES',
-	'tnn_notes': 'SIL TRANSLATOR NOTES',
-	'cultural_background': 'CULTURAL & CONTEXTUAL BACKGROUND',
-	'image_keywords': 'IMAGE KEYWORDS',
-	'consultant_decisions': 'CONSULTANT DECISION',
+	'semantic_notes': 'Semantic notes (TaBiThA)',
+	'tnn_notes': 'Translator notes (SIL)',
+	'cultural_background': 'Cultural and contextual background',
+	'image_keywords': 'Image keywords',
+	'consultant_decisions': 'Consultant decisions',
 }

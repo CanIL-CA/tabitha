@@ -45,41 +45,72 @@ const PERMISSIONS: PermissionRow[] = [
 	{ id: 1, app: 'ontology', permission: 'PROTECTED_ACCESS' },
 	{ id: 2, app: 'ontology', permission: 'ADD_CONCEPT' },
 	{ id: 3, app: 'sources', permission: 'PROTECTED_ACCESS' },
+	{ id: 4, app: 'ontology', permission: 'UPDATE_CONCEPT' },
+	{ id: 5, app: 'ontology', permission: 'DELETE_CONCEPT' },
+	{ id: 6, app: 'sources', permission: 'UPDATE_SOURCE' },
 ]
 
 const EMAIL = 'user@example.com'
 
+const NO_ONTOLOGY_PERMISSIONS = { has_protected_access: false, can_add: false, can_update: false }
+
 describe('get_user_permissions', () => {
-	it('returns no id and no permissions for an email that is not in Users', async () => {
+	it('returns no id and every flag false for an email that is not in Users', async () => {
 		const db_auth = make_db_auth({ users: [] })
 
-		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'ontology' })).toEqual({ id: undefined, permissions: [] })
+		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'ontology' })).toEqual({ id: undefined, permissions: NO_ONTOLOGY_PERMISSIONS })
 	})
 
-	it('returns the id with no permissions when the user has no grants', async () => {
+	it('returns the id with every flag false when the user has no grants', async () => {
 		const db_auth = make_db_auth({ users: [{ id: 42, email: EMAIL }] })
 
-		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'ontology' })).toEqual({ id: 42, permissions: [] })
+		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'ontology' })).toEqual({ id: 42, permissions: NO_ONTOLOGY_PERMISSIONS })
 	})
 
-	it("returns only the requested app's permissions", async () => {
+	it("sets only the flags granted by the requested app's permissions", async () => {
 		const db_auth = make_db_auth({
 			users: [{ id: 42, email: EMAIL }],
 			permissions: PERMISSIONS,
 			grants: [1, 2, 3].map(permission_id => ({ user_id: 42, permission_id })),
 		})
 
-		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'ontology' })).toEqual({ id: 42, permissions: ['PROTECTED_ACCESS', 'ADD_CONCEPT'] })
-		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'sources' })).toEqual({ id: 42, permissions: ['PROTECTED_ACCESS'] })
+		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'ontology' })).toEqual({ id: 42, permissions: { has_protected_access: true, can_add: true, can_update: false } })
+		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'sources' })).toEqual({ id: 42, permissions: { has_protected_access: true, can_update: false } })
 	})
 
-	it("returns the id with no permissions when every grant is for another app's", async () => {
+	it.each([
+		['ontology', 'PROTECTED_ACCESS', [1], { has_protected_access: true, can_add: false, can_update: false }],
+		['ontology', 'ADD_CONCEPT', [2], { has_protected_access: false, can_add: true, can_update: false }],
+		['ontology', 'UPDATE_CONCEPT', [4], { has_protected_access: false, can_add: false, can_update: true }],
+		['sources', 'PROTECTED_ACCESS', [3], { has_protected_access: true, can_update: false }],
+		['sources', 'UPDATE_SOURCE', [6], { has_protected_access: false, can_update: true }],
+	] as const)('maps %s %s to its flag', async (app, _, permission_ids, expected) => {
+		const db_auth = make_db_auth({
+			users: [{ id: 42, email: EMAIL }],
+			permissions: PERMISSIONS,
+			grants: permission_ids.map(permission_id => ({ user_id: 42, permission_id })),
+		})
+
+		expect(await get_user_permissions({ db_auth, email: EMAIL, app })).toEqual({ id: 42, permissions: expected })
+	})
+
+	it('ignores a granted permission that no flag reads', async () => {
+		const db_auth = make_db_auth({
+			users: [{ id: 42, email: EMAIL }],
+			permissions: PERMISSIONS,
+			grants: [{ user_id: 42, permission_id: 5 }],
+		})
+
+		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'ontology' })).toEqual({ id: 42, permissions: NO_ONTOLOGY_PERMISSIONS })
+	})
+
+	it("returns the id with every flag false when every grant is for another app's", async () => {
 		const db_auth = make_db_auth({
 			users: [{ id: 42, email: EMAIL }],
 			permissions: PERMISSIONS,
 			grants: [{ user_id: 42, permission_id: 3 }],
 		})
 
-		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'ontology' })).toEqual({ id: 42, permissions: [] })
+		expect(await get_user_permissions({ db_auth, email: EMAIL, app: 'ontology' })).toEqual({ id: 42, permissions: NO_ONTOLOGY_PERMISSIONS })
 	})
 })

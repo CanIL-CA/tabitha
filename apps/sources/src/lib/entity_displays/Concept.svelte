@@ -11,7 +11,7 @@
 
 </script>
 
-<div class="badge badge-lg rounded-full border-base-content badge-outline mx-1 py-5 text-md entity-{source_entity.category_abbr}">
+<div class="badge badge-lg rounded-full border-base-content badge-outline mx-1 py-5 text-md entity-bg entity-{source_entity.category_abbr}">
 	<HoverPopup>
 		{#snippet button_content()}
 			<span class="pe-2 my-4">

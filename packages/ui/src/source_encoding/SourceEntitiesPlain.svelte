@@ -64,7 +64,7 @@
 {#each main_clauses as main_clause}
 	<div class="hover:bg-base-200 flex flex-wrap items-center">
 		{#each main_clause as source_entity, i}
-			<span class="entity-{source_entity.category_abbr || get_parent_category({ entities: main_clause, index: i })}">
+			<span class="entity-text entity-{source_entity.category_abbr || get_parent_category({ entities: main_clause, index: i })}">
 				{#if is_boundary_start(source_entity)}
 					<BoundaryStart {source_entity} />
 				{:else if is_boundary_end(source_entity)}

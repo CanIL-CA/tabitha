@@ -14,7 +14,7 @@ import { old_inputs_message, plan_migration, type TaskFamily, type TaskId } from
 import { resolve_dated_file } from './resolve_dated_file'
 import { choose_run, find_taken_runs, find_unfinished_runs } from './run'
 import { download_ontology_backup, read_ontology_version } from './live_ontology_backup'
-import { stale_status_csvs, stale_status_message } from './sources/status_freshness'
+import { kanboard_config } from './sources/kanboard_status'
 import { load_state, mark_done, clear_state } from './state'
 import { assert_pinned_release_is_latest, tbta_utils_binary, to_sources_complex } from './tbta_utils'
 import { validate_migration_output, type ValidationConfig } from './validate'
@@ -124,10 +124,8 @@ try {
 		}
 	}
 
-	// Verse status CSVs are a manual export, so tell the operator before the long steps start, and again at the end.
-	const status_dir = join(import.meta.dir, '../data/status')
-	const stale_status = plan.tasks.some(task => task.id === 'Sources_Bible' && task.changed) ? stale_status_csvs({ csv_dir: status_dir, date }) : []
-	if (stale_status.length > 0) log.warn(stale_status_message({ stale: stale_status, date }))
+	// Sources_Bible reads verse status from Kanboard, so stop now rather than after the long steps if it can't.
+	if (plan.tasks.some(task => task.id === 'Sources_Bible' && task.changed)) kanboard_config()
 
 	for (const task of plan.tasks) {
 		const migrated_step = `${task.id}:migrated` as const
@@ -169,7 +167,7 @@ try {
 		if (completed_steps.has(deployed_step)) {
 			log.step(`Skipping ${task.id} D1 deploy (already completed for this run).`)
 		} else {
-			await deploy_to_d1({ task, dump_file, date })
+			await deploy_to_d1({ task, dump_file })
 			await mark_done({ run, step: deployed_step, completed_steps })
 		}
 	}
@@ -197,7 +195,6 @@ try {
 		log.warn(`After this branch merges, rebuild production's Ontology examples: bun run examples:rebuild production ${sources_complex_file} ${sources_files.join(' ')}`)
 	}
 
-	if (stale_status.length > 0) log.warn(stale_status_message({ stale: stale_status, date }))
 
 	await clear_state(run)
 

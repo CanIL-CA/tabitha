@@ -7,6 +7,6 @@
 	let bracket_entity = $derived({ ...source_entity, value: ']' })
 </script>
 
-<div class="inline-flex entity-{source_entity.boundary_category}">
+<div class="inline-flex entity-text entity-{source_entity.boundary_category}">
 	<Punctuation source_entity={bracket_entity} size={source_entity.value === '}' ? 'lg' : 'md'} classes="-mr-1.5" />
 </div>
