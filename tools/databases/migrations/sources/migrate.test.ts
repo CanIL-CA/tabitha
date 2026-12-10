@@ -33,7 +33,7 @@ function make_text_export({ dir, text, references }: { dir: string, text: string
 }
 
 async function migrate(args: string[]) {
-	return await $`LOG_LEVEL=quiet bun ${MIGRATE} ${args}`.quiet().nothrow()
+	return await $`LOG_LEVEL=quiet bun ${MIGRATE} --ontology-version 4.6.1 ${args}`.quiet().nothrow()
 }
 
 function read(path: string) {

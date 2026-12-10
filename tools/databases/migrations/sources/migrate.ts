@@ -3,22 +3,27 @@ import { parse_dated_name } from '@tabitha/domain/patterns'
 import { find_source_text, STATUS_SOURCE_TEXT } from '@tabitha/domain/source'
 import { migrate_source_texts } from './migrate_source_texts'
 import { basename } from 'path'
+import { parseArgs } from 'util'
 import { create_chapter_status_table, migrate_source_status } from './migrate_source_status'
 import { load_verse_statuses } from './kanboard_status'
 import { bun_sqlite_runner } from './sql_runner'
 import { create_changes_tables } from './create_changes_tables'
 import { create_logger } from '../log'
-import { SOURCES_SCHEMA_VERSION } from './schema'
+import { CREATE_SOURCES_VERSION_TABLE, SOURCES_SCHEMA_VERSION } from './schema'
 import { finish_output_journal, write_schema_version } from '../schema_version'
 
 const log = create_logger('Sources migration')
 
 // One source text per database (docs/decisions/0028-per-text-sources-databases.md), built from the
 // text's own TBTA export.
-// usage: `bun sources/migrate.ts raw/<text>_<run>.tbta.sqlite raw/Sources_<text>_<run>.tabitha.sqlite`
-const args = Bun.argv.slice(2)
-if (args.length < 2) {
-	throw new Error('Usage: bun sources/migrate.ts <text_db_path> <Sources_<text>_db_path>')
+// usage: `bun sources/migrate.ts --ontology-version 4.6.1 raw/<text>_<run>.tbta.sqlite raw/Sources_<text>_<run>.tabitha.sqlite`
+const { values: { 'ontology-version': ontology_version }, positionals: args } = parseArgs({
+	args: Bun.argv.slice(2),
+	options: { 'ontology-version': { type: 'string' } },
+	allowPositionals: true,
+})
+if (!ontology_version || args.length < 2) {
+	throw new Error('Usage: bun sources/migrate.ts --ontology-version <live Ontology version> <text_db_path> <Sources_<text>_db_path>')
 }
 
 const tabitha_db_name = args.pop()!
@@ -55,7 +60,9 @@ create_changes_tables(runner)
 create_indexes(tabitha_sources_db)
 
 // Read by the plan, which fully rebuilds an output of a different schema version
+tabitha_sources_db.run(CREATE_SOURCES_VERSION_TABLE)
 write_schema_version({ db: tabitha_sources_db, schema: SOURCES_SCHEMA_VERSION })
+tabitha_sources_db.run('UPDATE Version SET ontology_version = ?', [ontology_version])
 
 log.step(`Optimizing ${tabitha_db_name}...`)
 tabitha_sources_db.run('VACUUM')

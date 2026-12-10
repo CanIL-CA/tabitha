@@ -84,3 +84,11 @@ export async function query_remote<Row>({ database_name, query }: {
 	const [result] = await $`bun wrangler d1 execute ${database_name} --remote --json --command ${query}`.quiet().json() as [{ results: Row[] }]
 	return result.results
 }
+
+/** The version in the live Ontology D1 that `target` binds. */
+export async function read_live_ontology_version(target: OntologyTarget): Promise<string> {
+	const database_name = await read_ontology_database_name(target)
+	const [row] = await query_remote<{ version: string }>({ database_name, query: 'SELECT version FROM Version' })
+	if (!row?.version) throw new Error(`Couldn't read the Ontology version in ${database_name}.`)
+	return row.version
+}
