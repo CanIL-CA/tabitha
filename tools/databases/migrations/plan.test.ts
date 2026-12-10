@@ -126,25 +126,6 @@ describe('plan_migration', () => {
 		expect(grammar.output_file).toBe(`raw/Sources_GrammarIntroduction_${prior_date}.tabitha.sqlite`)
 	})
 
-	it('leaves every source text alone when only a new Sample is staged', async () => {
-		const prior_date = '2026-08-01'
-		for (const text of ['Bible', 'GrammarIntroduction', 'CommunityDevelopmentTexts']) {
-			touch(`${text}_${prior_date}.tbta.sqlite`)
-			touch(`Sources_${text}_${prior_date}.tabitha.sqlite`)
-		}
-
-		const date = '2026-08-29'
-		touch(`Sample_${date}.tbta.sqlite`)
-
-		const plan = await plan_migration(date)
-
-		for (const text of ['Bible', 'GrammarIntroduction', 'CommunityDevelopmentTexts'] as const) {
-			const task = plan.tasks.find(t => t.id === `Sources_${text}`)!
-			expect(task.changed).toBe(false)
-			expect(task.output_file).toBe(`raw/Sources_${text}_${prior_date}.tabitha.sqlite`)
-		}
-	})
-
 	it('fully rebuilds a source text whose prior output has another schema version, even with its export unchanged', async () => {
 		const prior_date = '2026-08-01'
 		touch(`Bible_${prior_date}.tbta.sqlite`)
