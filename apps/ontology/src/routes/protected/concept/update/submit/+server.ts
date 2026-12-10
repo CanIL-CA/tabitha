@@ -6,7 +6,10 @@ import type { RequestHandler } from './$types'
 import { concepts_match } from '@tabitha/domain/patterns'
 
 export async function POST({ request, locals }: Parameters<RequestHandler>[0]) {
-	const { change_id, comment, ...data } = await read_json_body({ request, parse: parse_concept_submission })
+	const { change_id, comment, how_to, ...data } = await read_json_body({ request, parse: parse_concept_submission })
+	if (how_to) {
+		throw error(400, 'A how-to entry can only be added with a new concept. Edit it from its own page.')
+	}
 	const is_editing_suggestion = change_id !== undefined
 
 	if (is_editing_suggestion) {
