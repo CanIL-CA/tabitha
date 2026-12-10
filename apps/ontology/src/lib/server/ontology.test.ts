@@ -108,7 +108,8 @@ describe('merge_how_to_results', () => {
 const SEARCH_SCHEMA = `
 	CREATE TABLE Concepts (id INTEGER, stem TEXT, sense TEXT, part_of_speech TEXT, level INTEGER, gloss TEXT, categorization TEXT, curated_examples TEXT);
 	CREATE TABLE Complex_Terms (id INTEGER, stem TEXT, sense TEXT, part_of_speech TEXT, structure TEXT, pairing TEXT, explication TEXT, notes TEXT);
-	CREATE TABLE Changes (id INTEGER, concept_stem TEXT, concept_sense TEXT, concept_part_of_speech TEXT, data TEXT, action TEXT, suggested_date TEXT, approved_date TEXT, applied_date TEXT);
+	CREATE TABLE Changes (id INTEGER, concept_stem TEXT, concept_sense TEXT, concept_part_of_speech TEXT, action TEXT, data TEXT, version TEXT, status TEXT);
+	CREATE TABLE Change_Events (id INTEGER PRIMARY KEY, change_id INTEGER, event TEXT, user_id INTEGER, date TEXT, note TEXT);
 	INSERT INTO Concepts VALUES (1, '-Begin Episode', 'A', 'Adposition', 1, 'marks the beginning of a new episode', '', '');
 	INSERT INTO Concepts VALUES (2, 'Day-of-Atonement', 'A', 'Noun', 4, 'the day Israel''s sins were forgiven', '', '');
 	INSERT INTO Concepts VALUES (3, 'atonement', 'A', 'Noun', 3, 'the removal of sin', '', '');
