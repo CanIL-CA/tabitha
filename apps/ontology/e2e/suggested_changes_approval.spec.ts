@@ -31,10 +31,35 @@ test("a suggest-tier user's edit is held for approval, and an authorized reviewe
 
 	await row.getByRole('button', { name: 'Approve' }).click()
 	await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0)
+	// focus moves to the outcome, since the Approve button is gone
+	await expect(page.getByRole('status').filter({ hasText: 'Approved the suggestion for love-A (Verb).' })).toBeFocused()
 
 	// Also apply it -- otherwise this test would leave a permanently unapplied change behind on the
 	// shared `love-A-Verb` fixture concept, which other specs (e.g. offline_pending_changes.spec.ts)
 	// assume has no other pending changes of its own.
 	await page.getByRole('button', { name: 'Apply pending changes now' }).click()
 	await expect(page.getByText(/successfully applied/i)).toBeVisible()
+})
+
+test('a reviewer can approve a how-to suggestion', async ({ page, browser }) => {
+	const suggester_email = `e2e-how-to-suggester-${Date.now()}@tabitha.local`
+	const stem = `approvedterm${Date.now()}`
+
+	const suggester_context = await browser.newContext()
+	await sign_in_as({ context: suggester_context, email: suggester_email, permissions: ['PROTECTED_ACCESS'] })
+	const suggester_page = await suggester_context.newPage()
+	const response = await suggester_page.request.post('/protected/how_to/submit', {
+		data: { stem, sense: '', part_of_speech: 'Noun', structure: `X ${stem} Y`, pairing: '', explication: 'X and Y agree', notes: '' },
+	})
+	expect(response.ok()).toBe(true)
+	await suggester_context.close()
+
+	await page.goto('/protected/how_to/changes')
+	await wait_for_hydration({ page })
+	const row = page.locator('tr', { hasText: stem })
+
+	await row.getByRole('button', { name: 'Approve' }).click()
+	await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0)
+	// focus moves to the outcome, since the Approve button is gone
+	await expect(page.getByRole('status').filter({ hasText: `Approved the suggestion for ${stem}` })).toBeFocused()
 })

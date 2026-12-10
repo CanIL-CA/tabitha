@@ -19,7 +19,7 @@
 
 		<label for="reject-reason" class="font-semibold mt-2">Reason (optional)</label>
 		<p id="reject-reason-hint" class="text-sm opacity-75">
-			Whoever made the suggestion will see this beside it on the Changes page, so they know why.
+			Everyone signed in can see this on the Changes page, beside the suggestion, so whoever made it knows why.
 		</p>
 		<textarea id="reject-reason" bind:value={reason} aria-describedby="reject-reason-hint" rows="3" class="textarea w-full"></textarea>
 

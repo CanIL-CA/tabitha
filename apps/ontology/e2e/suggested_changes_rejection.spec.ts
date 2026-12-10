@@ -36,9 +36,10 @@ test('a reviewer can reject a concept suggestion with a reason that only signed-
 	await reason_box.fill(reason)
 	await dialog.getByRole('button', { name: 'Reject' }).click()
 
-	// A rejected suggestion is no longer pending
+	// A rejected suggestion is no longer pending, and focus moves to the outcome since its Reject button is gone
 	await expect(dialog).toHaveCount(0)
 	await expect(row).toHaveCount(0)
+	await expect(page.getByRole('status').filter({ hasText: 'Rejected the suggestion for joy-A (Noun).' })).toBeFocused()
 
 	await page.goto('/protected/changes?status=rejected')
 	await expect(row.getByText('Rejected', { exact: true })).toBeVisible()
@@ -78,5 +79,7 @@ test('a reviewer can reject a how-to suggestion, and cancelling leaves it waitin
 	await reject_button.click()
 	await page.getByRole('dialog').getByRole('button', { name: 'Reject' }).click()
 	await expect(row.getByText('Rejected', { exact: true })).toBeVisible()
+	// focus moves to the outcome, since the Reject button is gone
+	await expect(page.getByRole('status').filter({ hasText: `Rejected the suggestion for ${stem}` })).toBeFocused()
 	await expect(row.getByRole('button', { name: 'Approve' })).toHaveCount(0)
 })

@@ -12,7 +12,8 @@
 	import { CHANGES_BATCH_SIZE, apply_pending_changes, approve_change, reject_change } from '#lib/changes/changes.js'
 	import { format_datetime, format_time } from '#lib/format.js'
 	import type { OntologyChange } from '#lib/types.js'
-	import { onMount } from 'svelte'
+	import type { ConceptKey } from '@tabitha/types'
+	import { onMount, tick } from 'svelte'
 
 	let { data }: PageProps = $props()
 
@@ -44,6 +45,18 @@
 	let applying_changes = $state(false)
 	let status_message = $state('')
 	let status_type: 'idle' | 'success' | 'error' = $state('idle')
+	let status_alert = $state<HTMLDivElement>()
+
+	// e.g. "joy-A (Noun)"
+	function format_concept_term({ stem, sense, part_of_speech }: ConceptKey) {
+		return `${stem}-${sense} (${part_of_speech})`
+	}
+
+	// The Approve and Reject buttons are disabled during a review and gone after it, so focus moves to the outcome
+	async function focus_review_outcome() {
+		await tick()
+		status_alert?.focus()
+	}
 
 	let approving_id = $state<number | null>(null)
 
@@ -54,12 +67,16 @@
 		try {
 			const updated = await approve_change(change.id)
 			changes = changes.map(c => c.id === change.id ? updated : c)
+			status_message = `Approved the suggestion for ${format_concept_term(change.concept)}.`
+			status_type = 'success'
 		} catch (err: unknown) {
 			status_message = err instanceof Error ? err.message : 'An error occurred while approving.'
 			status_type = 'error'
 		} finally {
 			approving_id = null
 		}
+
+		await focus_review_outcome()
 	}
 
 	// the suggestion whose Reject dialog is open
@@ -73,12 +90,16 @@
 		try {
 			const updated = await reject_change({ id: change.id, reason })
 			changes = changes.map(c => c.id === change.id ? updated : c)
+			status_message = `Rejected the suggestion for ${format_concept_term(change.concept)}.`
+			status_type = 'success'
 		} catch (err: unknown) {
 			status_message = err instanceof Error ? err.message : 'An error occurred while rejecting.'
 			status_type = 'error'
 		} finally {
 			rejecting_id = null
 		}
+
+		await focus_review_outcome()
 	}
 
 	async function trigger_apply_changes() {
@@ -159,7 +180,7 @@
 	{/if}
 
 	{#if status_message}
-		<div class="alert mt-4 text-sm {status_type === 'success' ? 'alert-success' : status_type === 'error' ? 'alert-error' : 'alert-info'}">
+		<div bind:this={status_alert} role="status" tabindex="-1" class="alert mt-4 text-sm {status_type === 'success' ? 'alert-success' : status_type === 'error' ? 'alert-error' : 'alert-info'}">
 			{#if status_type === 'success'}
 				<Icon icon="material-symbols:check-circle-outline" class="w-5 h-5" />
 			{:else if status_type === 'error'}
@@ -307,9 +328,8 @@
 </div>
 
 {#if change_to_reject}
-	{@const { stem, sense, part_of_speech } = change_to_reject.concept}
 	<RejectDialog
-		term="{stem}-{sense} ({part_of_speech})"
+		term={format_concept_term(change_to_reject.concept)}
 		onreject={reason => reject({ change: change_to_reject!, reason })}
 		onclose={() => change_to_reject = undefined}
 	/>

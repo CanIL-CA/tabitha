@@ -8,6 +8,7 @@
 	import { format_datetime } from '#lib/format.js'
 	import type { HowToChange, HowToChangeAction } from '#lib/types.js'
 	import type { PageProps } from './$types'
+	import { tick } from 'svelte'
 
 	let { data }: PageProps = $props()
 
@@ -22,10 +23,18 @@
 	// the suggestion whose Reject dialog is open
 	let change_to_reject = $state<HowToChange>()
 	let error_message = $state('')
+	let reviewed_message = $state('')
+	let reviewed_status = $state<HTMLDivElement>()
+
+	const REVIEWED_VERBS = {
+		approve: 'Approved',
+		reject: 'Rejected',
+	}
 
 	async function review({ change, decision, reason }: { change: HowToChange, decision: 'approve' | 'reject', reason?: string }) {
 		reviewing = { id: change.id, decision }
 		error_message = ''
+		reviewed_message = ''
 
 		try {
 			const request: RequestInit = decision === 'approve'
@@ -41,11 +50,20 @@
 		} finally {
 			reviewing = undefined
 		}
+
+		// the Approve and Reject buttons are gone once the suggestion is reviewed, so focus moves to the outcome
+		reviewed_message = `${REVIEWED_VERBS[decision]} the suggestion for ${format_how_to_term(change.entry)}.`
+		await tick()
+		reviewed_status?.focus()
 	}
 </script>
 
 {#if error_message}
 	<Toast variant="error" on_dismiss={() => error_message = ''}>{error_message}</Toast>
+{/if}
+
+{#if reviewed_message}
+	<div bind:this={reviewed_status} role="status" tabindex="-1" class="alert alert-success">{reviewed_message}</div>
 {/if}
 
 {#if page.state.save_result}
