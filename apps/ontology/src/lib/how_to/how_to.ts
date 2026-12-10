@@ -78,8 +78,14 @@ export function apply_how_to_data({ current, data }: { current: HowToFields, dat
 	return { ...current, ...new_values }
 }
 
+// Whoever can approve a suggestion can also reject it instead
 export function can_approve_how_to_change({ change, can_update }: { change: HowToChange, can_update: boolean }): boolean {
-	return !!change.suggested_by && !change.approved_by && can_update
+	return is_open_how_to_suggestion(change) && can_update
+}
+
+// A suggestion nobody has approved or rejected yet
+export function is_open_how_to_suggestion(change: HowToChange): boolean {
+	return !!change.suggested_by && !change.approved_by && !change.rejected_by
 }
 
 // e.g. "disciple-A (Noun)", or "fellowship (Noun)" for an unused term

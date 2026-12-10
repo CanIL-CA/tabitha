@@ -5,7 +5,7 @@ import type { ConceptKey, PartOfSpeech } from '@tabitha/types'
 
 export type AffectedField = keyof OntologyChangeDataFields
 
-export type ChangeStatus = 'pending' | 'suggested' | 'approved' | 'applied'
+export type ChangeStatus = 'pending' | 'suggested' | 'approved' | 'applied' | 'rejected'
 
 export type ChangeFilterValues = {
 	status: ChangeStatus | 'all'
@@ -38,14 +38,21 @@ export const STATUS_LABELS: Record<ChangeStatus, string> = {
 	suggested: 'Suggested',
 	approved: 'Approved',
 	applied: 'Applied',
+	rejected: 'Rejected',
 }
 
-// pending covers both suggested and approved, i.e. everything not yet applied
+export const ALL_STATUSES = Object.keys(STATUS_LABELS) as ChangeStatus[]
+
+// History is the public record of what changed, so it leaves out rejected suggestions
+export const HISTORY_STATUSES = ALL_STATUSES.filter(status => status !== 'rejected')
+
+// pending covers both suggested and approved, i.e. everything not yet applied or rejected
 const STATUS_MATCHERS: Record<ChangeStatus, (change: OntologyChange) => boolean> = {
-	pending: change => !change.applied_date,
-	suggested: change => !!change.suggested_by && !change.approved_by,
+	pending: change => !change.applied_date && !change.rejected_by,
+	suggested: change => !!change.suggested_by && !change.approved_by && !change.rejected_by,
 	approved: change => !!change.approved_by && !change.applied_date,
 	applied: change => !!change.applied_date,
+	rejected: change => !!change.rejected_by,
 }
 
 const is_status_filter = (value: string | null): value is ChangeFilterValues['status'] =>

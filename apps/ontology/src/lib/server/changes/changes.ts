@@ -16,17 +16,20 @@ import type {
 } from '#lib/types.js'
 import { get_user_names, type OntologyPermissions, type OntologyUser } from '@tabitha/auth'
 
-// Each change with who suggested and approved it, and when it was applied, taken from its events.
+// Each change with who suggested, approved or rejected it, the suggester's comment, the reason for a rejection, and when
+// it was applied, taken from its events.
 // The columns are listed, not Changes.*, so the query reads the same before and after the old workflow columns are dropped.
 const CHANGE_ROWS = `
 	SELECT
 		Changes.id, concept_stem, concept_sense, concept_part_of_speech, data, action, version, status,
-		suggested.user_id AS suggested_by_id, suggested.date AS suggested_date,
+		suggested.user_id AS suggested_by_id, suggested.date AS suggested_date, suggested.note AS comment,
 		approved.user_id AS approved_by_id, approved.date AS approved_date,
+		rejected.user_id AS rejected_by_id, rejected.date AS rejected_date, rejected.note AS rejection_reason,
 		applied.date AS applied_date
 	FROM Changes
 	LEFT JOIN Change_Events AS suggested ON suggested.change_id = Changes.id AND suggested.event = 'suggested'
 	LEFT JOIN Change_Events AS approved ON approved.change_id = Changes.id AND approved.event = 'approved'
+	LEFT JOIN Change_Events AS rejected ON rejected.change_id = Changes.id AND rejected.event = 'rejected'
 	LEFT JOIN Change_Events AS applied ON applied.change_id = Changes.id AND applied.event = 'applied'
 `
 
@@ -37,7 +40,7 @@ export async function get_all_changes(db: D1DatabaseSession): Promise<OntologyCh
 	const sql = `
 		SELECT *
 		FROM (${CHANGE_ROWS})
-		ORDER BY applied_date DESC NULLS FIRST, approved_date DESC NULLS FIRST, suggested_date DESC
+		ORDER BY COALESCE(applied_date, rejected_date) DESC NULLS FIRST, approved_date DESC NULLS FIRST, suggested_date DESC
 	`
 	const { results } = await db.prepare(sql).all<DbOntologyChange>()
 	return results.map(transform)
@@ -93,6 +96,13 @@ type ChangeSubmission = {
 	readonly action: OntologyChangeAction
 	readonly data: ConceptUpdateData
 	readonly user: OntologyUser
+	// only kept for a suggestion: a change applied directly has no reviewer to read it
+	readonly comment?: string
+}
+
+// A blank comment or reason is stored as none
+export function trim_note(note?: string): string | null {
+	return note?.trim() || null
 }
 
 async function prepare_change_data({ db, action, data }: Pick<ChangeSubmission, 'db' | 'action' | 'data'>) {
@@ -104,10 +114,10 @@ async function prepare_change_data({ db, action, data }: Pick<ChangeSubmission, 
 }
 
 // Records an edit as an unapproved, unapplied suggestion, for an authorized user to review later.
-export async function suggest_change({ db, action, data, user }: ChangeSubmission): Promise<boolean> {
+export async function suggest_change({ db, action, data, user, comment }: ChangeSubmission): Promise<boolean> {
 	const { stem, sense, part_of_speech, change_data } = await prepare_change_data({ db, action, data })
 
-	await db.batch(record_change_statements({ db, stem, sense, part_of_speech, change_data, action, status: 'suggested', user_id: user.id!, date: new Date().toISOString() }))
+	await db.batch(record_change_statements({ db, stem, sense, part_of_speech, change_data, action, status: 'suggested', user_id: user.id!, date: new Date().toISOString(), note: trim_note(comment) }))
 	return false
 }
 
@@ -126,6 +136,7 @@ export async function apply_change_directly({ db, action, data, user }: ChangeSu
 		action,
 		suggested_by: null,
 		approved_by: { id: user.id!, name: '', date: new Date(approved_date) },
+		rejected_by: null,
 		applied_date: null,
 		version: null,
 	}
@@ -148,21 +159,22 @@ type RecordChangeOptions = ConceptKey & {
 	readonly status: 'suggested' | 'approved'
 	readonly user_id: number
 	readonly date: string
+	readonly note?: string | null
 }
 
 // A new change and its first event, run together in one batch: the event's change is the row just inserted.
-function record_change_statements({ db, stem, sense, part_of_speech, change_data, action, status, user_id, date }: RecordChangeOptions): D1PreparedStatement[] {
+function record_change_statements({ db, stem, sense, part_of_speech, change_data, action, status, user_id, date, note = null }: RecordChangeOptions): D1PreparedStatement[] {
 	const insert_change = `
 		INSERT INTO Changes (concept_stem, concept_sense, concept_part_of_speech, data, action, status)
 		VALUES (?, ?, ?, ?, ?, ?)
 	`
 	const insert_event = `
-		INSERT INTO Change_Events (change_id, event, user_id, date)
-		VALUES (last_insert_rowid(), ?, ?, ?)
+		INSERT INTO Change_Events (change_id, event, user_id, date, note)
+		VALUES (last_insert_rowid(), ?, ?, ?, ?)
 	`
 	return [
 		db.prepare(insert_change).bind(stem, sense, part_of_speech, JSON.stringify(change_data), action, status),
-		db.prepare(insert_event).bind(status, user_id, date),
+		db.prepare(insert_event).bind(status, user_id, date, note),
 	]
 }
 
@@ -171,8 +183,9 @@ type CanApproveChangeOptions = {
 	readonly permissions: Pick<OntologyPermissions, 'can_add' | 'can_update'>
 }
 
+// Whoever can approve a suggestion can also reject it instead
 export function can_approve_change({ change, permissions }: CanApproveChangeOptions): boolean {
-	if (!change.suggested_by || change.approved_by) {
+	if (!is_open_suggestion(change)) {
 		return false
 	}
 	return change.action === 'create' ? permissions.can_add : permissions.can_update
@@ -196,17 +209,22 @@ export async function count_changes_awaiting_approval({ db, permissions }: Count
 	return results.map(transform).filter(change => can_approve_change({ change, permissions })).length
 }
 
+// A suggestion nobody has approved or rejected yet
+export function is_open_suggestion(change: OntologyChange): boolean {
+	return !!change.suggested_by && !change.approved_by && !change.rejected_by
+}
+
 type CanEditChangeOptions = {
 	readonly change: OntologyChange
 	readonly user: Pick<OntologyUser, 'id' | 'permissions'>
 }
 
-// A suggestion stays editable until it's approved, by whoever suggested it or anyone who could approve it.
+// A suggestion stays editable until it's approved or rejected, by whoever suggested it or anyone who could approve it.
 export function can_edit_change({ change, user }: CanEditChangeOptions): boolean {
-	if (!change.suggested_by || change.approved_by) {
+	if (!is_open_suggestion(change)) {
 		return false
 	}
-	return change.suggested_by.id === user.id || can_approve_change({ change, permissions: user.permissions })
+	return change.suggested_by?.id === user.id || can_approve_change({ change, permissions: user.permissions })
 }
 
 type GetChangeFromUrlOptions = {
@@ -246,27 +264,36 @@ export async function get_and_validate_change({ id, action, locals }: GetAndVali
 	if (change.approved_by) {
 		throw error(409, `Change ${change.id} has already been approved and can no longer be edited.`)
 	}
+	if (change.rejected_by) {
+		throw error(409, `Change ${change.id} has been rejected and can no longer be edited.`)
+	}
 	if (!can_edit_change({ change, user: locals.user! })) {
 		throw error(403, `You don't have permission to edit change ${change.id}.`)
 	}
 	return change
 }
 
-type EditSuggestedChangeOptions = Pick<ChangeSubmission, 'db' | 'action' | 'data' | 'user'> & {
+type EditSuggestedChangeOptions = Pick<ChangeSubmission, 'db' | 'action' | 'data' | 'user' | 'comment'> & {
 	readonly id: number
 }
 
-// Rewrites a still-unapproved suggestion in place, re-diffing it against the concept's current data, and
-// records who edited it. It stays a suggestion awaiting approval, so it's never applied here.
-export async function edit_suggested_change({ db, action, data, user, id }: EditSuggestedChangeOptions): Promise<boolean> {
+// Rewrites a still-unapproved suggestion and its comment in place, re-diffing it against the concept's current
+// data, and records who edited it. It stays a suggestion awaiting approval, so it's never applied here.
+export async function edit_suggested_change({ db, action, data, user, comment, id }: EditSuggestedChangeOptions): Promise<boolean> {
 	const { stem, sense, part_of_speech, change_data } = await prepare_change_data({ db, action, data })
 
-	// The event goes first: both check the change is still a suggestion, and the update doesn't change that
+	// The events go first: all three check the change is still a suggestion, and the update doesn't change that
 	const record_edit = `
 		INSERT INTO Change_Events (change_id, event, user_id, date)
 		SELECT id, 'edited', ?, ?
 		FROM Changes
 		WHERE id = ? AND status = 'suggested'
+	`
+	// The comment stays on the suggestion, so whoever edits it rewrites the suggester's note there
+	const update_comment = `
+		UPDATE Change_Events
+		SET note = ?
+		WHERE event = 'suggested' AND change_id = (SELECT id FROM Changes WHERE id = ? AND status = 'suggested')
 	`
 	const update = `
 		UPDATE Changes
@@ -275,6 +302,7 @@ export async function edit_suggested_change({ db, action, data, user, id }: Edit
 	`
 	await db.batch([
 		db.prepare(record_edit).bind(user.id!, new Date().toISOString(), id),
+		db.prepare(update_comment).bind(trim_note(comment), id),
 		db.prepare(update).bind(stem, sense, part_of_speech, JSON.stringify(change_data), id),
 	])
 	return false
@@ -309,6 +337,42 @@ export async function approve_change({ db, id, user }: ApproveChangeOptions): Pr
 	return (await get_change({ db, id }))!
 }
 
+type RejectChangeOptions = ApproveChangeOptions & {
+	readonly reason?: string
+}
+
+// Closes a suggestion without applying it. Only a suggestion can be rejected, so rejecting one again, or one approved
+// meanwhile, changes nothing.
+export async function reject_change({ db, id, user, reason }: RejectChangeOptions): Promise<OntologyChange> {
+	// The event goes first, while the change is still a suggestion
+	const record_rejection = `
+		INSERT INTO Change_Events (change_id, event, user_id, date, note)
+		SELECT id, 'rejected', ?, ?, ?
+		FROM Changes
+		WHERE id = ? AND status = 'suggested'
+	`
+	const update = `
+		UPDATE Changes
+		SET status = 'rejected'
+		WHERE id = ? AND status = 'suggested'
+	`
+	await db.batch([
+		db.prepare(record_rejection).bind(user.id!, new Date().toISOString(), trim_note(reason), id),
+		db.prepare(update).bind(id),
+	])
+
+	return (await get_change({ db, id }))!
+}
+
+// The suggester's comment and a reviewer's reason for rejecting are notes between the two, so pages and APIs anyone can
+// see leave them out.
+export function without_review_notes(change: OntologyChange): OntologyChange {
+	const public_change = { ...change }
+	delete public_change.comment
+	delete public_change.rejection_reason
+	return public_change
+}
+
 function transform(db_change: DbOntologyChange): OntologyChange {
 	const {
 		id,
@@ -317,10 +381,14 @@ function transform(db_change: DbOntologyChange): OntologyChange {
 		concept_part_of_speech,
 		data,
 		action,
+		comment,
 		suggested_by_id,
 		suggested_date,
 		approved_by_id,
 		approved_date,
+		rejected_by_id,
+		rejected_date,
+		rejection_reason,
 		applied_date,
 		version,
 	} = db_change
@@ -334,8 +402,11 @@ function transform(db_change: DbOntologyChange): OntologyChange {
 		},
 		data: JSON.parse(data) as OntologyChangeDataFields,
 		action,
+		...comment ? { comment } : {},
 		suggested_by: suggested_by_id && suggested_date ? { id: suggested_by_id, date: new Date(suggested_date), name: '' } : null,
 		approved_by: approved_by_id && approved_date ? { id: approved_by_id, date: new Date(approved_date), name: '' } : null,
+		rejected_by: rejected_by_id && rejected_date ? { id: rejected_by_id, date: new Date(rejected_date), name: '' } : null,
+		...rejection_reason ? { rejection_reason } : {},
 		applied_date: applied_date ? new Date(applied_date) : null,
 		version,
 	}
@@ -352,6 +423,7 @@ export async function transform_with_users({ changes, locals }: { changes: Ontol
 		...change,
 		suggested_by: apply_username(change.suggested_by),
 		approved_by: apply_username(change.approved_by),
+		rejected_by: apply_username(change.rejected_by),
 	}))
 }
 

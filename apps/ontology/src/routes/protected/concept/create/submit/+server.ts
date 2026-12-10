@@ -6,7 +6,7 @@ import { read_json_body } from '@tabitha/api-client'
 import type { RequestHandler } from './$types'
 
 export async function POST({ request, locals }: Parameters<RequestHandler>[0]) {
-	const { change_id, ...data } = await read_json_body({ request, parse: parse_concept_submission })
+	const { change_id, comment, ...data } = await read_json_body({ request, parse: parse_concept_submission })
 
 	const existing = await get_concept_for_update({ db: locals.db_ontology, concept_key: data })
 	if (existing) {
@@ -19,7 +19,7 @@ export async function POST({ request, locals }: Parameters<RequestHandler>[0]) {
 	}
 
 	const can_apply_directly = locals.user!.permissions.can_add
-	const submission = { db: locals.db_ontology, action: 'create' as const, data, user: locals.user! }
+	const submission = { db: locals.db_ontology, action: 'create' as const, data, user: locals.user!, comment }
 
 	try {
 		const applied = is_editing_suggestion

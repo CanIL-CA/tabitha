@@ -11,10 +11,14 @@ export type DbOntologyChange = {
 	concept_part_of_speech: PartOfSpeech
 	data: string
 	action: OntologyChangeAction
+	comment: string | null
 	suggested_by_id: number | null
 	suggested_date: string | null
 	approved_by_id: number | null
 	approved_date: string | null
+	rejected_by_id: number | null
+	rejected_date: string | null
+	rejection_reason: string | null
 	applied_date: string | null
 	version: string | null
 }

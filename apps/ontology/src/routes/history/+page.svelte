@@ -5,7 +5,7 @@
 	import { format_datetime } from '#lib/format.js'
 	import ChangeFilters from '#lib/changes/ChangeFilters.svelte'
 	import MoreLink from '#lib/changes/MoreLink.svelte'
-	import { APPLIED_CHANGE_FILTERS, filter_changes } from '#lib/changes/change_filters.js'
+	import { APPLIED_CHANGE_FILTERS, HISTORY_STATUSES, filter_changes } from '#lib/changes/change_filters.js'
 	import { CHANGES_BATCH_SIZE } from '#lib/changes/changes.js'
 	
 	let { data }: PageProps = $props()
@@ -29,7 +29,7 @@
 		<h3>Changes</h3>
 	</div>
 
-	<ChangeFilters {changes} bind:filters defaults={APPLIED_CHANGE_FILTERS} onchange={reset_visible_count} />
+	<ChangeFilters {changes} bind:filters defaults={APPLIED_CHANGE_FILTERS} statuses={HISTORY_STATUSES} onchange={reset_visible_count} />
 
 	{#if filtered_changes.length > 0}
 		<table class="table w-full">

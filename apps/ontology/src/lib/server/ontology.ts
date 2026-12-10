@@ -2,7 +2,7 @@ import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers
 import { normalize_wildcards, parse_concept_sense, concepts_match } from '@tabitha/domain/patterns'
 import { primary_id_name } from '@tabitha/domain/source'
 import { decode_categorization, transform_curated_examples } from '#lib/transformers.js'
-import { get_pending_changes } from './changes/changes'
+import { get_pending_changes, without_review_notes } from './changes/changes'
 import type { Concept, DbRowConcept, DbRowExample, HowToHint } from '#lib/types.js'
 import type { ConceptKey, ConceptSearchFilter, ConceptExample, SimplificationHint } from '@tabitha/types'
 import type { ConceptLookupKey } from './concept_embeddings'
@@ -105,7 +105,7 @@ export const get_concepts =(db: D1DatabaseSession) => async (concept_filter: Con
 	const { results } = await query_builder.prepare().all<DbRowConcept>()
 	const concepts = results.map(transform)
 
-	const all_pending_changes = await get_pending_changes(db)
+	const all_pending_changes = (await get_pending_changes(db)).map(without_review_notes)
 	for (const concept of concepts) {
 		concept.pending_changes = all_pending_changes.filter(change => concepts_match({ a: concept, b: change.concept }))
 	}

@@ -21,7 +21,14 @@
 	// svelte-ignore state_referenced_locally
 	let concept_data = $state(data.concept_data)
 	let initial_data = $state.snapshot(concept_data)
-	let is_dirty = $derived(!deep_equal({ obj1: concept_data, obj2: initial_data }))
+	// svelte-ignore state_referenced_locally
+	let comment = $state(data.comment)
+	// svelte-ignore state_referenced_locally
+	let initial_comment = data.comment
+	// a user who can't apply edits directly records a suggestion, and so does anyone editing one
+	let is_suggestion = $derived(Boolean(data.change_id) || !data.user?.permissions.can_update)
+	// a comment alone isn't worth a new suggestion, but it can be all that changes in an existing one
+	let is_dirty = $derived(!deep_equal({ obj1: concept_data, obj2: initial_data }) || Boolean(data.change_id) && comment !== initial_comment)
 	let concept_for_header = $derived(create_fallback_concept(concept_data))
 	let suggested_changes = $derived(data.original_data && diff_change_fields({ change_data: concept_data, current_data: data.original_data }))
 
@@ -38,8 +45,11 @@
 		check_for_pending_change(concept_data).then(mutation => {
 			if (!mutation) return
 
-			Object.assign(concept_data, mutation.body)
+			const { comment: unsynced_comment = '', ...unsynced_data } = mutation.body
+			Object.assign(concept_data, unsynced_data)
 			initial_data = $state.snapshot(concept_data)
+			comment = unsynced_comment
+			initial_comment = unsynced_comment
 			unsynced_loaded = true
 		})
 	})
@@ -68,7 +78,7 @@
 		dismiss_toast()
 
 		try {
-			const outcome = await enqueue({ action: 'update', body: { ...$state.snapshot(concept_data), change_id: data.change_id } })
+			const outcome = await enqueue({ action: 'update', body: { ...$state.snapshot(concept_data), change_id: data.change_id, comment: is_suggestion ? comment : undefined } })
 
 			if (outcome.type === 'failed') {
 				error_message = outcome.message
@@ -181,6 +191,14 @@
 					<textarea name="curated_examples" bind:value={concept_data.curated_examples} class="textarea textarea-bordered field-sizing-content w-full" rows="3"></textarea>
 				</fieldset>
 			</section>
+
+			{#if is_suggestion}
+				<fieldset class="fieldset">
+					<legend class="fieldset-legend font-semibold">Comment for the reviewer</legend>
+					<p id="comment-hint" class="label text-xs text-accent">optional - why you're suggesting this change</p>
+					<textarea name="comment" bind:value={comment} aria-describedby="comment-hint" class="textarea textarea-bordered field-sizing-content w-full" rows="2"></textarea>
+				</fieldset>
+			{/if}
 
 			<div class="flex gap-2">
 				<button type="submit" disabled={!is_dirty || saving} class="btn btn-primary">

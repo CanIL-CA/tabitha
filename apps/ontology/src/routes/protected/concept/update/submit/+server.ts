@@ -6,7 +6,7 @@ import type { RequestHandler } from './$types'
 import { concepts_match } from '@tabitha/domain/patterns'
 
 export async function POST({ request, locals }: Parameters<RequestHandler>[0]) {
-	const { change_id, ...data } = await read_json_body({ request, parse: parse_concept_submission })
+	const { change_id, comment, ...data } = await read_json_body({ request, parse: parse_concept_submission })
 	const is_editing_suggestion = change_id !== undefined
 
 	if (is_editing_suggestion) {
@@ -17,7 +17,7 @@ export async function POST({ request, locals }: Parameters<RequestHandler>[0]) {
 	}
 
 	const can_apply_directly = locals.user!.permissions.can_update
-	const submission = { db: locals.db_ontology, action: 'update' as const, data, user: locals.user! }
+	const submission = { db: locals.db_ontology, action: 'update' as const, data, user: locals.user!, comment }
 
 	try {
 		const applied = is_editing_suggestion

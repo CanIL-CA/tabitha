@@ -38,7 +38,7 @@ function json_response({ body, status = 200 }: { body: unknown, status?: number 
 }
 
 function change_at_version(version: string | null): OntologyChange {
-	return { id: 1, concept: CONCEPT_KEY, data: {}, action: 'update', suggested_by: null, approved_by: null, applied_date: null, version }
+	return { id: 1, concept: CONCEPT_KEY, data: {}, action: 'update', suggested_by: null, approved_by: null, rejected_by: null, applied_date: null, version }
 }
 
 // The network is the boundary: a fake server that answers with the next scripted response
@@ -72,7 +72,7 @@ describe('server round trips', () => {
 		})
 
 		it('keeps absent workflow info and applied date as null', async () => {
-			const unreviewed = { ...SERIALIZED_CHANGE, suggested_by: null, approved_by: null, applied_date: null }
+			const unreviewed = { ...SERIALIZED_CHANGE, suggested_by: null, approved_by: null, rejected_by: null, applied_date: null }
 			fake_server([json_response({ body: { change: unreviewed } })])
 
 			const change = await approve_change(7)
@@ -197,6 +197,7 @@ describe('merge_change_values', () => {
 			action: 'update',
 			suggested_by: null,
 			approved_by: null,
+			rejected_by: null,
 			applied_date: null,
 		}
 

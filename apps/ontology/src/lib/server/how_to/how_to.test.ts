@@ -2,7 +2,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
-import { approve_how_to_change, count_how_to_changes_awaiting_approval, get_how_to_changes, get_pending_how_to_changes_for_entry, submit_how_to_create, submit_how_to_delete, submit_how_to_update } from './how_to'
+import { approve_how_to_change, count_how_to_changes_awaiting_approval, get_how_to_changes, get_pending_how_to_changes_for_entry, reject_how_to_change, submit_how_to_create, submit_how_to_delete, submit_how_to_update } from './how_to'
 import { get_public_simplification_hints, get_simplification_hints } from '../ontology'
 import type { OntologyUser } from '@tabitha/auth'
 import type { HowToFields } from '#lib/types.js'
@@ -262,6 +262,51 @@ describe('deleting an entry', () => {
 	})
 })
 
+describe("the suggester's comment", () => {
+	it("is kept on a member's new entry as the suggestion's note, apart from the entry", async () => {
+		const { db, query } = create_test_db()
+
+		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT, comment: '  Genesis 9:9 uses it this way.  ' })
+
+		const change = await only_pending_change(db)
+		expect(change.comment).toBe('Genesis 9:9 uses it this way.')
+		expect(change.data).not.toHaveProperty('comment')
+		expect(query('SELECT event, note FROM How_To_Change_Events')).toEqual([{ event: 'suggested', note: 'Genesis 9:9 uses it this way.' }])
+	})
+
+	it('is kept on a suggested edit and a suggested deletion', async () => {
+		const { db } = create_test_db()
+
+		await submit_how_to_update({ db, user: MEMBER, fields: { ...FELLOWSHIP, explication: 'X and Y are friends' }, comment: 'Simpler wording', id: FELLOWSHIP_ID })
+		await submit_how_to_delete({ db, user: MEMBER, comment: 'Duplicates the friendship entry', id: FELLOWSHIP_ID })
+
+		const comments = (await get_how_to_changes(db)).map(change => ({ action: change.action, comment: change.comment }))
+		expect(comments).toEqual(expect.arrayContaining([
+			{ action: 'update', comment: 'Simpler wording' },
+			{ action: 'delete', comment: 'Duplicates the friendship entry' },
+		]))
+	})
+
+	it('is recorded as none when it is blank', async () => {
+		const { db, query } = create_test_db()
+
+		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT, comment: ' ' })
+
+		expect(await only_pending_change(db)).not.toHaveProperty('comment')
+		expect(query('SELECT note FROM How_To_Change_Events')).toEqual([{ note: null }])
+	})
+
+	it('is not kept on a change applied straight away, since there is no reviewer to read it', async () => {
+		const { db, query } = create_test_db()
+
+		await submit_how_to_create({ db, user: REVIEWER, fields: COVENANT, comment: 'Genesis 9:9 uses it this way.' })
+
+		const [change] = await get_how_to_changes(db)
+		expect(change).not.toHaveProperty('comment')
+		expect(query('SELECT note FROM How_To_Change_Events')).toEqual([{ note: null }])
+	})
+})
+
 describe('approving', () => {
 	it('is refused to someone who cannot update concepts', async () => {
 		const { db } = create_test_db()
@@ -275,6 +320,72 @@ describe('approving', () => {
 		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT })
 
 		expect(await count_how_to_changes_awaiting_approval({ db, can_update: false })).toBeNull()
+	})
+})
+
+describe('rejecting', () => {
+	it("closes a member's suggestion without applying it, keeping the reviewer's reason", async () => {
+		const { db, query } = create_test_db()
+		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT })
+
+		const rejected = await reject_how_to_change({ db, user: REVIEWER, id: (await only_pending_change(db)).id, reason: '  Covered by the agreement entry.  ' })
+
+		expect(rejected).toMatchObject({ rejected_by: { id: REVIEWER.id }, rejection_reason: 'Covered by the agreement entry.', approved_by: null })
+		expect(query("SELECT id FROM Complex_Terms WHERE stem = 'covenant'")).toEqual([])
+		expect(await count_how_to_changes_awaiting_approval({ db, can_update: true })).toBe(0)
+		expect(query('SELECT event, user_id, note FROM How_To_Change_Events ORDER BY id')).toEqual([
+			{ event: 'suggested', user_id: MEMBER.id, note: null },
+			{ event: 'rejected', user_id: REVIEWER.id, note: 'Covered by the agreement entry.' },
+		])
+		expect(query('SELECT status FROM How_To_Changes')).toEqual([{ status: 'rejected' }])
+	})
+
+	it('records no reason when it is blank', async () => {
+		const { db } = create_test_db()
+		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT })
+
+		const rejected = await reject_how_to_change({ db, user: REVIEWER, id: (await only_pending_change(db)).id, reason: ' ' })
+
+		expect(rejected).not.toHaveProperty('rejection_reason')
+	})
+
+	it("takes a suggested edit out of the entry's pending changes, and it can no longer be approved", async () => {
+		const { db, query } = create_test_db()
+		await submit_how_to_update({ db, user: MEMBER, fields: { ...FELLOWSHIP, explication: 'X and Y are friends' }, id: FELLOWSHIP_ID })
+		const { id } = await only_pending_change(db)
+
+		await reject_how_to_change({ db, user: REVIEWER, id })
+
+		expect(await get_pending_how_to_changes_for_entry({ db, how_to_id: FELLOWSHIP_ID })).toEqual([])
+		await expect(approve_how_to_change({ db, user: REVIEWER, id })).rejects.toHaveProperty('status')
+		expect(query(`SELECT explication FROM Complex_Terms WHERE id = ${FELLOWSHIP_ID}`)).toEqual([{ explication: FELLOWSHIP.explication }])
+	})
+
+	it('is refused to someone who cannot update concepts, leaving the suggestion waiting', async () => {
+		const { db } = create_test_db()
+		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT })
+
+		await expect(reject_how_to_change({ db, user: MEMBER, id: (await only_pending_change(db)).id })).rejects.toMatchObject({ status: 403 })
+		expect(await count_how_to_changes_awaiting_approval({ db, can_update: true })).toBe(1)
+	})
+
+	it('is refused, with 409, for a change no longer waiting for review', async () => {
+		const { db } = create_test_db()
+		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT })
+		const { id } = await only_pending_change(db)
+		await reject_how_to_change({ db, user: REVIEWER, id, reason: 'First' })
+		await submit_how_to_create({ db, user: REVIEWER, fields: FELLOWSHIP })
+		const [applied_directly] = await get_how_to_changes(db)
+
+		await expect(reject_how_to_change({ db, user: REVIEWER, id, reason: 'Second' })).rejects.toMatchObject({ status: 409 })
+		await expect(reject_how_to_change({ db, user: REVIEWER, id: applied_directly.id })).rejects.toMatchObject({ status: 409 })
+		expect((await get_how_to_changes(db)).find(change => change.id === id)?.rejection_reason).toBe('First')
+	})
+
+	it('is refused, with 404, for a change that does not exist', async () => {
+		const { db } = create_test_db()
+
+		await expect(reject_how_to_change({ db, user: REVIEWER, id: 99 })).rejects.toMatchObject({ status: 404 })
 	})
 })
 

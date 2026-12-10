@@ -3,10 +3,12 @@
 	import { page } from '$app/state'
 	import Icon from '@iconify/svelte'
 	import { Toast } from '@tabitha/ui'
+	import RejectDialog from '#lib/changes/RejectDialog.svelte'
 	import { HOW_TO_EDITABLE_FIELDS, HOW_TO_FIELD_LABELS, format_how_to_term, is_unused_term } from '#lib/how_to/how_to.js'
 	import { format_datetime } from '#lib/format.js'
 	import type { HowToChange, HowToChangeAction } from '#lib/types.js'
 	import type { PageProps } from './$types'
+	import { tick } from 'svelte'
 
 	let { data }: PageProps = $props()
 
@@ -16,29 +18,52 @@
 		delete: 'Delete',
 	}
 
-	let approving_id = $state<number>()
+	// the change being approved or rejected
+	let reviewing = $state<{ id: number, decision: 'approve' | 'reject' }>()
+	// the suggestion whose Reject dialog is open
+	let change_to_reject = $state<HowToChange>()
 	let error_message = $state('')
+	let reviewed_message = $state('')
+	let reviewed_status = $state<HTMLDivElement>()
 
-	async function approve(change: HowToChange) {
-		approving_id = change.id
+	const REVIEWED_VERBS = {
+		approve: 'Approved',
+		reject: 'Rejected',
+	}
+
+	async function review({ change, decision, reason }: { change: HowToChange, decision: 'approve' | 'reject', reason?: string }) {
+		reviewing = { id: change.id, decision }
 		error_message = ''
+		reviewed_message = ''
 
 		try {
-			const response = await fetch(`/protected/how_to/changes/${change.id}/approve`, { method: 'POST' })
+			const request: RequestInit = decision === 'approve'
+				? { method: 'POST' }
+				: { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) }
+			const response = await fetch(`/protected/how_to/changes/${change.id}/${decision}`, request)
 			if (!response.ok) {
 				const { message } = await response.json()
-				error_message = message ?? 'Failed to approve the change.'
+				error_message = message ?? `Failed to ${decision} the change.`
 				return
 			}
 			await invalidateAll()
 		} finally {
-			approving_id = undefined
+			reviewing = undefined
 		}
+
+		// the Approve and Reject buttons are gone once the suggestion is reviewed, so focus moves to the outcome
+		reviewed_message = `${REVIEWED_VERBS[decision]} the suggestion for ${format_how_to_term(change.entry)}.`
+		await tick()
+		reviewed_status?.focus()
 	}
 </script>
 
 {#if error_message}
 	<Toast variant="error" on_dismiss={() => error_message = ''}>{error_message}</Toast>
+{/if}
+
+{#if reviewed_message}
+	<div bind:this={reviewed_status} role="status" tabindex="-1" class="alert alert-success">{reviewed_message}</div>
 {/if}
 
 {#if page.state.save_result}
@@ -72,8 +97,8 @@
 					{#each HOW_TO_EDITABLE_FIELDS as field (field)}
 						<th>{HOW_TO_FIELD_LABELS[field]}</th>
 					{/each}
-					<th>Suggested</th>
-					<th>Approved</th>
+					<th class="min-w-48">Suggested</th>
+					<th class="min-w-48">Reviewed</th>
 					<th><span class="sr-only">Actions</span></th>
 				</tr>
 			</thead>
@@ -107,19 +132,37 @@
 						<td>
 							{#if change.suggested_by}
 								<div class="flex flex-col gap-0.5">
-									<span>{format_datetime({ date: change.suggested_by.date, ...data })}</span>
+									<span class="whitespace-nowrap">{format_datetime({ date: change.suggested_by.date, ...data })}</span>
 									<span class="text-xs opacity-75 font-mono">{change.suggested_by.name}</span>
 								</div>
+							{/if}
+							{#if change.comment}
+								<p class="mt-1 flex items-start gap-1 text-xs italic whitespace-pre-line">
+									<Icon icon="mdi:comment-text-outline" class="h-4 w-4 shrink-0" />
+									{change.comment}
+								</p>
 							{/if}
 						</td>
 						<td>
 							{#if change.approved_by}
 								<div class="flex flex-col gap-0.5">
-									<span>{format_datetime({ date: change.approved_by.date, ...data })}</span>
+									<span class="whitespace-nowrap">{format_datetime({ date: change.approved_by.date, ...data })}</span>
 									<span class="text-xs opacity-75 font-mono">{change.approved_by.name}</span>
 								</div>
+							{:else if change.rejected_by}
+								<div class="flex flex-col gap-0.5">
+									<span class="badge badge-error badge-soft">Rejected</span>
+									<span class="whitespace-nowrap">{format_datetime({ date: change.rejected_by.date, ...data })}</span>
+									<span class="text-xs opacity-75 font-mono">{change.rejected_by.name}</span>
+								</div>
+								{#if change.rejection_reason}
+									<p class="mt-1 flex items-start gap-1 text-xs italic whitespace-pre-line">
+										<Icon icon="mdi:comment-text-outline" class="h-4 w-4 shrink-0" />
+										{change.rejection_reason}
+									</p>
+								{/if}
 							{:else}
-								Awaiting approval
+								<span class="whitespace-nowrap">Awaiting approval</span>
 							{/if}
 						</td>
 						<td>
@@ -130,11 +173,18 @@
 									</a>
 								{/if}
 								{#if change.can_approve}
-									<button onclick={() => approve(change)} disabled={approving_id !== undefined} class="btn btn-sm btn-primary">
-										{#if approving_id === change.id}
+									<button onclick={() => review({ change, decision: 'approve' })} disabled={reviewing !== undefined} class="btn btn-sm btn-primary">
+										{#if reviewing?.id === change.id && reviewing.decision === 'approve'}
 											<span class="loading loading-spinner loading-xs"></span>
 										{:else}
 											Approve
+										{/if}
+									</button>
+									<button onclick={() => change_to_reject = change} disabled={reviewing !== undefined} class="btn btn-sm btn-error btn-outline">
+										{#if reviewing?.id === change.id && reviewing.decision === 'reject'}
+											<span class="loading loading-spinner loading-xs"></span>
+										{:else}
+											Reject
 										{/if}
 									</button>
 								{/if}
@@ -148,3 +198,11 @@
 		No changes to show.
 	{/if}
 </div>
+
+{#if change_to_reject}
+	<RejectDialog
+		term={format_how_to_term(change_to_reject.entry)}
+		onreject={reason => review({ change: change_to_reject!, decision: 'reject', reason })}
+		onclose={() => change_to_reject = undefined}
+	/>
+{/if}

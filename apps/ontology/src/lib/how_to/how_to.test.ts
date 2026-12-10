@@ -12,7 +12,7 @@ const ALTAR: HowToFields = {
 	notes: '',
 }
 
-function change({ suggested, approved }: { suggested: boolean, approved: boolean }): HowToChange {
+function change({ suggested, approved, rejected = false }: { suggested: boolean, approved: boolean, rejected?: boolean }): HowToChange {
 	const workflow = { id: 1, name: 'Craig', date: new Date('2026-12-08') }
 	return {
 		id: 1,
@@ -22,6 +22,7 @@ function change({ suggested, approved }: { suggested: boolean, approved: boolean
 		data: {},
 		suggested_by: suggested ? workflow : null,
 		approved_by: approved ? workflow : null,
+		rejected_by: rejected ? workflow : null,
 	}
 }
 
@@ -83,6 +84,7 @@ describe('can_approve_how_to_change', () => {
 	it.each([
 		['without permission to update concepts', change({ suggested: true, approved: false }), false],
 		['once it is approved', change({ suggested: true, approved: true }), true],
+		['once it is rejected', change({ suggested: true, approved: false, rejected: true }), true],
 		['for an edit that was applied directly', change({ suggested: false, approved: true }), true],
 	])('refuses approval %s', (_, pending_change, can_update) => {
 		expect(can_approve_how_to_change({ change: pending_change, can_update })).toBe(false)

@@ -32,7 +32,7 @@ const NOUN_BODY: ConceptUpdateData = {
 function mutation({ client_id, action, body = NOUN_BODY }: {
 	readonly client_id: string
 	readonly action: QueuedMutation['action']
-	readonly body?: ConceptUpdateData
+	readonly body?: QueuedMutation['body']
 }): QueuedMutation {
 	return { client_id, action, body, status: 'pending', retry_count: 0 }
 }
@@ -87,6 +87,7 @@ describe('merge_pending_changes', () => {
 			data: { gloss: { old: 'a very young child', value: 'an infant' } },
 			suggested_by: null,
 			approved_by: null,
+			rejected_by: null,
 			applied_date: null,
 			version: null,
 			is_unsynced: true,
@@ -95,7 +96,7 @@ describe('merge_pending_changes', () => {
 
 	it('keeps the changes the server already reported', async () => {
 		queue_holds(mutation({ client_id: 'a', action: 'update', body: { ...NOUN_BODY, level: '2' } }))
-		const server_change = { id: 4, concept: NOUN_KEY, data: {}, action: 'update', suggested_by: null, approved_by: null, applied_date: null, version: null } as const
+		const server_change = { id: 4, concept: NOUN_KEY, data: {}, action: 'update', suggested_by: null, approved_by: null, rejected_by: null, applied_date: null, version: null } as const
 		const with_server_change = { ...concept(), pending_changes: [server_change] }
 
 		const [merged] = await merge_pending_changes([with_server_change])
@@ -166,6 +167,15 @@ describe('check_for_pending_creates', () => {
 				categories: { value: [] },
 			},
 		})
+	})
+
+	it("carries a queued suggestion's comment apart from the field changes", async () => {
+		queue_holds(mutation({ client_id: 'a', action: 'create', body: { ...NOUN_BODY, comment: 'Needed for Luke 2:12' } }))
+
+		const [change] = await check_for_pending_creates()
+
+		expect(change.comment).toBe('Needed for Luke 2:12')
+		expect(change.data).not.toHaveProperty('comment')
 	})
 
 	it('returns nothing when no creates are queued', async () => {

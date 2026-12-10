@@ -24,7 +24,7 @@ export async function load({ url: { searchParams }, locals }: Parameters<PageSer
 		curated_examples: '',
 	}
 	if (!change) {
-		return { concept_data: default_data, change_id: undefined, stem_senses: EMPTY_STEM_SENSES }
+		return { concept_data: default_data, change_id: undefined, comment: '', stem_senses: EMPTY_STEM_SENSES }
 	}
 
 	const concept_data = merge_change_values({ concept_data: default_data, change })
@@ -34,6 +34,7 @@ export async function load({ url: { searchParams }, locals }: Parameters<PageSer
 	return {
 		concept_data,
 		change_id: change.id,
+		comment: change.comment ?? '',
 		// unsynced creates live only in the browser, so the first lookup can't include them; the next lookup after an edit does
 		stem_senses: combine_stem_senses({ stem, server_senses, unsynced_senses: [], excluded_change_id: change.id }),
 	}

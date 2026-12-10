@@ -23,21 +23,24 @@
 	let labels = $derived(how_to_field_labels(fields))
 	let is_dirty = $derived(JSON.stringify(entry) !== JSON.stringify(fields))
 	let part_of_speech_options = $derived(parts_of_speech.includes(fields.part_of_speech) ? parts_of_speech : [...parts_of_speech, fields.part_of_speech])
-	let action = $derived(page.data.user?.permissions.can_update ? 'Save' : 'Suggest')
+	// a user who can't update concepts records a suggestion, for someone who can to review
+	let is_suggestion = $derived(!page.data.user?.permissions.can_update)
+	let action = $derived(is_suggestion ? 'Suggest' : 'Save')
 	let delete_label = $derived(action === 'Save' ? 'Delete' : 'Suggest deleting')
 
+	let comment = $state('')
 	let saving = $state(false)
 	let error_message = $state('')
 	let delete_dialog = $state<HTMLDialogElement>()
 
 	async function handle_submit(event: SubmitEvent) {
 		event.preventDefault()
-		await send({ url: '/protected/how_to/submit', body: { ...$state.snapshot(entry), id } })
+		await send({ url: '/protected/how_to/submit', body: { ...$state.snapshot(entry), id, comment: is_suggestion ? comment : undefined } })
 	}
 
 	async function handle_delete() {
 		delete_dialog?.close()
-		await send({ url: '/protected/how_to/delete', body: { id } })
+		await send({ url: '/protected/how_to/delete', body: { id, comment: is_suggestion ? comment : undefined } })
 	}
 
 	async function send({ url, body }: { url: string, body: object }) {
@@ -109,6 +112,14 @@
 		<textarea name="notes" bind:value={entry.notes} class="textarea textarea-bordered field-sizing-content w-full" rows="2"></textarea>
 	</fieldset>
 
+	{#if is_suggestion}
+		<fieldset class="fieldset">
+			<legend class="fieldset-legend font-semibold">Comment for the reviewer</legend>
+			<p id="comment-hint" class="label text-xs text-accent">optional - why you're suggesting this</p>
+			<textarea name="comment" bind:value={comment} aria-describedby="comment-hint" class="textarea textarea-bordered field-sizing-content w-full" rows="2"></textarea>
+		</fieldset>
+	{/if}
+
 	<div class="flex gap-2">
 		<button type="submit" disabled={!is_dirty || saving} class="btn btn-primary">
 			{#if saving}
@@ -136,6 +147,11 @@
 				Someone who can update concepts will need to approve it.
 			{/if}
 		</p>
+		{#if is_suggestion}
+			<label for="delete-comment" class="font-semibold">Comment for the reviewer</label>
+			<p id="delete-comment-hint" class="text-xs text-accent">optional - why you're suggesting deleting it</p>
+			<textarea id="delete-comment" bind:value={comment} aria-describedby="delete-comment-hint" class="textarea textarea-bordered field-sizing-content w-full mt-1" rows="2"></textarea>
+		{/if}
 		<div class="modal-action">
 			<form method="dialog">
 				<button class="btn btn-ghost">Cancel</button>

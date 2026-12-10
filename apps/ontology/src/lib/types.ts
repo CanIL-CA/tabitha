@@ -68,15 +68,21 @@ export type HowToChange = {
 	entry: HowToChangeEntry
 	action: HowToChangeAction
 	data: HowToChangeData
+	// the suggester's note to whoever reviews the suggestion
+	comment?: string
 	suggested_by: WorkflowInfo | null
 	approved_by: WorkflowInfo | null
-	// whether the viewing user may approve this change, computed server-side from their permissions
+	rejected_by: WorkflowInfo | null
+	// the reviewer's reason for rejecting the suggestion, for the suggester
+	rejection_reason?: string
+	// whether the viewing user may approve or reject this change, computed server-side from their permissions
 	can_approve?: boolean
 }
 
-// What the create and update pages submit
+// What the create and update pages submit. A comment is kept only when the save is a suggestion.
 export type HowToSubmission = HowToFields & {
 	id?: number
+	comment?: string
 }
 
 //===============
@@ -149,14 +155,19 @@ export type OntologyChange = {
 	concept: ConceptKey
 	data: OntologyChangeDataFields
 	action: OntologyChangeAction
+	// the suggester's note to whoever reviews the suggestion
+	comment?: string
 	suggested_by: WorkflowInfo | null
 	approved_by: WorkflowInfo | null
+	rejected_by: WorkflowInfo | null
+	// the reviewer's reason for rejecting the suggestion, for the suggester
+	rejection_reason?: string
 	applied_date: Date | null
 	version: string | null
 	// set for changes synthesized client-side from the offline queue -- not yet sent to the server at all,
 	// as opposed to a change the server recorded but hasn't applied/approved yet
 	is_unsynced?: boolean
-	// whether the viewing user is allowed to approve this specific change -- computed server-side (see
+	// whether the viewing user is allowed to approve or reject this specific change -- computed server-side (see
 	// can_approve_change in changes.ts) since it depends on the viewer's permissions, not just the change itself
 	can_approve?: boolean
 	// whether the viewing user may edit this suggestion -- computed server-side (see can_edit_change in changes.ts)
@@ -183,9 +194,10 @@ export type SaveResult = 'applied' | 'pending' | 'queued'
 // for the create/update Concept pages
 
 // What the create/update pages submit: change_id is set when the save edits an existing, still-unapproved
-// suggestion in place instead of recording a new change.
+// suggestion in place instead of recording a new change. A comment is kept only when the save is a suggestion.
 export type ConceptSubmission = ConceptUpdateData & {
 	change_id?: number
+	comment?: string
 }
 
 export type SenseStatus = 'in ontology' | 'suggested' | 'approved' | 'unsynced'

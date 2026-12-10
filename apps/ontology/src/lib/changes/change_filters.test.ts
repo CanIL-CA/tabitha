@@ -18,6 +18,7 @@ function make_change({ id, stem = 'love', sense = 'A', part_of_speech = 'Verb', 
 		action,
 		suggested_by: null,
 		approved_by: null,
+		rejected_by: null,
 		applied_date: null,
 		version,
 	}
@@ -103,6 +104,7 @@ describe('filter_changes by status', () => {
 		{ ...make_change({ id: 2 }), suggested_by: { name: 's', date: at }, approved_by: { name: 'a', date: at } },
 		{ ...make_change({ id: 3, version: '3.0.9501' }), suggested_by: { name: 's', date: at }, approved_by: { name: 'a', date: at }, applied_date: at },
 		{ ...make_change({ id: 4, version: '3.0.9502' }), approved_by: { name: 'a', date: at }, applied_date: at },
+		{ ...make_change({ id: 5 }), suggested_by: { name: 's', date: at }, rejected_by: { name: 'r', date: at } },
 	]
 	const ids = (filtered: OntologyChange[]) => filtered.map(({ id }) => id)
 
@@ -120,6 +122,10 @@ describe('filter_changes by status', () => {
 
 	it('keeps applied changes as applied, whether or not they were suggested first', () => {
 		expect(ids(filter_changes({ changes, ...NO_CHANGE_FILTERS, status: 'applied' }))).toEqual([3, 4])
+	})
+
+	it('keeps rejected suggestions as rejected, and only there', () => {
+		expect(ids(filter_changes({ changes, ...NO_CHANGE_FILTERS, status: 'rejected' }))).toEqual([5])
 	})
 })
 
