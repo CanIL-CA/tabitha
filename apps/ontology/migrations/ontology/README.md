@@ -15,3 +15,5 @@ The live Ontology D1 is the single source of truth ([ADR 0025](../../../../docs/
 5. Bring the Previews copy level with production: `bun run refresh:preview` (from `tools/databases`).
 
 A migration also reaches classic TBTA through the nightly backup. TBTA reads `Concepts`, `Version`, the `Rules_*` tables and others, and rejects a version outside its supported range, so ask Dave before a change to a table TBTA reads or a MAJOR bump.
+
+That backup is public, so it leaves out the tables in `PRIVATE_TABLES` (`tools/databases/migrations/backup/public_download.ts`): the change history, which holds suggesters' comments and rejection reasons, and the how-to entries. TBTA reads none of them. Add a new table to that list if it holds anything the website keeps private. A migration that renames or drops a listed table updates the list too, or the backup stops.
