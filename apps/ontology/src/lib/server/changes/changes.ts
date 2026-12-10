@@ -12,11 +12,9 @@ import type {
 	OntologyChangeDataFields,
 	ConceptCreateData, ConceptUpdateData,
 	ApplyPendingResult,
-	UserPermissions,
-	OntologyUser,
 	WorkflowInfo,
 } from '#lib/types.js'
-import { get_user_names } from '../auth'
+import { get_user_names, type OntologyPermissions, type OntologyUser } from '@tabitha/auth'
 
 export async function get_all_changes(db: D1DatabaseSession): Promise<OntologyChange[]> {
 	const sql = `
@@ -156,7 +154,7 @@ export async function apply_change_directly({ db, action, data, user }: ChangeSu
 
 type CanApproveChangeOptions = {
 	readonly change: OntologyChange
-	readonly permissions: Pick<UserPermissions, 'can_add' | 'can_update'>
+	readonly permissions: Pick<OntologyPermissions, 'can_add' | 'can_update'>
 }
 
 export function can_approve_change({ change, permissions }: CanApproveChangeOptions): boolean {

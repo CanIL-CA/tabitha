@@ -4,7 +4,7 @@
 	import { Footer as FooterBase } from '@tabitha/ui'
 	import Icon from '@iconify/svelte'
 	import { auth_client } from '#lib/auth_client.js'
-	import type { SourcesUser } from './types'
+	import type { SourcesUser } from '@tabitha/auth'
 
 	let user = $derived<SourcesUser | undefined>(page.data.user)
 

@@ -162,23 +162,3 @@ export type ValidationResult = {
 	errors: Partial<Record<keyof ConceptUpdateData, string[]>>
 	warnings: Partial<Record<keyof ConceptUpdateData, string[]>>
 }
-
-//===============
-// User types
-
-export type UserEmail = string
-
-export type UserPermissions = {
-	has_protected_access: boolean
-	can_add: boolean
-	can_update: boolean
-}
-
-export type OntologyUser = {
-	id: number | undefined
-	email: UserEmail
-	name: string
-	permissions: UserPermissions
-}
-
-export type UserInfo = Pick<OntologyUser, 'id' | 'permissions'>

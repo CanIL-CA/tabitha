@@ -1,2 +1,3 @@
 export { create_auth, create_auth_options, type Auth, type AuthSettings } from './better_auth'
-export { get_user_permissions, type UserPermissions } from './permissions'
+export { type OntologyPermissions, type SourcesPermissions } from './permissions'
+export { get_app_user, get_user_names, type OntologyUser, type SourcesUser } from './users'
