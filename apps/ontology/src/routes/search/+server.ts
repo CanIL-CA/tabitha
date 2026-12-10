@@ -2,7 +2,7 @@ import { cached_json, is_json_object, read_json_body, type BodyProblem } from '@
 import { get_concepts, get_concepts_by_stems } from '#lib/server/ontology.js'
 import type { RequestHandler } from './$types'
 import type { Concept } from '#lib/types.js'
-import type { HowToEntry, OntologyResult, ConceptSearchFilter, SimplificationHint, PartOfSpeech } from '@tabitha/types'
+import type { HowToEntry, OntologyResult, ConceptSearchFilter, PartOfSpeech } from '@tabitha/types'
 
 const MAX_TERMS_PER_BATCH = 1000
 
@@ -64,7 +64,7 @@ function make_lite(concept: Concept): OntologyResult {
 	}
 }
 
-function make_lite_hints(hint: SimplificationHint): HowToEntry {
+function make_lite_hints(hint: HowToEntry): HowToEntry {
 	const { structure, pairing, explication } = hint
 	return { structure, pairing, explication }
 }

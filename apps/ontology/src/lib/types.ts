@@ -1,4 +1,4 @@
-import type { OntologyStatus, ConceptKey, SimplificationHint, Reference, PartOfSpeech, SourceEntity } from '@tabitha/types'
+import type { OntologyStatus, ConceptKey, HowToEntry, Reference, PartOfSpeech, SourceEntity } from '@tabitha/types'
 
 export type DbRowExample = {
 	ref_type: string
@@ -27,8 +27,56 @@ export type Concept = Omit<DbRowConcept, 'level' | 'curated_examples' | 'part_of
 	curated_examples: CuratedExample[]
 	curated_examples_raw: string
 	status: OntologyStatus
-	how_to_hints: SimplificationHint[]
+	how_to_hints: HowToHint[]
 	pending_changes: OntologyChange[]
+}
+
+// A how-to entry as the Complex_Terms table holds it, with the id that edits refer to
+export type HowToHint = ConceptKey & HowToEntry & {
+	id: number
+	notes: string | null
+}
+
+//===============
+// How-to entry change types
+
+// The fields of a how-to entry that an edit can change
+export type HowToFields = {
+	stem: string
+	sense: string
+	part_of_speech: PartOfSpeech
+	structure: string
+	pairing: string
+	explication: string
+	notes: string
+}
+
+export type HowToChangeAction = 'create' | 'update' | 'delete'
+
+export type HowToChangeData = {
+	[Field in keyof HowToFields]?: FieldChangeData<HowToFields[Field]>
+}
+
+// Which entry a change is for, as it was when the change was recorded: an entry's term alone doesn't identify it
+export type HowToChangeEntry = ConceptKey & {
+	structure: string
+}
+
+export type HowToChange = {
+	id: number
+	how_to_id: number | null
+	entry: HowToChangeEntry
+	action: HowToChangeAction
+	data: HowToChangeData
+	suggested_by: WorkflowInfo | null
+	approved_by: WorkflowInfo | null
+	// whether the viewing user may approve this change, computed server-side from their permissions
+	can_approve?: boolean
+}
+
+// What the create and update pages submit
+export type HowToSubmission = HowToFields & {
+	id?: number
 }
 
 //===============

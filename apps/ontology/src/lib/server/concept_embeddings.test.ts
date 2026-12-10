@@ -9,8 +9,7 @@ import {
 	type ConceptIndex,
 } from './concept_embeddings'
 import type { VectorizeVector } from '@cloudflare/workers-types'
-import type { Concept } from '#lib/types.js'
-import type { SimplificationHint } from '@tabitha/types'
+import type { Concept, HowToHint } from '#lib/types.js'
 
 function make_concept(overrides: Partial<Concept> = {}): Concept {
 	return {
@@ -34,16 +33,16 @@ function make_concept(overrides: Partial<Concept> = {}): Concept {
 	}
 }
 
-function make_hint(overrides: Partial<SimplificationHint> = {}): SimplificationHint {
+function make_hint(overrides: Partial<HowToHint> = {}): HowToHint {
 	return {
+		id: 1,
 		stem: 'fellowship',
 		sense: '',
 		part_of_speech: 'Noun',
 		structure: 'X has fellowship with Y',
 		pairing: 'friendship',
 		explication: 'X and Y spend time together',
-		ontology_status: 'suggested',
-		level: 1,
+		notes: '',
 		...overrides,
 	}
 }

@@ -1,0 +1,255 @@
+import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
+import { error } from '@sveltejs/kit'
+import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_term, hint_fields, is_unused_term, same_how_to_term } from '#lib/how_to/how_to.js'
+import { get_user_names, type OntologyUser } from '@tabitha/auth'
+import type { HowToChange, HowToChangeAction, HowToChangeData, HowToFields, HowToHint, WorkflowInfo } from '#lib/types.js'
+import type { ConceptKey, PartOfSpeech } from '@tabitha/types'
+
+type DbHowToChange = {
+	id: number
+	how_to_id: number | null
+	stem: string
+	sense: string
+	part_of_speech: PartOfSpeech
+	structure: string
+	action: HowToChangeAction
+	data: string
+	suggested_by_id: number | null
+	suggested_date: string | null
+	approved_by_id: number | null
+	approved_date: string | null
+}
+
+export async function get_how_to_entry({ db, id }: { db: D1DatabaseSession, id: number }): Promise<HowToHint | null> {
+	return db.prepare('SELECT * FROM Complex_Terms WHERE id = ?').bind(id).first<HowToHint>()
+}
+
+export async function get_how_to_changes(db: D1DatabaseSession): Promise<HowToChange[]> {
+	const sql = `
+		SELECT *
+		FROM How_To_Changes
+		ORDER BY approved_date DESC NULLS FIRST, suggested_date DESC
+	`
+	const { results } = await db.prepare(sql).all<DbHowToChange>()
+	return results.map(transform)
+}
+
+export async function get_pending_how_to_changes_for_entry({ db, how_to_id }: { db: D1DatabaseSession, how_to_id: number }): Promise<HowToChange[]> {
+	const sql = `
+		SELECT *
+		FROM How_To_Changes
+		WHERE how_to_id = ? AND approved_date IS NULL
+		ORDER BY suggested_date DESC
+	`
+	const { results } = await db.prepare(sql).bind(how_to_id).all<DbHowToChange>()
+	return results.map(transform)
+}
+
+// How many suggestions this user could approve right now, or null when they can't approve any
+export async function count_how_to_changes_awaiting_approval({ db, can_update }: { db: D1DatabaseSession, can_update: boolean | undefined }): Promise<number | null> {
+	if (!can_update) return null
+
+	const sql = 'SELECT COUNT(*) AS count FROM How_To_Changes WHERE approved_date IS NULL'
+	return await db.prepare(sql).first<number>('count') ?? 0
+}
+
+type HowToSubmissionOptions = {
+	readonly db: D1DatabaseSession
+	readonly user: OntologyUser
+}
+
+type CreateOptions = HowToSubmissionOptions & {
+	readonly fields: HowToFields
+}
+
+type UpdateOptions = CreateOptions & {
+	readonly id: number
+}
+
+type DeleteOptions = HowToSubmissionOptions & {
+	readonly id: number
+}
+
+// A user who can update concepts applies their own edit straight away; anyone else's waits for approval.
+// Returns whether the edit was applied.
+export async function submit_how_to_create({ db, user, fields }: CreateOptions): Promise<boolean> {
+	if (!is_unused_term(fields) && !await concept_exists({ db, term: fields })) {
+		throw error(400, `The Ontology has no concept ${format_how_to_term(fields)}. Leave the sense empty for an unused term.`)
+	}
+	return record_change({ db, user, action: 'create', how_to_id: null, entry: fields, data: create_how_to_data(fields) })
+}
+
+export async function submit_how_to_update({ db, user, fields, id }: UpdateOptions): Promise<boolean> {
+	const current = await get_existing_fields({ db, id })
+	if (!same_how_to_term({ a: fields, b: current })) {
+		throw error(400, "An entry's term, sense and part of speech can't change. Delete it and add a new entry instead.")
+	}
+	const data = diff_how_to_fields({ submitted: fields, current })
+	if (!Object.keys(data).length) {
+		throw error(400, "This edit doesn't change anything.")
+	}
+	return record_change({ db, user, action: 'update', how_to_id: id, entry: current, data })
+}
+
+export async function submit_how_to_delete({ db, user, id }: DeleteOptions): Promise<boolean> {
+	const current = await get_existing_fields({ db, id })
+	return record_change({ db, user, action: 'delete', how_to_id: id, entry: current, data: delete_how_to_data(current) })
+}
+
+type ApproveOptions = HowToSubmissionOptions & {
+	readonly id: number
+}
+
+export async function approve_how_to_change({ db, user, id }: ApproveOptions): Promise<HowToChange> {
+	const change = await get_how_to_change({ db, id })
+	if (!change) {
+		throw error(404, 'Change not found.')
+	}
+	if (!can_approve_how_to_change({ change, can_update: user.permissions.can_update })) {
+		throw error(403, 'You must have permission to update concepts in the Ontology to approve how-to changes.')
+	}
+
+	// A create's entry is inserted just before, so its id is the last one inserted
+	const how_to_id = change.action === 'create' ? 'last_insert_rowid()' : 'how_to_id'
+	const approval = db.prepare(`UPDATE How_To_Changes SET approved_by_id = ?, approved_date = ?, how_to_id = ${how_to_id} WHERE id = ?`)
+		.bind(user.id!, new Date().toISOString(), id)
+	await db.batch([await apply_statement({ db, change }), approval])
+
+	return (await get_how_to_change({ db, id }))!
+}
+
+export async function transform_how_to_changes_with_users({ changes, locals }: { changes: HowToChange[], locals: App.Locals }): Promise<HowToChange[]> {
+	const user_names = await get_user_names(locals)
+
+	function apply_username(info: WorkflowInfo | null): WorkflowInfo | null {
+		return info ? { id: undefined, name: user_names.get(info.id!) ?? '', date: info.date } : null
+	}
+
+	return changes.map(change => ({
+		...change,
+		suggested_by: apply_username(change.suggested_by),
+		approved_by: apply_username(change.approved_by),
+	}))
+}
+
+type RecordChangeOptions = HowToSubmissionOptions & {
+	readonly action: HowToChangeAction
+	readonly how_to_id: number | null
+	readonly entry: HowToFields
+	readonly data: HowToChangeData
+}
+
+async function record_change({ db, user, action, how_to_id, entry, data }: RecordChangeOptions): Promise<boolean> {
+	const is_suggestion = !user.permissions.can_update
+	const change_values = {
+		db,
+		entry,
+		action,
+		data,
+		date: new Date().toISOString(),
+		suggested_by_id: is_suggestion ? user.id! : null,
+		approved_by_id: is_suggestion ? null : user.id!,
+	}
+
+	if (is_suggestion) {
+		await insert_change_statement({ ...change_values, how_to_id }).run()
+		return false
+	}
+
+	const apply = await apply_statement({ db, change: { how_to_id, action, data } })
+	// A create's entry is inserted just before its change, so its id is the last one inserted
+	const record = insert_change_statement({ ...change_values, how_to_id: action === 'create' ? 'last inserted' : how_to_id })
+	await db.batch([apply, record])
+	return true
+}
+
+type InsertChangeOptions = Pick<RecordChangeOptions, 'db' | 'entry' | 'action' | 'data'> & {
+	readonly how_to_id: number | null | 'last inserted'
+	readonly date: string
+	readonly suggested_by_id: number | null
+	readonly approved_by_id: number | null
+}
+
+function insert_change_statement({ db, how_to_id, entry, action, data, date, suggested_by_id, approved_by_id }: InsertChangeOptions): D1PreparedStatement {
+	const how_to_id_sql = how_to_id === 'last inserted' ? 'last_insert_rowid()' : '?'
+	const how_to_id_values = how_to_id === 'last inserted' ? [] : [how_to_id]
+	const sql = `
+		INSERT INTO How_To_Changes (how_to_id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date)
+		VALUES (${how_to_id_sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`
+	return db.prepare(sql).bind(
+		...how_to_id_values,
+		entry.stem,
+		entry.sense,
+		entry.part_of_speech,
+		entry.structure,
+		action,
+		JSON.stringify(data),
+		suggested_by_id,
+		suggested_by_id ? date : null,
+		approved_by_id,
+		approved_by_id ? date : null,
+	)
+}
+
+// The statement that makes a change to Complex_Terms
+async function apply_statement({ db, change }: { db: D1DatabaseSession, change: Pick<HowToChange, 'how_to_id' | 'action' | 'data'> }): Promise<D1PreparedStatement> {
+	if (change.action === 'create') {
+		const { stem, sense, part_of_speech, structure, pairing, explication, notes } = apply_how_to_data({ current: EMPTY_HOW_TO_FIELDS, data: change.data })
+		const sql = `
+			INSERT INTO Complex_Terms (stem, sense, part_of_speech, structure, pairing, explication, notes)
+			VALUES (?, ?, ?, ?, ?, ?, ?)
+		`
+		return db.prepare(sql).bind(stem, sense, part_of_speech, structure, pairing, explication, notes)
+	}
+
+	const current = await get_existing_fields({ db, id: change.how_to_id! })
+
+	if (change.action === 'delete') {
+		return db.prepare('DELETE FROM Complex_Terms WHERE id = ?').bind(change.how_to_id)
+	}
+
+	const { structure, pairing, explication, notes } = apply_how_to_data({ current, data: change.data })
+	const sql = `
+		UPDATE Complex_Terms
+		SET structure = ?, pairing = ?, explication = ?, notes = ?
+		WHERE id = ?
+	`
+	return db.prepare(sql).bind(structure, pairing, explication, notes, change.how_to_id)
+}
+
+// The NOCASE comparison lets the lookup use the stem index; the plain one keeps the match case-sensitive, like the rest of the app
+async function concept_exists({ db, term }: { db: D1DatabaseSession, term: ConceptKey }): Promise<boolean> {
+	const sql = `
+		SELECT 1
+		FROM Concepts
+		WHERE stem = ? COLLATE NOCASE AND stem = ? AND sense = ? AND part_of_speech = ?
+	`
+	return !!await db.prepare(sql).bind(term.stem, term.stem, term.sense, term.part_of_speech).first()
+}
+
+async function get_existing_fields({ db, id }: { db: D1DatabaseSession, id: number }): Promise<HowToFields> {
+	const entry = await get_how_to_entry({ db, id })
+	if (!entry) {
+		throw error(409, `How-to entry ${id} no longer exists.`)
+	}
+	return hint_fields(entry)
+}
+
+async function get_how_to_change({ db, id }: { db: D1DatabaseSession, id: number }): Promise<HowToChange | null> {
+	const db_change = await db.prepare('SELECT * FROM How_To_Changes WHERE id = ?').bind(id).first<DbHowToChange>()
+	return db_change ? transform(db_change) : null
+}
+
+function transform(db_change: DbHowToChange): HowToChange {
+	const { id, how_to_id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date } = db_change
+	return {
+		id,
+		how_to_id,
+		entry: { stem, sense, part_of_speech, structure },
+		action,
+		data: JSON.parse(data) as HowToChangeData,
+		suggested_by: suggested_by_id && suggested_date ? { id: suggested_by_id, date: new Date(suggested_date), name: '' } : null,
+		approved_by: approved_by_id && approved_date ? { id: approved_by_id, date: new Date(approved_date), name: '' } : null,
+	}
+}
