@@ -1,5 +1,4 @@
 import { $, Glob } from 'bun'
-import { Database } from 'bun:sqlite'
 import { cp, mkdir, rename } from 'fs/promises'
 import { basename, join } from 'path'
 import { is_iso_date } from '@tabitha/domain/patterns'
@@ -16,20 +15,17 @@ import { choose_run, find_taken_runs, find_unfinished_runs } from './run'
 import { download_ontology_backup, read_ontology_version } from './live_ontology_backup'
 import { kanboard_config } from './sources/kanboard_status'
 import { load_state, mark_done, clear_state } from './state'
-import { assert_pinned_release_is_latest, tbta_utils_binary, to_sources_complex } from './tbta_utils'
+import { generate_sources_complex } from './sources_complex'
+import { assert_pinned_release_is_latest, tbta_utils_binary } from './tbta_utils'
 import { validate_migration_output, type ValidationConfig } from './validate'
-import { PREFERRED_AUDIENCE } from '@tabitha/domain/target'
 
 const log = create_logger('Orchestrator')
 
-// Sources_Complex is a per-run generated artifact tightly date-locked to this run's other outputs,
-// not an independently-versioned raw input -- so it's always staged fresh and excluded from the
-// unchanged-content check.
-const DEDUP_EXEMPT = new Set(['Sources_Complex'])
 // A delivered Ontology.sqlite is never staged: tbta_utils gets the live backup matching English, since
 // the live Ontology D1 is the source of truth (docs/decisions/0025-ontology-d1-single-source-of-truth.md).
-// Only its complex concept insertion rules are used, by import_delivered_rules.
-const NOT_STAGED = new Set(['Ontology'])
+// Only its complex concept insertion rules are used, by import_delivered_rules. Nor is a delivered
+// Sources_Complex: each examples rebuild generates its own (generate_sources_complex).
+const NOT_STAGED = new Set(['Ontology', 'Sources_Complex'])
 const USAGE = 'Usage: bun migrate.ts "<directory or zip containing all necessary TBTA dbs>" YYYY-MM-DD'
 
 if (!Bun.which('sqlite3')) {
@@ -175,13 +171,19 @@ try {
 	// The Ontology's Exhaustive_Examples are built from every source text, so a new build of any of
 	// them rebuilds the examples in the live Ontology D1, from each text's newest output. Only the
 	// Previews copy here: like the new Sources databases, production moves once the branch merges, by
-	// running the printed command.
+	// running the printed command. The complex concept examples come from a Sources_Complex generated
+	// for this run, even when the delivery has no English, so they never lag behind the Bible.
 	const sources_tasks = plan.tasks.filter(task => task.family === 'Sources')
 	if (sources_tasks.some(task => task.changed)) {
 		const sources_files = sources_tasks.map(task => task.output_file).filter(Boolean)
-		const sources_complex_file = await resolve_dated_file({ dir: 'raw', prefix: 'Sources_Complex', run, ext: 'tabitha.sqlite' })
-		if (!sources_complex_file) {
-			throw new Error(`No Sources_Complex database found for ${run} (or any earlier run). This is normally generated automatically via "tbta-utils bulk-generate" during staging.`)
+
+		const complex_step = 'Sources_Complex:generated'
+		let sources_complex_file = `raw/Sources_Complex_${run}.tabitha.sqlite`
+		if (completed_steps.has(complex_step)) {
+			log.step('Skipping Sources_Complex generation (already completed for this run).')
+		} else {
+			sources_complex_file = await generate_sources_complex({ run })
+			await mark_done({ run, step: complex_step, completed_steps })
 		}
 
 		const examples_step = 'Ontology_examples:preview'
@@ -251,7 +253,7 @@ async function stage_tbta_files(working_dir: string) {
 	}
 
 	async function stage_one({ name, src, dest }: { name: string, src: string, dest: string }) {
-		if (!DEDUP_EXEMPT.has(name) && !await is_changed({ name, src })) {
+		if (!await is_changed({ name, src })) {
 			log.step(`Skipping stage of ${name}: unchanged since last run.`)
 			return
 		}
@@ -262,12 +264,7 @@ async function stage_tbta_files(working_dir: string) {
 	function normalize_name(name: string) {
 		const src = `${working_dir}/${name}.sqlite`
 
-		let dest = `./raw/${name}_${run}.tbta.sqlite`
-		if (name === 'Sources_Complex') {
-			dest = `./raw/Sources_Complex_${run}.tabitha.sqlite`
-		}
-
-		return { name, src, dest }
+		return { name, src, dest: `./raw/${name}_${run}.tbta.sqlite` }
 	}
 }
 
@@ -301,62 +298,38 @@ async function stage_win_files(working_dir: string) {
 	await Promise.all(win_files.map(async file => await cp(`${working_dir}/${file}`, `${win_dest_dir}/${file}`)))
 }
 
-// Generates the inflection files and Sources_Complex from the delivered English, before staging.
+// Generates the inflection files from a new English, before staging. Sources_Complex is generated later,
+// with the examples it feeds (generate_sources_complex).
 async function run_tbta_utils(working_dir: string) {
-	const has_english = await Bun.file(`${working_dir}/English.sqlite`).exists()
-	if (!has_english) {
-		log.warn('No English.sqlite found in the provided directory; skipping tbta_utils steps (Sources_Complex and inflections must already be staged, or this run will fail its upfront checks).')
+	const english = `${working_dir}/English.sqlite`
+	if (!await Bun.file(english).exists()) {
+		log.step('No English.sqlite in this delivery, so the inflection files stay as they are.')
+		return
+	}
+	if (!await is_changed({ name: 'English', src: english })) {
+		log.step('Skipping tbta_utils export-lexical-forms -- English unchanged since last run.')
 		return
 	}
 
 	await assert_pinned_release_is_latest()
 	const tbta_utils = await tbta_utils_binary()
 
-	// Inflections depend only on English; Sources_Complex depends on English, Bible, and Sample.
-	// Skip regenerating either when none of its actual inputs changed, rather than re-running
-	// tbta_utils (bulk-generate alone can take ~10 minutes) unconditionally every run.
-	const english_changed = await is_changed({ name: 'English', src: `${working_dir}/English.sqlite` })
-	const bible_changed = await file_changed_if_present('Bible')
-	const sample_changed = await file_changed_if_present('Sample')
-	const cci_needed = english_changed || bible_changed || sample_changed
-
 	// tbta_utils reads English, Bible, Sample and Ontology under those plain names from its working
 	// directory. It runs in a subfolder, so its copies (the live Ontology, companions from raw/) never
 	// reach staging, which only scans working_dir itself.
 	const run_dir = join(working_dir, 'tbta_utils')
-	if (cci_needed) {
-		await prepare_run_dir()
-	}
+	await mkdir(run_dir, { recursive: true })
+	await cp(english, `${run_dir}/English.sqlite`)
 
-	if (english_changed) {
-		log.step('Running tbta_utils export-lexical-forms...')
-		await $`${tbta_utils} export-lexical-forms --language English.sqlite --output-path ${working_dir}`.cwd(run_dir)
-	} else {
-		log.step('Skipping tbta_utils export-lexical-forms -- English unchanged since last run.')
-	}
+	const version = read_ontology_version({ db_path: english })
+	log.step(`Downloading the live Ontology backup ${version}, which English.sqlite is mapped to...`)
+	await download_ontology_backup({ version, dest: `${run_dir}/Ontology.sqlite` })
 
-	if (cci_needed) {
-		log.step('Running tbta-utils bulk-generate up to Complex Concept Insertion (this processes the full Bible and can take ~10 minutes)...')
-		const bulk_generated = `${run_dir}/bulk-generate.sqlite`
-		await $`${tbta_utils} bulk-generate --language English.sqlite --audience-name ${PREFERRED_AUDIENCE['English']} --quit-after ComplexConceptInsertion --output-path ${bulk_generated}`.cwd(run_dir)
-		to_sources_complex({ bulk_generated, sources_complex: `${working_dir}/Sources_Complex.sqlite` })
-		await assert_complete_cci(`${working_dir}/Sources_Complex.sqlite`)
-	} else {
-		log.step('Skipping tbta-utils bulk-generate -- English, Bible, and Sample all unchanged since last run.')
-	}
+	await copy_companion('Bible')
+	await copy_companion('Sample')
 
-	async function prepare_run_dir() {
-		await mkdir(run_dir, { recursive: true })
-
-		await cp(`${working_dir}/English.sqlite`, `${run_dir}/English.sqlite`)
-
-		const version = read_ontology_version({ db_path: `${working_dir}/English.sqlite` })
-		log.step(`Downloading the live Ontology backup ${version}, which English.sqlite is mapped to...`)
-		await download_ontology_backup({ version, dest: `${run_dir}/Ontology.sqlite` })
-
-		await copy_companion('Bible')
-		await copy_companion('Sample')
-	}
+	log.step('Running tbta_utils export-lexical-forms...')
+	await $`${tbta_utils} export-lexical-forms --language English.sqlite --output-path ${working_dir}`.cwd(run_dir)
 
 	// A delivery only carries what changed, so a companion it lacks comes from the latest staged copy.
 	async function copy_companion(name: string) {
@@ -371,34 +344,5 @@ async function run_tbta_utils(working_dir: string) {
 
 		log.step(`Using ${basename(latest)} as ${name}.sqlite for tbta_utils (not in this delivery).`)
 		await cp(latest, `${run_dir}/${name}.sqlite`)
-	}
-
-	// tbta_utils exits 0 even when it fails, and a failing verse silently ends the export there, so
-	// judge it by its output: every book the previous export covered must still be there.
-	async function assert_complete_cci(path: string) {
-		const books = complex_books(path)
-		if (books.size === 0) throw new Error(`tbta-utils bulk-generate produced no rows in ${path}; see TBTA.log in ${run_dir}.`)
-
-		const previous = await resolve_dated_file({ dir: 'raw', prefix: 'Sources_Complex', run, ext: 'tabitha.sqlite', silent: true })
-		if (!previous) return
-
-		const missing = [...complex_books(previous)].filter(book => !books.has(book))
-		if (missing.length > 0) {
-			throw new Error(`tbta-utils bulk-generate stopped early: ${missing.length} book(s) from ${basename(previous)} are missing (${missing.join(', ')}). See "An error occurred" in TBTA.log in ${run_dir}.`)
-		}
-	}
-
-	function complex_books(path: string): Set<string> {
-		const db = new Database(path, { readonly: true })
-		try {
-			return new Set(db.query<{ book: string }, []>('SELECT DISTINCT id_primary AS book FROM Sources').all().map(row => row.book))
-		} finally {
-			db.close(true)
-		}
-	}
-
-	async function file_changed_if_present(name: string): Promise<boolean> {
-		const src = `${working_dir}/${name}.sqlite`
-		return await Bun.file(src).exists() && await is_changed({ name, src })
 	}
 }
