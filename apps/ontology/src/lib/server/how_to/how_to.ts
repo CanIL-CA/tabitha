@@ -1,6 +1,6 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
 import { error } from '@sveltejs/kit'
-import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_term, hint_fields, is_unused_term, same_how_to_term } from '#lib/how_to/how_to.js'
+import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_term, hint_fields, is_open_how_to_suggestion, is_unused_term, same_how_to_term } from '#lib/how_to/how_to.js'
 import { get_user_names } from '../auth'
 import type { HowToChange, HowToChangeAction, HowToChangeData, HowToFields, HowToHint, OntologyUser, WorkflowInfo } from '#lib/types.js'
 import type { ConceptKey, PartOfSpeech } from '@tabitha/types'
@@ -18,18 +18,23 @@ type DbHowToChange = {
 	suggested_date: string | null
 	approved_by_id: number | null
 	approved_date: string | null
+	rejected_by_id: number | null
+	rejected_date: string | null
+	rejection_reason: string | null
 }
 
-// Each how-to change with who suggested and approved it, taken from its events.
+// Each how-to change with who suggested, approved or rejected it, and the reason for a rejection, taken from its events.
 // The columns are listed, not How_To_Changes.*, so the query reads the same before and after the old workflow columns are dropped.
 const HOW_TO_CHANGE_ROWS = `
 	SELECT
 		How_To_Changes.id, how_to_id, stem, sense, part_of_speech, structure, action, data, status,
 		suggested.user_id AS suggested_by_id, suggested.date AS suggested_date,
-		approved.user_id AS approved_by_id, approved.date AS approved_date
+		approved.user_id AS approved_by_id, approved.date AS approved_date,
+		rejected.user_id AS rejected_by_id, rejected.date AS rejected_date, rejected.note AS rejection_reason
 	FROM How_To_Changes
 	LEFT JOIN How_To_Change_Events AS suggested ON suggested.change_id = How_To_Changes.id AND suggested.event = 'suggested'
 	LEFT JOIN How_To_Change_Events AS approved ON approved.change_id = How_To_Changes.id AND approved.event = 'approved'
+	LEFT JOIN How_To_Change_Events AS rejected ON rejected.change_id = How_To_Changes.id AND rejected.event = 'rejected'
 `
 
 export async function get_how_to_entry({ db, id }: { db: D1DatabaseSession, id: number }): Promise<HowToHint | null> {
@@ -40,7 +45,7 @@ export async function get_how_to_changes(db: D1DatabaseSession): Promise<HowToCh
 	const sql = `
 		SELECT *
 		FROM (${HOW_TO_CHANGE_ROWS})
-		ORDER BY approved_date DESC NULLS FIRST, suggested_date DESC
+		ORDER BY COALESCE(approved_date, rejected_date) DESC NULLS FIRST, suggested_date DESC
 	`
 	const { results } = await db.prepare(sql).all<DbHowToChange>()
 	return results.map(transform)
@@ -131,6 +136,39 @@ export async function approve_how_to_change({ db, user, id }: ApproveOptions): P
 	return (await get_how_to_change({ db, id }))!
 }
 
+type RejectOptions = ApproveOptions & {
+	readonly reason?: string
+}
+
+// Closes a suggestion without applying it. A blank reason is stored as none.
+export async function reject_how_to_change({ db, user, id, reason }: RejectOptions): Promise<HowToChange> {
+	const change = await get_how_to_change({ db, id })
+	if (!change) {
+		throw error(404, 'Change not found.')
+	}
+	if (!is_open_how_to_suggestion(change)) {
+		throw error(409, `Change ${id} isn't a suggestion waiting for review, so it can't be rejected.`)
+	}
+	if (!can_approve_how_to_change({ change, can_update: user.permissions.can_update })) {
+		throw error(403, 'You must have permission to update concepts in the Ontology to reject how-to changes.')
+	}
+
+	// The event goes first, while the change is still a suggestion, so a rejection racing an approval records nothing
+	const record_rejection = `
+		INSERT INTO How_To_Change_Events (change_id, event, user_id, date, note)
+		SELECT id, 'rejected', ?, ?, ?
+		FROM How_To_Changes
+		WHERE id = ? AND status = 'suggested'
+	`
+	const update = "UPDATE How_To_Changes SET status = 'rejected' WHERE id = ? AND status = 'suggested'"
+	await db.batch([
+		db.prepare(record_rejection).bind(user.id!, new Date().toISOString(), reason?.trim() || null, id),
+		db.prepare(update).bind(id),
+	])
+
+	return (await get_how_to_change({ db, id }))!
+}
+
 export async function transform_how_to_changes_with_users({ changes, locals }: { changes: HowToChange[], locals: App.Locals }): Promise<HowToChange[]> {
 	const user_names = await get_user_names(locals)
 
@@ -142,6 +180,7 @@ export async function transform_how_to_changes_with_users({ changes, locals }: {
 		...change,
 		suggested_by: apply_username(change.suggested_by),
 		approved_by: apply_username(change.approved_by),
+		rejected_by: apply_username(change.rejected_by),
 	}))
 }
 
@@ -244,7 +283,7 @@ async function get_how_to_change({ db, id }: { db: D1DatabaseSession, id: number
 }
 
 function transform(db_change: DbHowToChange): HowToChange {
-	const { id, how_to_id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date } = db_change
+	const { id, how_to_id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date, rejected_by_id, rejected_date, rejection_reason } = db_change
 	return {
 		id,
 		how_to_id,
@@ -253,5 +292,7 @@ function transform(db_change: DbHowToChange): HowToChange {
 		data: JSON.parse(data) as HowToChangeData,
 		suggested_by: suggested_by_id && suggested_date ? { id: suggested_by_id, date: new Date(suggested_date), name: '' } : null,
 		approved_by: approved_by_id && approved_date ? { id: approved_by_id, date: new Date(approved_date), name: '' } : null,
+		rejected_by: rejected_by_id && rejected_date ? { id: rejected_by_id, date: new Date(rejected_date), name: '' } : null,
+		...rejection_reason ? { rejection_reason } : {},
 	}
 }

@@ -8,6 +8,7 @@ function revive_dates(raw: OntologyChange): OntologyChange {
 		...raw,
 		suggested_by: raw.suggested_by && { ...raw.suggested_by, date: new Date(raw.suggested_by.date) },
 		approved_by: raw.approved_by && { ...raw.approved_by, date: new Date(raw.approved_by.date) },
+		rejected_by: raw.rejected_by && { ...raw.rejected_by, date: new Date(raw.rejected_by.date) },
 		applied_date: raw.applied_date && new Date(raw.applied_date),
 	}
 }
@@ -18,6 +19,17 @@ export async function approve_change(id: number): Promise<OntologyChange> {
 
 	if (!res.ok) {
 		throw new Error(result.message || 'Failed to approve the change.')
+	}
+
+	return revive_dates(result.change)
+}
+
+export async function reject_change({ id, reason }: { id: number, reason: string }): Promise<OntologyChange> {
+	const res = await fetch(`/protected/changes/${id}/reject`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) })
+	const result = await res.json()
+
+	if (!res.ok) {
+		throw new Error(result.message || 'Failed to reject the change.')
 	}
 
 	return revive_dates(result.change)

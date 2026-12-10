@@ -25,6 +25,7 @@ function to_change({ mutation, concept }: { mutation: QueuedMutation, concept?: 
 		...change_data.comment?.trim() ? { comment: change_data.comment.trim() } : {},
 		suggested_by: null,
 		approved_by: null,
+		rejected_by: null,
 		applied_date: null,
 		version: null,
 		is_unsynced: true,

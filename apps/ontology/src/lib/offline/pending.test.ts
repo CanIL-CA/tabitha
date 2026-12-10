@@ -87,6 +87,7 @@ describe('merge_pending_changes', () => {
 			data: { gloss: { old: 'a very young child', value: 'an infant' } },
 			suggested_by: null,
 			approved_by: null,
+			rejected_by: null,
 			applied_date: null,
 			version: null,
 			is_unsynced: true,
@@ -95,7 +96,7 @@ describe('merge_pending_changes', () => {
 
 	it('keeps the changes the server already reported', async () => {
 		queue_holds(mutation({ client_id: 'a', action: 'update', body: { ...NOUN_BODY, level: '2' } }))
-		const server_change = { id: 4, concept: NOUN_KEY, data: {}, action: 'update', suggested_by: null, approved_by: null, applied_date: null, version: null } as const
+		const server_change = { id: 4, concept: NOUN_KEY, data: {}, action: 'update', suggested_by: null, approved_by: null, rejected_by: null, applied_date: null, version: null } as const
 		const with_server_change = { ...concept(), pending_changes: [server_change] }
 
 		const [merged] = await merge_pending_changes([with_server_change])

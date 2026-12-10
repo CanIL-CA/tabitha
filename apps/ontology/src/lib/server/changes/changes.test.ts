@@ -12,13 +12,15 @@ import {
 	can_edit_change,
 	count_changes_awaiting_approval,
 	edit_suggested_change,
+	get_all_changes,
 	get_and_validate_change,
 	get_change,
 	get_change_from_url,
 	get_pending_changes_for_concept,
 	get_version_applied_date,
+	reject_change,
 	suggest_change,
-	without_comment,
+	without_review_notes,
 } from './changes'
 
 // The tables changes.ts and the modules it calls read and write, as they're defined in the Ontology
@@ -109,6 +111,7 @@ function make_change(overrides: Partial<OntologyChange> = {}): OntologyChange {
 		action: 'create',
 		suggested_by: null,
 		approved_by: null,
+		rejected_by: null,
 		applied_date: null,
 		version: null,
 		...overrides,
@@ -141,6 +144,14 @@ describe('can_approve_change', () => {
 		const change = make_change({
 			suggested_by: { name: 'suggester', date: new Date() },
 			approved_by: { name: 'approver', date: new Date() },
+		})
+		expect(can_approve_change({ change, permissions: { can_add: true, can_update: true } })).toBe(false)
+	})
+
+	it('returns false once a suggestion is rejected', () => {
+		const change = make_change({
+			suggested_by: { name: 'suggester', date: new Date() },
+			rejected_by: { name: 'reviewer', date: new Date() },
 		})
 		expect(can_approve_change({ change, permissions: { can_add: true, can_update: true } })).toBe(false)
 	})
@@ -294,6 +305,87 @@ describe('approve_change', () => {
 	})
 })
 
+describe('reject_change', () => {
+	const suggestion = `INSERT INTO Changes (id, concept_stem, concept_sense, concept_part_of_speech, action, data, suggested_by_id, suggested_date)
+		VALUES (1, 'faith', 'A', 'Noun', 'update', '{"gloss":{"old":"trust in God","value":"belief"}}', 2, '2026-10-01T00:00:00.000Z')`
+	const reviewer = { ...user, id: 3 }
+
+	it("records who rejected the suggestion and why, as the rejected event's note", async () => {
+		const { db, query } = create_test_db({ seed: suggestion })
+
+		const rejected = await reject_change({ db, id: 1, user: reviewer, reason: '  "Belief" is already the gloss of believe-A.  ' })
+
+		expect(rejected).toMatchObject({ rejected_by: { id: reviewer.id }, rejection_reason: '"Belief" is already the gloss of believe-A.', approved_by: null, applied_date: null })
+		expect(query("SELECT user_id, note FROM Change_Events WHERE event = 'rejected'")).toEqual([{ user_id: reviewer.id, note: '"Belief" is already the gloss of believe-A.' }])
+		expect(query('SELECT status FROM Changes')).toEqual([{ status: 'rejected' }])
+	})
+
+	it('records no reason when it is blank', async () => {
+		const { db } = create_test_db({ seed: suggestion })
+
+		const rejected = await reject_change({ db, id: 1, user: reviewer, reason: '  ' })
+
+		expect(rejected.rejected_by).toMatchObject({ id: reviewer.id })
+		expect(rejected).not.toHaveProperty('rejection_reason')
+	})
+
+	it('takes the suggestion out of the pending changes, so it is never applied', async () => {
+		const { db, query } = create_test_db({ seed: suggestion })
+
+		await reject_change({ db, id: 1, user: reviewer })
+
+		expect(await get_pending_changes_for_concept({ db, concept_key: { stem: 'faith', sense: 'A', part_of_speech: 'Noun' } })).toEqual([])
+		expect(await count_changes_awaiting_approval({ db, permissions: { can_add: true, can_update: true } })).toBe(0)
+		expect((await apply_pending_changes(db)).count).toBe(0)
+		expect(query("SELECT gloss FROM Concepts WHERE stem = 'faith'")).toEqual([{ gloss: 'trust in God' }])
+	})
+
+	it('leaves an approved change alone', async () => {
+		const { db } = create_test_db({ seed: suggestion })
+		await approve_change({ db, id: 1, user })
+
+		const change = await reject_change({ db, id: 1, user: reviewer, reason: 'Too late' })
+
+		expect(change).toMatchObject({ approved_by: { id: user.id }, rejected_by: null })
+		expect(change).not.toHaveProperty('rejection_reason')
+	})
+
+	it('keeps the first rejection when a suggestion is rejected again', async () => {
+		const { db } = create_test_db({ seed: suggestion })
+		await reject_change({ db, id: 1, user: reviewer, reason: 'First' })
+
+		const change = await reject_change({ db, id: 1, user: { ...user, id: 7 }, reason: 'Second' })
+
+		expect(change).toMatchObject({ rejected_by: { id: reviewer.id }, rejection_reason: 'First' })
+	})
+
+	it('leaves a rejected suggestion unchanged when someone tries to edit it', async () => {
+		const { db } = create_test_db({ seed: suggestion })
+		await reject_change({ db, id: 1, user: reviewer })
+
+		await edit_suggested_change({ db, id: 1, action: 'update', user, comment: 'Please reconsider', data: { stem: 'faith', sense: 'A', part_of_speech: 'Noun', level: '1', gloss: 'confidence', brief_gloss: '', categories: [], curated_examples: '' } })
+
+		const change = await get_change({ db, id: 1 })
+		expect(change?.data).toEqual({ gloss: { old: 'trust in God', value: 'belief' } })
+		expect(change).not.toHaveProperty('comment')
+	})
+})
+
+describe('get_all_changes', () => {
+	const changes = `INSERT INTO Changes (id, concept_stem, concept_sense, concept_part_of_speech, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date, applied_date, version) VALUES
+		(1, 'faith', 'A', 'Noun', 'update', '{}', 2, '2026-10-01T00:00:00.000Z', NULL, NULL, NULL, NULL),
+		(2, 'faith', 'A', 'Noun', 'update', '{}', 2, '2026-10-01T00:00:00.000Z', NULL, NULL, NULL, NULL),
+		(3, 'trust', 'A', 'Noun', 'update', '{}', NULL, NULL, 1, '2026-10-02T00:00:00.000Z', '2026-10-02T00:00:00.000Z', '3.0.9501'),
+		(4, 'trust', 'A', 'Noun', 'update', '{}', 2, '2026-10-01T00:00:00.000Z', 1, '2026-10-03T00:00:00.000Z', NULL, NULL)`
+
+	it('lists the changes still open first, then the closed ones, applied or rejected, most recently closed first', async () => {
+		const { db } = create_test_db({ seed: changes })
+		await reject_change({ db, id: 2, user })
+
+		expect((await get_all_changes(db)).map(({ id }) => id)).toEqual([1, 4, 2, 3])
+	})
+})
+
 describe('get_pending_changes_for_concept', () => {
 	const changes = `INSERT INTO Changes (id, concept_stem, concept_sense, concept_part_of_speech, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date, applied_date) VALUES
 		(1, 'faith', 'A', 'Noun', 'update', '{"gloss":{"old":"trust in God","value":"belief"}}', 2, '2026-10-01T00:00:00.000Z', NULL, NULL, NULL),
@@ -338,6 +430,11 @@ describe('can_edit_change', () => {
 		expect(can_edit_change({ change, user: { ...user, id: 2 } })).toBe(false)
 	})
 
+	it('refuses once the suggestion is rejected, even for the suggester', () => {
+		const change = { ...suggestion, rejected_by: { name: 'reviewer', date: new Date() } }
+		expect(can_edit_change({ change, user: { ...user, id: 2 } })).toBe(false)
+	})
+
 	it('refuses a change that was never suggested', () => {
 		expect(can_edit_change({ change: make_change(), user: { ...user, permissions: { ...user.permissions, can_add: true } } })).toBe(false)
 	})
@@ -365,6 +462,13 @@ describe('get_and_validate_change', () => {
 		const { db } = create_test_db({ seed: changes })
 
 		await expect(get_and_validate_change({ id, action, locals: create_locals(db) })).rejects.toMatchObject({ status })
+	})
+
+	it('fails with 409 for a rejected suggestion, even its own suggester', async () => {
+		const { db } = create_test_db({ seed: changes })
+		await reject_change({ db, id: 1, user: { ...user, id: 3 } })
+
+		await expect(get_and_validate_change({ id: 1, action: 'create', locals: create_locals(db) })).rejects.toMatchObject({ status: 409 })
 	})
 })
 
@@ -547,10 +651,10 @@ describe('migrations 0007 and 0008', () => {
 	})
 })
 
-describe('without_comment', () => {
-	it('leaves out the comment and keeps everything else', () => {
-		const change = make_change({ data: { gloss: { value: 'a state of calm' } } })
+describe('without_review_notes', () => {
+	it('leaves out the comment and the reason for a rejection, and keeps everything else', () => {
+		const change = make_change({ data: { gloss: { value: 'a state of calm' } }, rejected_by: { name: 'reviewer', date: new Date() } })
 
-		expect(without_comment({ ...change, comment: 'Needed for Luke 2:14' })).toEqual(change)
+		expect(without_review_notes({ ...change, comment: 'Needed for Luke 2:14', rejection_reason: 'Peace-A already says this' })).toEqual(change)
 	})
 })

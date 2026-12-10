@@ -70,7 +70,10 @@ export type HowToChange = {
 	data: HowToChangeData
 	suggested_by: WorkflowInfo | null
 	approved_by: WorkflowInfo | null
-	// whether the viewing user may approve this change, computed server-side from their permissions
+	rejected_by: WorkflowInfo | null
+	// the reviewer's reason for rejecting the suggestion, for the suggester
+	rejection_reason?: string
+	// whether the viewing user may approve or reject this change, computed server-side from their permissions
 	can_approve?: boolean
 }
 
@@ -153,12 +156,15 @@ export type OntologyChange = {
 	comment?: string
 	suggested_by: WorkflowInfo | null
 	approved_by: WorkflowInfo | null
+	rejected_by: WorkflowInfo | null
+	// the reviewer's reason for rejecting the suggestion, for the suggester
+	rejection_reason?: string
 	applied_date: Date | null
 	version: string | null
 	// set for changes synthesized client-side from the offline queue -- not yet sent to the server at all,
 	// as opposed to a change the server recorded but hasn't applied/approved yet
 	is_unsynced?: boolean
-	// whether the viewing user is allowed to approve this specific change -- computed server-side (see
+	// whether the viewing user is allowed to approve or reject this specific change -- computed server-side (see
 	// can_approve_change in changes.ts) since it depends on the viewer's permissions, not just the change itself
 	can_approve?: boolean
 	// whether the viewing user may edit this suggestion -- computed server-side (see can_edit_change in changes.ts)

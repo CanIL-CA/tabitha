@@ -6,9 +6,10 @@
 	import ChangeDiffData from '#lib/changes/ChangeDiffData.svelte'
 	import ChangeFilters from '#lib/changes/ChangeFilters.svelte'
 	import MoreLink from '#lib/changes/MoreLink.svelte'
+	import RejectDialog from '#lib/changes/RejectDialog.svelte'
 	import AddConceptButton from '#lib/AddConceptButton.svelte'
 	import { NO_CHANGE_FILTERS, filter_changes } from '#lib/changes/change_filters.js'
-	import { CHANGES_BATCH_SIZE, apply_pending_changes, approve_change } from '#lib/changes/changes.js'
+	import { CHANGES_BATCH_SIZE, apply_pending_changes, approve_change, reject_change } from '#lib/changes/changes.js'
 	import { format_datetime, format_time } from '#lib/format.js'
 	import type { OntologyChange } from '#lib/types.js'
 	import { onMount } from 'svelte'
@@ -61,6 +62,25 @@
 		}
 	}
 
+	// the suggestion whose Reject dialog is open
+	let change_to_reject = $state<OntologyChange>()
+	let rejecting_id = $state<number | null>(null)
+
+	async function reject({ change, reason }: { change: OntologyChange, reason: string }) {
+		rejecting_id = change.id
+		status_message = ''
+
+		try {
+			const updated = await reject_change({ id: change.id, reason })
+			changes = changes.map(c => c.id === change.id ? updated : c)
+		} catch (err: unknown) {
+			status_message = err instanceof Error ? err.message : 'An error occurred while rejecting.'
+			status_type = 'error'
+		} finally {
+			rejecting_id = null
+		}
+	}
+
 	async function trigger_apply_changes() {
 		applying_changes = true
 		status_message = 'Applying pending changes...'
@@ -97,6 +117,7 @@
 	function was_recent_change(change: OntologyChange) {
 		return change.applied_date && change.applied_date >= two_mins_ago
 			|| change.approved_by && change.approved_by.date >= two_mins_ago
+			|| change.rejected_by && change.rejected_by.date >= two_mins_ago
 			|| change.suggested_by && change.suggested_by.date >= two_mins_ago
 			|| change.is_unsynced
 	}
@@ -162,7 +183,7 @@
 					<th>Concept</th>
 					<th>Change</th>
 					<th>Suggested</th>
-					<th>Approved</th>
+					<th>Reviewed</th>
 					<th>Applied</th>
 					<th>Version</th>
 					<th></th>
@@ -207,6 +228,18 @@
 								<span>{format_datetime({ date: change.approved_by.date, ...data })}</span>
 								<span class="text-xs opacity-75 font-mono">{change.approved_by.name}</span>
 							</div>
+						{:else if change.rejected_by}
+							<div class="flex flex-col gap-0.5">
+								<span class="badge badge-error badge-soft">Rejected</span>
+								<span>{format_datetime({ date: change.rejected_by.date, ...data })}</span>
+								<span class="text-xs opacity-75 font-mono">{change.rejected_by.name}</span>
+							</div>
+							{#if change.rejection_reason}
+								<p class="mt-1 flex items-start gap-1 text-xs italic whitespace-pre-line">
+									<Icon icon="mdi:comment-text-outline" class="h-4 w-4 shrink-0" />
+									{change.rejection_reason}
+								</p>
+							{/if}
 						{:else}
 							Awaiting approval
 						{/if}
@@ -237,13 +270,24 @@
 							{#if change.can_approve}
 								<button
 									onclick={() => approve(change)}
-									disabled={!!approving_id}
+									disabled={!!approving_id || !!rejecting_id}
 									class="btn btn-sm btn-primary"
 								>
 									{#if approving_id === change.id}
 										<span class="loading loading-spinner loading-xs"></span>
 									{:else}
 										Approve
+									{/if}
+								</button>
+								<button
+									onclick={() => change_to_reject = change}
+									disabled={!!approving_id || !!rejecting_id}
+									class="btn btn-sm btn-error btn-outline"
+								>
+									{#if rejecting_id === change.id}
+										<span class="loading loading-spinner loading-xs"></span>
+									{:else}
+										Reject
 									{/if}
 								</button>
 							{/if}
@@ -261,3 +305,12 @@
 		No changes to show.
 	{/if}
 </div>
+
+{#if change_to_reject}
+	{@const { stem, sense, part_of_speech } = change_to_reject.concept}
+	<RejectDialog
+		term="{stem}-{sense} ({part_of_speech})"
+		onreject={reason => reject({ change: change_to_reject!, reason })}
+		onclose={() => change_to_reject = undefined}
+	/>
+{/if}

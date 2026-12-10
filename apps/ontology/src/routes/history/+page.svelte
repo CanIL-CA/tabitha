@@ -70,6 +70,11 @@
 								<span>Pending</span>
 								<span class="text-xs opacity-75 font-mono">{format_datetime({ date: change.approved_by.date, ...data })}</span>
 							</div>
+						{:else if change.rejected_by}
+							<div class="flex flex-col gap-0.5">
+								<span>Rejected</span>
+								<span class="text-xs opacity-75 font-mono">{format_datetime({ date: change.rejected_by.date, ...data })}</span>
+							</div>
 						{:else if change.suggested_by}
 							<div class="flex flex-col gap-0.5">
 								<span>Suggested</span>
