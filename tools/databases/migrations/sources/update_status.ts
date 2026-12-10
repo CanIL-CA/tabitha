@@ -9,6 +9,7 @@ import { bun_sqlite_runner, collecting_sql_runner, render_sql_file } from './sql
 import { execute_file, to_d1_importable } from '../ontology/live'
 import { BUCKET, PUBLIC_BASE_URL } from '../r2_sync'
 import { create_logger } from '../log'
+import { run_sqlite3_for_d1 } from '../sqlite_for_d1'
 
 const log = create_logger('Status update')
 
@@ -56,11 +57,7 @@ async function update_status(d1_database_name: string): Promise<void> {
 	rmSync(sql_file)
 
 	log.step(`Writing ${snapshot_name}...`)
-	const sqlite_version = await $`sqlite3 --version`.text()
-	const snapshot = to_d1_importable(await $`sqlite3 ${escape_off_args(sqlite_version)} ${raw_path} .dump`.text())
-	if (snapshot.includes('unistr(')) {
-		throw new Error(`The dump of ${raw_name} holds unistr() calls, which D1 rejects (sqlite3 ${sqlite_version.split(' ')[0]}). Nothing was uploaded to R2.`)
-	}
+	const snapshot = to_d1_importable(await run_sqlite3_for_d1([raw_path, '.dump']))
 	await Bun.write(snapshot_path, snapshot)
 
 	if (in_r2) {
@@ -73,17 +70,6 @@ async function update_status(d1_database_name: string): Promise<void> {
 	}
 
 	log.summary()
-}
-
-/**
- * sqlite3 3.50 and later write control characters in a dump as unistr() calls, which D1 rejects,
- * unless told `--escape off`. Older versions, such as the one on GitHub's Ubuntu runners, don't
- * know that option and never write unistr().
- */
-export function escape_off_args(sqlite_version: string): string[] {
-	const [major, minor] = sqlite_version.split('.').map(Number)
-	const supports_escape = major > 3 || major === 3 && minor >= 50
-	return supports_escape ? ['--escape', 'off'] : []
 }
 
 async function download_raw({ raw_name, raw_path }: { raw_name: string, raw_path: string }): Promise<void> {

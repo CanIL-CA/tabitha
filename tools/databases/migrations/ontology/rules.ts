@@ -1,9 +1,9 @@
-import { $ } from 'bun'
 import Database from 'bun:sqlite'
 import { existsSync } from 'fs'
 import { extname, join } from 'path'
 import { intake } from '../intake'
 import { create_logger } from '../log'
+import { run_sqlite3_for_d1 } from '../sqlite_for_d1'
 import { execute_file, parse_target, query_remote, read_ontology_database_name, type OntologyTarget } from './live'
 
 const log = create_logger('Ontology rules')
@@ -132,9 +132,8 @@ export async function import_rules({ target, ontology_path }: {
 	if (problem) throw new Error(`${problem} Nothing was written to ${database_name}.`)
 
 	// Naming the columns in each INSERT keeps the import right whatever order TBTA's table has them in.
-	// Every rule's text has line breaks, which sqlite3 would otherwise write with unistr(), a function
-	// D1 refuses ("not authorized to use function: unistr").
-	const inserts = await $`sqlite3 --escape off ${ontology_path} -cmd ${'.headers on'} -cmd ${`.mode insert ${RULES_TABLE}`} ${`SELECT * FROM ${RULES_TABLE} ORDER BY ID`}`.text()
+	// Every rule's text has line breaks, which newer sqlite3 would otherwise write with unistr().
+	const inserts = await run_sqlite3_for_d1([ontology_path, '-cmd', '.headers on', '-cmd', `.mode insert ${RULES_TABLE}`, `SELECT * FROM ${RULES_TABLE} ORDER BY ID`])
 	const sql_file = `raw/.ontology-rules-${target}.sql`
 	await Bun.write(sql_file, rules_import_sql({ inserts, rules_version: delivered.rules_version }))
 

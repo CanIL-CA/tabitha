@@ -1,8 +1,8 @@
-import { $ } from 'bun'
 import Database from 'bun:sqlite'
 import { load_examples, UPDATE_OCCURRENCES_SQL } from './exhaustive_examples/load'
 import { execute_file, export_to_sqlite, parse_target, read_ontology_database_name, to_d1_importable, type OntologyTarget } from './live'
 import { create_logger } from '../log'
+import { run_sqlite3_for_d1 } from '../sqlite_for_d1'
 
 const log = create_logger('Ontology examples')
 
@@ -63,7 +63,7 @@ export async function rebuild_examples({ target, sources_files, sources_complex_
 	db_ontology.run('ALTER TABLE Exhaustive_Examples RENAME TO Exhaustive_Examples_next')
 	db_ontology.close(true)
 
-	const dump = await $`sqlite3 --escape off ${sqlite_path} ${'.dump Exhaustive_Examples_next'}`.text()
+	const dump = await run_sqlite3_for_d1([sqlite_path, '.dump Exhaustive_Examples_next'])
 	const swap_file = `${work_path}.swap.sql`
 	await Bun.write(swap_file, SWAP_SQL)
 

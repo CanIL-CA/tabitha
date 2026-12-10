@@ -11,6 +11,7 @@ import { read_ontology_database_name, to_d1_importable } from './ontology/live'
 import { import_rules, is_newer_rules_version, read_delivered_rules, read_live_rules, rules_version_label } from './ontology/rules'
 import { old_inputs_message, plan_migration, type TaskFamily, type TaskId } from './plan'
 import { resolve_dated_file } from './resolve_dated_file'
+import { run_sqlite3_for_d1 } from './sqlite_for_d1'
 import { choose_run, find_taken_runs, find_unfinished_runs } from './run'
 import { download_ontology_backup, read_ontology_version } from './live_ontology_backup'
 import { kanboard_config } from './sources/kanboard_status'
@@ -151,7 +152,7 @@ try {
 			log.step(`Skipping ${task.id} dump (already completed for this run).`)
 		} else {
 			log.step(`Creating dump of ${task.id} database...`)
-			const raw_dump = await $`sqlite3 --escape off ${task.output_file} .dump`.text()
+			const raw_dump = await run_sqlite3_for_d1([task.output_file, '.dump'])
 			await Bun.write(dump_file, to_d1_importable(raw_dump))
 			await mark_done({ run, step: dumped_step, completed_steps })
 		}

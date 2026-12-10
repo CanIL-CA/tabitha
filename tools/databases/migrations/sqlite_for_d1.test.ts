@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { escape_off_args } from './update_status'
+import { escape_off_args } from './sqlite_for_d1'
 
 describe('escape_off_args', () => {
 	it("leaves the option out for a sqlite3 older than 3.50, which doesn't know it", () => {
