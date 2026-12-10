@@ -23,7 +23,6 @@ This package contains the TBTA-to-TaBiThA ETL migration engine, reference datase
 - **`data/`**: Linguistic data assets feeding the migration pipelines:
   - `data/ideal_texts/`: Reference translation documents (`.docx`, `.SFM`) for target languages (Indonesian, Swahili, etc.).
   - `data/inflections/`: Inflection transformation scripts, source rules, and generated CSV tables.
-  - `data/status/`: Historical and current verse translation status CSVs.
 
 `raw/` and `snapshots/` are gitignored -- their actual file contents live in the `db-migration-data` Cloudflare R2 bucket, not in git (see "R2-Backed File Storage" below). `manifest.json` (which *is* committed) tracks which dated files currently exist.
 
@@ -73,7 +72,7 @@ bun run migrate "<path_to_tbta_dbs_dir_or_zip>" YYYY-MM-DD
 
 The orchestrator only reprocesses what actually changed: staging skips restaging any individually-delivered source (Swahili, Sample, etc.) that's byte-identical to the last run, and each output (Sources, Targets) is either skipped entirely, incrementally rebuilt from the changed inputs on top of the prior output, or fully rebuilt, depending on what changed. A delivery doesn't need every database: one holding only target-language databases (e.g. `Indonesian.sqlite`) rebuilds just those projects' Targets. The delivery is copied into a temp working directory and never modified. Files may carry plain TBTA names (`English.sqlite`) or dated ones (`English_2026-11-19.tbta.sqlite`). `tbta-utils` comes from the TBTA release pinned in `migrations/tbta_utils.ts` (downloaded from `CanIL-CA/tbta-public` on first use, checksum-verified, cached in `.cache/tbta`), and a run stops when a newer TBTA release is out, so the pin gets bumped and its subcommands rechecked in a reviewed change. It runs in its own subfolder of the working directory, on copies: it needs `Sample.sqlite` and `Bible.sqlite` beside `English.sqlite`, so the latest staged `raw/` copy fills in for any the delivery left out. A delivery doesn't need an `Ontology.sqlite`, either: the orchestrator downloads the live Ontology backup whose version matches `English.sqlite`'s `OntologyVersion` (`db-backups.tabitha.bible/Ontology_<version>.tabitha.sqlite`), since `tbta_utils` silently produces garbage against any other version. The Ontology is never staged or deployed, because the live Ontology D1 is the source of truth ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)). If a run fails, the working directory is kept and its path printed, so `TBTA.log` can be read.
 
-Before the long steps, the run checks two things. If a database is about to be rebuilt with no new export in the delivery (after a schema change, say), it lists the earlier exports it would use and asks before going on, so a newer export that never made it into the delivery isn't silently skipped. And each run's outputs are named for it, never reused: a second run on a date that already has one in D1, `manifest.json`, `raw/` or `snapshots/` is named `<date>-2` (then `-3`, and so on), so it writes `Targets_Tagalog_2026-12-04-2.tabitha.sqlite` and deploys D1 `Targets_Tagalog_2026-12-04-2`. Verse status still matches by calendar date. Code that reads these names parses them with `parse_dated_name` and sorts them with `sort_by_run` (`@tabitha/domain/patterns`), since an alphabetical sort puts `2026-12-04-2` before `2026-12-04`. Listing D1 for that check also catches a missing Cloudflare token before any work is done.
+Before the long steps, the run checks two things. If a database is about to be rebuilt with no new export in the delivery (after a schema change, say), it lists the earlier exports it would use and asks before going on, so a newer export that never made it into the delivery isn't silently skipped. And each run's outputs are named for it, never reused: a second run on a date that already has one in D1, `manifest.json`, `raw/` or `snapshots/` is named `<date>-2` (then `-3`, and so on), so it writes `Targets_Tagalog_2026-12-04-2.tabitha.sqlite` and deploys D1 `Targets_Tagalog_2026-12-04-2`. Code that reads these names parses them with `parse_dated_name` and sorts them with `sort_by_run` (`@tabitha/domain/patterns`), since an alphabetical sort puts `2026-12-04-2` before `2026-12-04`. Listing D1 for that check also catches a missing Cloudflare token before any work is done, and a run that rebuilds `Sources_Bible` stops early when `KANBOARD_TOKEN` isn't set.
 
 Each rebuilt output that passes validation is then deployed: the orchestrator creates a new D1 database named for the run (e.g. `Sources_Bible_2026-09-29`), loads its snapshot, and repoints the owning app's `wrangler.jsonc` binding (top-level and `previews`) at it. A new Sources or Targets database also gets D1 read replication turned on, since a new database starts with it off (`READ_REPLICATED_FAMILIES` in `migrations/deploy.ts`). Production keeps reading the old database until that `wrangler.jsonc` change is merged and deployed. This needs `wrangler login` (or `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`) with D1 write access. Afterwards, run `bun run r2:push` and commit the updated `manifest.json` alongside the `wrangler.jsonc` change.
 
@@ -111,7 +110,7 @@ A text's database has no `Features` table: Sources reads the feature definitions
 
 The tables are `STRICT`, with chapter and verse as `INTEGER` and a `UNIQUE` reference, so a TBTA export with two rows for one reference fails the build, naming it. `migrations/sources/schema.ts` holds the schema and `SOURCES_SCHEMA_VERSION`, which a build seeds into the output's `Version` table (`version TEXT`, one semver row with the Ontology's meaning: MAJOR.MINOR is the schema, PATCH is the content; it survives the SQL dump into D1). Targets project databases do the same with `TARGETS_SCHEMA_VERSION` in `migrations/targets/schema.ts`. Bump it with any schema change (MINOR for an additive one, MAJOR for a breaking one): copying a prior output forward keeps its tables as they were, so the plan fully rebuilds every output whose MAJOR.MINOR differs, or whose version is missing, whether or not its export changed. A rebuild starts the content at PATCH 0; PATCH alone never triggers one. Builds end in `journal_mode = DELETE` so the plan can open outputs read-only.
 
-Verse status (`data/status/`) covers only the Bible, so only `Sources_Bible` gets it. The other texts get an empty `ChapterStatus` table, which the app's status lookups still read. A run fails validation when a text's `Sources` table comes out empty.
+Verse status covers only the Bible, so only `Sources_Bible` gets it, read from Kanboard as the run builds it (see "Verse Status" below). The other texts get an empty `ChapterStatus` table, which the app's status lookups still read. A run fails validation when a text's `Sources` table comes out empty.
 
 To add a source text: add it to `SOURCE_TEXTS`, add its `DB_Sources_<text>` binding to `apps/sources/wrangler.jsonc` (top level and `previews`, with a placeholder `database_name` and `database_id`), and stage its TBTA export. The next migration run builds it, creates its D1 database and repoints the binding.
 
@@ -168,15 +167,17 @@ bun run refresh:preview
 
 The Auth database isn't part of this pipeline. Its whole schema (permission tables and Better Auth's tables) is owned by D1 migrations in `packages/auth/migrations/`, which `db:load` applies to an empty local database ([ADR 0021](../../docs/decisions/0021-better-auth-sessions-in-d1.md)).
 
-#### Status Update (Live D1)
+#### Verse Status
 
-Applies the latest verse-status CSVs (see `data/status/README.md` for how to export them) directly
-to a live Sources D1 database, independent of any migration run:
+The encoding team tracks each Bible passage as a card on the [Kanboard](https://kanboard.canil.ca) board "Bible Master Encoding": the card's title names the passage (`Romans 1:1-16`) and its column is its stage. `migrations/sources/kanboard_status.ts` reads every card, open and closed, and maps each column to one of the five statuses the Sources app shows (`STATUS_BY_COLUMN`). A card in a column with no mapping stops the run, so a new or renamed column gets a status before anything is written. Cards whose title isn't a Bible passage (test cards) are skipped, and two cards with the same title are reported. A verse or chapter with no card is Not Started, including one whose card was deleted or retitled.
+
+It reads Kanboard as the viewer-only user `tabitha-status` (`tools/databases/.env`). Put that user's API token in `tools/databases/.env.local` as `KANBOARD_TOKEN`.
+
+The `Verse Status` GitHub workflow runs this every day, and it can also be run by hand:
 
 ```bash
 cd tools/databases
-bun run migrate:status <d1_database_name> [csv_dir] [YYYY-MM-DD]
+bun run migrate:status [d1_database_name]
 ```
 
-`csv_dir` defaults to `data/status/`, and the date defaults to today -- both fall back to the latest
-available file if an exact match isn't found.
+With no name it updates the database production binds (`DB_Sources_Bible` in `apps/sources/wrangler.jsonc`). It downloads that database's raw file from R2 and applies the statuses to it. When nothing changed it stops there. Otherwise it applies the same statements to D1, rebuilds the snapshot, and replaces both files in R2 under the same keys, because TBTA reads them and they have to match D1. A database that isn't in R2 yet (a migration run before `r2:push`) is updated in D1 and in `raw/` and `snapshots/` only. It needs the `sqlite3` CLI, and Cloudflare access with D1 and R2 write.

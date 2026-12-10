@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import { approve_how_to_change, count_how_to_changes_awaiting_approval, get_how_to_changes, get_pending_how_to_changes_for_entry, reject_how_to_change, submit_how_to_create, submit_how_to_delete, submit_how_to_update } from './how_to'
 import { get_public_simplification_hints, get_simplification_hints } from '../ontology'
-import type { HowToFields, OntologyUser } from '#lib/types.js'
+import type { OntologyUser } from '@tabitha/auth'
+import type { HowToFields } from '#lib/types.js'
 
 // Complex_Terms as the live database had it before migration 0006, with entries from the how-to sheet,
 // beside the one concept among them that's in the Ontology

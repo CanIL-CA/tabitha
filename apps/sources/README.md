@@ -42,7 +42,7 @@ In every request and response, `id_secondary` and `id_tertiary` (chapter and ver
   - `status` is workflow status (`Not Started`, `Initial Analysis in Progress`, `Initial Analysis Complete`, `Final Review in Progress`, `Ready to Translate`), from the team's own tracking. It is **not** a reliable indicator of whether a verse has a semantic encoding — use `/lookup/encoded` for that.
 - `POST /lookup/encoded` — Batch lookup for whether each verse actually holds a semantic encoding. Same request shape as `/lookup/status`.
   - **Returns:** one result per reference, in the order they were sent — `[{ reference, has_encoding }]`.
-  - This is a separate endpoint from `/lookup/status`, not an extra field on it, because the two are populated by independent migrations that never consult each other: `semantic_encoding` comes from the TBTA export, `status` from a separate verse-status CSV tracking the team's own workflow phases. A verse's status is not a stand-in for whether its encoding exists.
+  - This is a separate endpoint from `/lookup/status`, not an extra field on it, because the two are populated by independent migrations that never consult each other: `semantic_encoding` comes from the TBTA export, `status` from the encoding team's Kanboard board, which tracks their own workflow phases. A verse's status is not a stand-in for whether its encoding exists.
 
 ---
 

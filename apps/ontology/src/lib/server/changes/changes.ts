@@ -12,11 +12,9 @@ import type {
 	OntologyChangeDataFields,
 	ConceptCreateData, ConceptUpdateData,
 	ApplyPendingResult,
-	UserPermissions,
-	OntologyUser,
 	WorkflowInfo,
 } from '#lib/types.js'
-import { get_user_names } from '../auth'
+import { get_user_names, type OntologyPermissions, type OntologyUser } from '@tabitha/auth'
 
 // Each change with who suggested, approved or rejected it, the suggester's comment, the reason for a rejection, and when
 // it was applied, taken from its events.
@@ -182,7 +180,7 @@ function record_change_statements({ db, stem, sense, part_of_speech, change_data
 
 type CanApproveChangeOptions = {
 	readonly change: OntologyChange
-	readonly permissions: Pick<UserPermissions, 'can_add' | 'can_update'>
+	readonly permissions: Pick<OntologyPermissions, 'can_add' | 'can_update'>
 }
 
 // Whoever can approve a suggestion can also reject it instead

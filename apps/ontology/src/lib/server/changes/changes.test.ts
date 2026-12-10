@@ -2,8 +2,9 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
+import type { OntologyUser } from '@tabitha/auth'
 import { get_concept_for_update } from './concepts'
-import type { OntologyChange, ConceptCreateData, OntologyUser } from '#lib/types.js'
+import type { OntologyChange, ConceptCreateData } from '#lib/types.js'
 import {
 	apply_change_directly,
 	apply_pending_changes,

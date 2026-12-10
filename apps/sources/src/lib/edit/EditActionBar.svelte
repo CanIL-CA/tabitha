@@ -2,6 +2,7 @@
 	import Icon from '@iconify/svelte'
 	import { Header, Settings } from '#lib/index.js'
 	import Navigation from '#lib/Navigation.svelte'
+	import SaveButton from './SaveButton.svelte'
 	import EncodedTextButton from '#lib/edit/EncodedTextButton.svelte'
 	import { get_edit_history } from '#lib/edit/history.svelte.js'
 	import { get_selected_entity } from '#lib/data/selected_entity.svelte.js'
@@ -54,19 +55,7 @@
 		selected_entity.select_ids({ ids: action?.ids ?? [] })
 	}
 
-	function validate() {
-		validation.show()
-	}
-
-	function save() {
-		validation.show()
-		if (validation.errors.length) return
-
-		// TODO
-	}
-
 	const KEYBOARD_SHORTCUTS: Record<string, () => void> = {
-		's': save,
 		'z': undo,
 		'shift+z': redo,
 		'y': redo,
@@ -109,26 +98,7 @@
 				</button>
 			{/if}
 
-			<div data-tip="coming soon" class="tooltip">
-				<button
-					onclick={save}
-					disabled
-					title="Save (Ctrl+S)"
-					class="btn btn-sm btn-primary min-w-30"
-				>
-					Save
-					<Icon icon="mdi:content-save-outline" class="h-5 w-5" />
-				</button>
-			</div>
-
-			<button
-				onclick={validate}
-				title="Validate"
-				class="btn btn-sm btn-accent min-w-30"
-			>
-				Validate
-				<Icon icon="mdi:clipboard-check-outline" class="h-5 w-5" />
-			</button>
+			<SaveButton reference={nav_data.current} {phase1} {validation} />
 
 			<div class="join">
 				<button

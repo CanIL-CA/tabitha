@@ -59,18 +59,18 @@
 		// "Sources_<text>_<date>" database and repoints its binding here and under "previews".
 		{
 			"binding": "DB_Sources_Bible",
-			"database_name": "Sources_Bible_2026-12-05-2",
-			"database_id": "1a9f6a1d-fcf4-4eb1-b701-dd426af0f5b4"
+			"database_name": "Sources_Bible_2026-12-10",
+			"database_id": "2c92f322-3d44-495c-ad8f-89d43f6d89ef"
 		},
 		{
 			"binding": "DB_Sources_GrammarIntroduction",
-			"database_name": "Sources_GrammarIntroduction_2026-12-05-2",
-			"database_id": "1dcc8a3f-1130-458f-9d97-6961e7c69853"
+			"database_name": "Sources_GrammarIntroduction_2026-12-10",
+			"database_id": "858fc9dc-f2dd-4f7c-9d3f-4ca11ccb78eb"
 		},
 		{
 			"binding": "DB_Sources_CommunityDevelopmentTexts",
-			"database_name": "Sources_CommunityDevelopmentTexts_2026-12-05-2",
-			"database_id": "5d346839-b01a-4adf-89ef-cc742dd9f361"
+			"database_name": "Sources_CommunityDevelopmentTexts_2026-12-10",
+			"database_id": "69bd9189-1bb5-4cbd-931a-6d6575626ed4"
 		},
 		{
 			"binding": "DB_Auth",
@@ -143,18 +143,18 @@
 		"d1_databases": [
 			{
 				"binding": "DB_Sources_Bible",
-				"database_name": "Sources_Bible_2026-12-05-2",
-				"database_id": "1a9f6a1d-fcf4-4eb1-b701-dd426af0f5b4"
+				"database_name": "Sources_Bible_2026-12-10",
+				"database_id": "2c92f322-3d44-495c-ad8f-89d43f6d89ef"
 			},
 			{
 				"binding": "DB_Sources_GrammarIntroduction",
-				"database_name": "Sources_GrammarIntroduction_2026-12-05-2",
-				"database_id": "1dcc8a3f-1130-458f-9d97-6961e7c69853"
+				"database_name": "Sources_GrammarIntroduction_2026-12-10",
+				"database_id": "858fc9dc-f2dd-4f7c-9d3f-4ca11ccb78eb"
 			},
 			{
 				"binding": "DB_Sources_CommunityDevelopmentTexts",
-				"database_name": "Sources_CommunityDevelopmentTexts_2026-12-05-2",
-				"database_id": "5d346839-b01a-4adf-89ef-cc742dd9f361"
+				"database_name": "Sources_CommunityDevelopmentTexts_2026-12-10",
+				"database_id": "69bd9189-1bb5-4cbd-931a-6d6575626ed4"
 			},
 			// Shared with production, as ontology's Previews do: a Preview sign-in writes its Better Auth
 			// user and session rows there.

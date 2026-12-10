@@ -1,24 +1,9 @@
-import { resolve_dated_file } from '../resolve_dated_file'
 import type { SqlRunner } from './sql_runner'
+import type { SourceStatus, VerseRange, VerseStatusRecord } from './kanboard_status'
 import { create_logger } from '../log'
 import { CREATE_CHAPTER_STATUS_TABLE } from './schema'
 
 const log = create_logger('Sources migration')
-
-type CommaSeparatedValues = string
-
-type VerseRange = {
-	type: string
-	id_primary: string
-	id_secondary: string
-	id_tertiary_start: number | null
-	id_tertiary_end: number | null
-}
-
-type VerseStatusRecord = {
-	range: VerseRange
-	status: SourceStatus
-}
 
 type StatusTally = {
 	not_started_count: number
@@ -29,131 +14,14 @@ type StatusTally = {
 	total_count: number
 }
 
-type InputStatus = 'Not Started' | 'STACK'
-	| 'Drafter [HE1]' | 'First Review' | 'Second Review' | 'Checker [HE2>EBT]'
-	| 'Zoho > ParaText' | 'Consultant' | 'Phase 1 Sign-off' | 'Holding' | 'Phase 2'
-	| 'Phase 3 (POLISHING)' | 'Polish 2nd Language' | 'Completed This Period' | 'Complete' | 'Previously Complete'
-
-type SourceStatus = 'Not Started' | 'Initial Analysis in Progress' | 'Initial Analysis Complete' | 'Final Review in Progress' | 'Ready to Translate'
-
-const status_mapping: Record<InputStatus, SourceStatus> = {
-	'Not Started': 'Not Started',
-	'STACK': 'Not Started',
-	'Drafter [HE1]': 'Initial Analysis in Progress',
-	'First Review': 'Initial Analysis in Progress',
-	'Second Review': 'Initial Analysis in Progress',
-	'Checker [HE2>EBT]': 'Initial Analysis in Progress',
-	'Zoho > ParaText': 'Initial Analysis in Progress',
-	'Consultant': 'Initial Analysis in Progress',
-	'Phase 1 Sign-off': 'Initial Analysis Complete',
-	'Holding': 'Initial Analysis Complete',
-	'Phase 2': 'Initial Analysis Complete',
-	'Completed This Period': 'Initial Analysis Complete',
-	'Phase 3 (POLISHING)': 'Final Review in Progress',
-	'Polish 2nd Language': 'Final Review in Progress',
-	'Complete': 'Ready to Translate',
-	'Previously Complete': 'Ready to Translate',
-}
-
-export async function migrate_source_status({ runner, csv_dir, date }: {
+export async function migrate_source_status({ runner, verse_statuses }: {
 	runner: SqlRunner
-	csv_dir: string
-	date: string
+	verse_statuses: VerseStatusRecord[]
 }): Promise<void> {
-	const verse_statuses = await extract({ csv_dir, date })
-
 	await update_verse_status({ verse_statuses, runner })
 
 	create_chapter_status_table(runner)
 	await populate_chapter_status_table({ runner, verse_statuses })
-}
-
-/**
- * Parses a Bible verse reference string into a VerseRange object.
- * Examples of accepted formats:
- *   "John 3"
- *   "Genesis 1:1-10"
- *   "Jude 1-8"
- */
-function parse_verse_range(input: string): VerseRange {
-	const regex = /^([\dA-Za-z\s]+?)\s*(\d*):?\s*(?:(\d+)-(\d+))?$/
-	const match = input.trim().match(regex)
-
-	if (!match) {
-		return {
-			type: 'Bible',
-			id_primary: input,
-			id_secondary: '',
-			id_tertiary_start: null,
-			id_tertiary_end: null,
-		}
-	}
-
-	const [, id_primary, id_secondary, id_tertiary_start, id_tertiary_end] = match
-
-	return {
-		type: 'Bible',
-		id_primary: id_primary.trim() === 'Psalm' ? 'Psalms' : id_primary.trim(),	// our Source uses 'Psalms' but the status data uses 'Psalm'
-		id_secondary: id_secondary || '1',		// books like Jude only have one chapter, so default to "1" if no chapter is specified
-		id_tertiary_start: id_tertiary_start ? parseInt(id_tertiary_start) : null,
-		id_tertiary_end: id_tertiary_end ? parseInt(id_tertiary_end) : null,
-	}
-}
-
-async function extract({ csv_dir, date }: {
-	csv_dir: string
-	date: string
-}): Promise<VerseStatusRecord[]> {
-	log.step('Getting verse statuses from the CSV files...')
-
-	async function get_latest_csv(prefix: string): Promise<string> {
-		// The CSVs are dated by calendar day, so a day's runs all read the same ones.
-		const path = await resolve_dated_file({ dir: csv_dir, prefix, run: date, ext: 'csv' })
-		if (!path) {
-			throw new Error(`Critical Error: No fallback CSV found for ${prefix} in ${csv_dir}.`)
-		}
-		return await Bun.file(path).text()
-	}
-
-	const csv_contents_by_file = await Promise.all([
-		get_latest_csv('OT_verse_status'),
-		get_latest_csv('NT_verse_status'),
-	])
-
-	const normalized_data = csv_contents_by_file.map(normalize).flat()
-
-	return normalized_data
-
-	/**
-	 * CSV format from Google Data Studio -- the leading ProjectStatusDate column has come and gone
-	 * across different export dates, so its presence is detected from the header rather than assumed:
-	 *
-	 * ProjectStatusDate,StatusDetail,ProjectName,VerseCount        StatusDetail,ProjectName,VerseCount
-	 * "May 1, 2026, 12:00:00 AM",Complete,Matthew 1:1-17,17        Complete,Matthew 1:1-17,17
-	 * "May 1, 2026, 12:00:00 AM",Complete,Matthew 1:18-25,8        Complete,Matthew 1:18-25,8
-	 */
-	function normalize(csv_text: string): VerseStatusRecord[] {
-		const [header, ...rows] = csv_text.split(/\r?\n/)
-		const has_date_column = header.startsWith('ProjectStatusDate,')
-
-		return rows
-			.filter(line => line !== '')
-			.map(row => transform(row))
-
-		function transform(row: CommaSeparatedValues): VerseStatusRecord {
-			// "May 1, 2026, 12:00:00 AM",Complete,Matthew 1:1-17,17 => Complete,Matthew 1:1-17,17
-			const without_date = has_date_column ? row.slice(row.indexOf('",') + 2) : row
-			const [csv_status, verse_range] = without_date.split(',')
-			const range = parse_verse_range(verse_range ?? '')
-
-			if (!(csv_status in status_mapping)) {
-				log.warn(`Unrecognized status "${csv_status}" for "${verse_range}" -- defaulting to "Not Started". This usually means the CSV export format changed.`)
-			}
-			const status = status_mapping[csv_status as InputStatus] ?? 'Not Started'
-
-			return { range, status }
-		}
-	}
 }
 
 async function update_verse_status({ verse_statuses, runner }: {
@@ -161,6 +29,13 @@ async function update_verse_status({ verse_statuses, runner }: {
 	runner: SqlRunner
 }): Promise<void> {
 	log.step('Loading verse statuses into Sources table...')
+
+	// Cards cover only the passages someone has started, so every other verse is Not Started.
+	// Resetting first also clears a status whose card was deleted or retitled.
+	runner.run(`
+		UPDATE Sources
+		SET status = 'Not Started'
+	`)
 
 	for (const [index, { range, status }] of verse_statuses.entries()) {
 		const { type, id_primary, id_secondary, id_tertiary_start, id_tertiary_end } = range
@@ -231,6 +106,21 @@ async function populate_chapter_status_table({ runner, verse_statuses }: {
 	}
 
 	log.finish_progress()
+
+	// A chapter nobody has a card for yet still needs its row: a book's status combines only the
+	// rows it has, so a missing chapter would let a half-done book read as Ready to Translate.
+	runner.run(`
+		INSERT INTO ChapterStatus
+		SELECT DISTINCT type, id_primary, id_secondary, 'Not Started'
+		FROM Sources
+		WHERE NOT EXISTS (
+			SELECT 1
+			FROM ChapterStatus
+			WHERE ChapterStatus.type = Sources.type
+				AND ChapterStatus.id_primary = Sources.id_primary
+				AND ChapterStatus.id_secondary = Sources.id_secondary
+		)
+	`)
 
 	function tally_status({ tally, status }: {
 		tally: StatusTally

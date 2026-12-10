@@ -1,4 +1,4 @@
-import type { SourcesUser } from '#lib/types.js'
+import type { SourcesUser } from '@tabitha/auth'
 import type { LayoutServerLoadEvent } from './$types'
 
 type LayoutData = {
