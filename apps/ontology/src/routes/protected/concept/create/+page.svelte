@@ -259,13 +259,13 @@
 			</section>
 
 			{#if show_how_to}
-				<fieldset class="fieldset gap-4">
+				<fieldset aria-describedby="how-to-hint" class="fieldset gap-4 border border-base-300 rounded-box p-4">
 					<legend class="fieldset-legend font-semibold">How-to entry</legend>
-					<p id="how-to-hint" class="label text-xs text-accent">optional - saved with the concept. Use simple terms in Phase 1, i.e., use pairings or explication for complex terms.</p>
+					<p id="how-to-hint" class="label text-xs text-accent">optional</p>
 
 					<fieldset class="fieldset">
 						<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.structure}</legend>
-						<input name="how_to_structure" bind:value={how_to.structure} aria-describedby="how-to-hint" class="input input-bordered w-full" />
+						<input name="how_to_structure" bind:value={how_to.structure} class="input input-bordered w-full" />
 					</fieldset>
 
 					<fieldset class="fieldset">
