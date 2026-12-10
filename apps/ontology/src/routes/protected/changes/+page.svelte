@@ -206,7 +206,6 @@
 					<th class="min-w-48">Suggested</th>
 					<th class="min-w-48">Reviewed</th>
 					<th>Applied</th>
-					<th>Version</th>
 					<th></th>
 				</tr>
 			</thead>
@@ -272,13 +271,15 @@
 								Unsynced
 							</span>
 						{:else if change.applied_date}
-							<span class="whitespace-nowrap">{format_datetime({ date: change.applied_date, ...data })}</span>
+							<div class="flex flex-col gap-0.5">
+								<span class="whitespace-nowrap">{format_datetime({ date: change.applied_date, ...data })}</span>
+								<span class="text-xs opacity-75 font-mono">{change.version}</span>
+							</div>
+						{:else if change.version === 'Failed'}
+							<span class="text-error">Failed</span>
 						{:else if change.approved_by}
 							Pending
 						{/if}
-					</td>
-					<td>
-						{change.version || ''}
 					</td>
 					<td>
 						<div class="flex gap-1">
