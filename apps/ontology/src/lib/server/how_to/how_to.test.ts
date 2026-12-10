@@ -26,6 +26,13 @@ const FELLOWSHIP_ID = 3
 
 const MIGRATION_0006 = readFileSync(new URL('../../../../migrations/ontology/0006_how_to_editing.sql', import.meta.url), 'utf8')
 
+// Changes isn't part of the how-to code, but migrations 0007 and 0008 move its workflow to events too
+const CHANGE_EVENT_MIGRATIONS = [
+	'CREATE TABLE Changes (id INTEGER PRIMARY KEY, concept_stem TEXT, concept_sense TEXT, concept_part_of_speech TEXT, action TEXT, data TEXT, suggested_by_id INTEGER, suggested_date TEXT, approved_by_id INTEGER, approved_date TEXT, applied_date TEXT, version TEXT)',
+	...['0007_change_events.sql', '0008_drop_change_workflow_columns.sql']
+		.map(file => readFileSync(new URL(`../../../../migrations/ontology/${file}`, import.meta.url), 'utf8')),
+]
+
 const REVIEWER: OntologyUser = { id: 7, email: 'reviewer@example.com', name: 'Reviewer', permissions: { has_protected_access: true, can_add: true, can_update: true } }
 const MEMBER: OntologyUser = { id: 8, email: 'member@example.com', name: 'Member', permissions: { has_protected_access: true, can_add: false, can_update: false } }
 
@@ -50,13 +57,14 @@ const FELLOWSHIP: HowToFields = {
 }
 
 /**
- * An in-memory SQLite database with migration 0006 applied, wrapped in the slice of D1's session API
+ * An in-memory SQLite database with migrations 0006 to 0008 applied, wrapped in the slice of D1's session API
  * the how-to code uses. Like D1, a batch runs as one transaction on one connection.
  */
-function create_test_db(): { db: D1DatabaseSession, query: <T>(sql: string) => T[] } {
+function create_test_db({ later_migrations = CHANGE_EVENT_MIGRATIONS }: { later_migrations?: string[] } = {}): { db: D1DatabaseSession, query: <T>(sql: string) => T[] } {
 	const sqlite = new DatabaseSync(':memory:')
 	sqlite.exec(SCHEMA_BEFORE_0006)
 	sqlite.exec(MIGRATION_0006)
+	for (const migration of later_migrations) sqlite.exec(migration)
 
 	function statement({ sql, params = [] }: { sql: string, params?: SQLInputValue[] }) {
 		return {
@@ -110,10 +118,39 @@ describe('migration 0006', () => {
 	})
 
 	it('keeps the case-insensitive stem index and bumps the minor version', () => {
-		const { query } = create_test_db()
+		const { query } = create_test_db({ later_migrations: [] })
 
 		expect(query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'Complex_Terms'")).toEqual([{ name: 'idx_complex_terms_stem' }])
 		expect(query('SELECT version FROM Version')).toEqual([{ version: '4.4.0' }])
+	})
+})
+
+describe('migrations 0007 and 0008', () => {
+	it("turn each how-to change's workflow columns into events and a status, and drop the columns", () => {
+		const sqlite = new DatabaseSync(':memory:')
+		sqlite.exec(SCHEMA_BEFORE_0006)
+		sqlite.exec(MIGRATION_0006)
+		sqlite.exec(`INSERT INTO How_To_Changes (id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date) VALUES
+			(1, 'covenant', '', 'Noun', '', 'create', '{}', 8, '2026-12-01T00:00:00.000Z', NULL, NULL),
+			(2, 'fellowship', '', 'Noun', '', 'update', '{}', 8, '2026-12-01T01:00:00.000Z', 7, '2026-12-02T00:00:00.000Z'),
+			(3, 'altar', 'A', 'Noun', '', 'update', '{}', NULL, NULL, 7, '2026-12-03T00:00:00.000Z')`)
+
+		for (const migration of CHANGE_EVENT_MIGRATIONS) sqlite.exec(migration)
+
+		expect(sqlite.prepare('SELECT change_id, event, user_id, date FROM How_To_Change_Events ORDER BY id').all()).toEqual([
+			{ change_id: 1, event: 'suggested', user_id: 8, date: '2026-12-01T00:00:00.000Z' },
+			{ change_id: 2, event: 'suggested', user_id: 8, date: '2026-12-01T01:00:00.000Z' },
+			{ change_id: 2, event: 'approved', user_id: 7, date: '2026-12-02T00:00:00.000Z' },
+			{ change_id: 3, event: 'approved', user_id: 7, date: '2026-12-03T00:00:00.000Z' },
+		])
+		expect(sqlite.prepare('SELECT id, status FROM How_To_Changes ORDER BY id').all()).toEqual([
+			{ id: 1, status: 'suggested' },
+			{ id: 2, status: 'approved' },
+			{ id: 3, status: 'approved' },
+		])
+		expect(sqlite.prepare('PRAGMA table_info(How_To_Changes)').all().map(column => (column as { name: string }).name)).toEqual([
+			'id', 'how_to_id', 'stem', 'sense', 'part_of_speech', 'structure', 'action', 'data', 'status',
+		])
 	})
 })
 
@@ -140,6 +177,19 @@ describe('adding an entry', () => {
 		expect(query("SELECT id FROM Complex_Terms WHERE stem = 'covenant'")).toEqual([{ id: approved.how_to_id }])
 		expect(approved.approved_by).toMatchObject({ id: REVIEWER.id })
 		expect(await count_how_to_changes_awaiting_approval({ db, can_update: true })).toBe(0)
+	})
+
+	it("records the member's suggestion and the reviewer's approval as events", async () => {
+		const { db, query } = create_test_db()
+		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT })
+
+		await approve_how_to_change({ db, user: REVIEWER, id: (await only_pending_change(db)).id })
+
+		expect(query('SELECT event, user_id FROM How_To_Change_Events ORDER BY id')).toEqual([
+			{ event: 'suggested', user_id: MEMBER.id },
+			{ event: 'approved', user_id: REVIEWER.id },
+		])
+		expect(query('SELECT status FROM How_To_Changes')).toEqual([{ status: 'approved' }])
 	})
 
 	it("accepts a new entry for a concept's term", async () => {

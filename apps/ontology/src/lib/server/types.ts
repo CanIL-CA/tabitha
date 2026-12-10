@@ -3,6 +3,7 @@ import type { PartOfSpeech } from '@tabitha/types'
 
 export type Permission = 'PROTECTED_ACCESS' | 'ADD_CONCEPT' | 'UPDATE_CONCEPT' | 'DELETE_CONCEPT'
 
+// A change as changes.ts reads it: the who and when come from its Change_Events
 export type DbOntologyChange = {
 	id: number
 	concept_stem: string

@@ -20,6 +20,18 @@ type DbHowToChange = {
 	approved_date: string | null
 }
 
+// Each how-to change with who suggested and approved it, taken from its events.
+// The columns are listed, not How_To_Changes.*, so the query reads the same before and after the old workflow columns are dropped.
+const HOW_TO_CHANGE_ROWS = `
+	SELECT
+		How_To_Changes.id, how_to_id, stem, sense, part_of_speech, structure, action, data, status,
+		suggested.user_id AS suggested_by_id, suggested.date AS suggested_date,
+		approved.user_id AS approved_by_id, approved.date AS approved_date
+	FROM How_To_Changes
+	LEFT JOIN How_To_Change_Events AS suggested ON suggested.change_id = How_To_Changes.id AND suggested.event = 'suggested'
+	LEFT JOIN How_To_Change_Events AS approved ON approved.change_id = How_To_Changes.id AND approved.event = 'approved'
+`
+
 export async function get_how_to_entry({ db, id }: { db: D1DatabaseSession, id: number }): Promise<HowToHint | null> {
 	return db.prepare('SELECT * FROM Complex_Terms WHERE id = ?').bind(id).first<HowToHint>()
 }
@@ -27,7 +39,7 @@ export async function get_how_to_entry({ db, id }: { db: D1DatabaseSession, id: 
 export async function get_how_to_changes(db: D1DatabaseSession): Promise<HowToChange[]> {
 	const sql = `
 		SELECT *
-		FROM How_To_Changes
+		FROM (${HOW_TO_CHANGE_ROWS})
 		ORDER BY approved_date DESC NULLS FIRST, suggested_date DESC
 	`
 	const { results } = await db.prepare(sql).all<DbHowToChange>()
@@ -37,8 +49,8 @@ export async function get_how_to_changes(db: D1DatabaseSession): Promise<HowToCh
 export async function get_pending_how_to_changes_for_entry({ db, how_to_id }: { db: D1DatabaseSession, how_to_id: number }): Promise<HowToChange[]> {
 	const sql = `
 		SELECT *
-		FROM How_To_Changes
-		WHERE how_to_id = ? AND approved_date IS NULL
+		FROM (${HOW_TO_CHANGE_ROWS})
+		WHERE how_to_id = ? AND status = 'suggested'
 		ORDER BY suggested_date DESC
 	`
 	const { results } = await db.prepare(sql).bind(how_to_id).all<DbHowToChange>()
@@ -49,7 +61,7 @@ export async function get_pending_how_to_changes_for_entry({ db, how_to_id }: { 
 export async function count_how_to_changes_awaiting_approval({ db, can_update }: { db: D1DatabaseSession, can_update: boolean | undefined }): Promise<number | null> {
 	if (!can_update) return null
 
-	const sql = 'SELECT COUNT(*) AS count FROM How_To_Changes WHERE approved_date IS NULL'
+	const sql = "SELECT COUNT(*) AS count FROM How_To_Changes WHERE status = 'suggested'"
 	return await db.prepare(sql).first<number>('count') ?? 0
 }
 
@@ -111,9 +123,10 @@ export async function approve_how_to_change({ db, user, id }: ApproveOptions): P
 
 	// A create's entry is inserted just before, so its id is the last one inserted
 	const how_to_id = change.action === 'create' ? 'last_insert_rowid()' : 'how_to_id'
-	const approval = db.prepare(`UPDATE How_To_Changes SET approved_by_id = ?, approved_date = ?, how_to_id = ${how_to_id} WHERE id = ?`)
-		.bind(user.id!, new Date().toISOString(), id)
-	await db.batch([await apply_statement({ db, change }), approval])
+	const approval = db.prepare(`UPDATE How_To_Changes SET status = 'approved', how_to_id = ${how_to_id} WHERE id = ?`).bind(id)
+	const record_approval = db.prepare("INSERT INTO How_To_Change_Events (change_id, event, user_id, date) VALUES (?, 'approved', ?, ?)")
+		.bind(id, user.id!, new Date().toISOString())
+	await db.batch([await apply_statement({ db, change }), approval, record_approval])
 
 	return (await get_how_to_change({ db, id }))!
 }
@@ -141,55 +154,44 @@ type RecordChangeOptions = HowToSubmissionOptions & {
 
 async function record_change({ db, user, action, how_to_id, entry, data }: RecordChangeOptions): Promise<boolean> {
 	const is_suggestion = !user.permissions.can_update
-	const change_values = {
-		db,
-		entry,
-		action,
-		data,
-		date: new Date().toISOString(),
-		suggested_by_id: is_suggestion ? user.id! : null,
-		approved_by_id: is_suggestion ? null : user.id!,
-	}
+	const change_values = { db, entry, action, data, user_id: user.id!, date: new Date().toISOString() }
 
 	if (is_suggestion) {
-		await insert_change_statement({ ...change_values, how_to_id }).run()
+		await db.batch(insert_change_statements({ ...change_values, how_to_id, status: 'suggested' }))
 		return false
 	}
 
 	const apply = await apply_statement({ db, change: { how_to_id, action, data } })
 	// A create's entry is inserted just before its change, so its id is the last one inserted
-	const record = insert_change_statement({ ...change_values, how_to_id: action === 'create' ? 'last inserted' : how_to_id })
-	await db.batch([apply, record])
+	const record = insert_change_statements({ ...change_values, how_to_id: action === 'create' ? 'last inserted' : how_to_id, status: 'approved' })
+	await db.batch([apply, ...record])
 	return true
 }
 
 type InsertChangeOptions = Pick<RecordChangeOptions, 'db' | 'entry' | 'action' | 'data'> & {
 	readonly how_to_id: number | null | 'last inserted'
+	// a suggestion waits for approval; an approved change was applied in the same batch
+	readonly status: 'suggested' | 'approved'
+	readonly user_id: number
 	readonly date: string
-	readonly suggested_by_id: number | null
-	readonly approved_by_id: number | null
 }
 
-function insert_change_statement({ db, how_to_id, entry, action, data, date, suggested_by_id, approved_by_id }: InsertChangeOptions): D1PreparedStatement {
+// A new change and its first event: the event's change is the row inserted just before it
+function insert_change_statements({ db, how_to_id, entry, action, data, status, user_id, date }: InsertChangeOptions): D1PreparedStatement[] {
 	const how_to_id_sql = how_to_id === 'last inserted' ? 'last_insert_rowid()' : '?'
 	const how_to_id_values = how_to_id === 'last inserted' ? [] : [how_to_id]
-	const sql = `
-		INSERT INTO How_To_Changes (how_to_id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date)
-		VALUES (${how_to_id_sql}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	const insert_change = `
+		INSERT INTO How_To_Changes (how_to_id, stem, sense, part_of_speech, structure, action, data, status)
+		VALUES (${how_to_id_sql}, ?, ?, ?, ?, ?, ?, ?)
 	`
-	return db.prepare(sql).bind(
-		...how_to_id_values,
-		entry.stem,
-		entry.sense,
-		entry.part_of_speech,
-		entry.structure,
-		action,
-		JSON.stringify(data),
-		suggested_by_id,
-		suggested_by_id ? date : null,
-		approved_by_id,
-		approved_by_id ? date : null,
-	)
+	const insert_event = `
+		INSERT INTO How_To_Change_Events (change_id, event, user_id, date)
+		VALUES (last_insert_rowid(), ?, ?, ?)
+	`
+	return [
+		db.prepare(insert_change).bind(...how_to_id_values, entry.stem, entry.sense, entry.part_of_speech, entry.structure, action, JSON.stringify(data), status),
+		db.prepare(insert_event).bind(status, user_id, date),
+	]
 }
 
 // The statement that makes a change to Complex_Terms
@@ -237,7 +239,7 @@ async function get_existing_fields({ db, id }: { db: D1DatabaseSession, id: numb
 }
 
 async function get_how_to_change({ db, id }: { db: D1DatabaseSession, id: number }): Promise<HowToChange | null> {
-	const db_change = await db.prepare('SELECT * FROM How_To_Changes WHERE id = ?').bind(id).first<DbHowToChange>()
+	const db_change = await db.prepare(`SELECT * FROM (${HOW_TO_CHANGE_ROWS}) WHERE id = ?`).bind(id).first<DbHowToChange>()
 	return db_change ? transform(db_change) : null
 }
 
