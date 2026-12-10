@@ -101,7 +101,7 @@ type ChangeSubmission = {
 }
 
 // A blank comment or reason is stored as none
-function trim_note(note?: string): string | null {
+export function trim_note(note?: string): string | null {
 	return note?.trim() || null
 }
 

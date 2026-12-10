@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state'
 	import { goto } from '$app/navigation'
-	import { AFFECTED_FIELD_LABELS, STATUS_LABELS, parse_concept_key, to_change_filter_params, to_concept_key, type ChangeFilterValues } from '#lib/changes/change_filters.js'
+	import { AFFECTED_FIELD_LABELS, STATUS_LABELS, parse_concept_key, to_change_filter_params, to_concept_key, type ChangeFilterValues, type ChangeStatus } from '#lib/changes/change_filters.js'
 	import { parts_of_speech } from '#lib/lookups.js'
 	import type { OntologyChange } from '#lib/types.js'
 
@@ -9,10 +9,12 @@
 		changes: OntologyChange[]
 		filters: ChangeFilterValues
 		defaults: ChangeFilterValues
+		// the Status options offered
+		statuses: ChangeStatus[]
 		onchange: () => void
 	}
 
-	let { changes, filters = $bindable(), defaults, onchange }: Props = $props()
+	let { changes, filters = $bindable(), defaults, statuses, onchange }: Props = $props()
 
 	// Shallow routing: updates the address bar without rerunning the page's load
 	function handle_change() {
@@ -34,8 +36,8 @@
 
 			<select bind:value={filters.status} class="select text-base-content">
 				<option value="all">All</option>
-				{#each Object.entries(STATUS_LABELS) as [status, label]}
-					<option value={status}>{label}</option>
+				{#each statuses as status}
+					<option value={status}>{STATUS_LABELS[status]}</option>
 				{/each}
 			</select>
 		</fieldset>

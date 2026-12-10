@@ -8,7 +8,7 @@
 	import MoreLink from '#lib/changes/MoreLink.svelte'
 	import RejectDialog from '#lib/changes/RejectDialog.svelte'
 	import AddConceptButton from '#lib/AddConceptButton.svelte'
-	import { NO_CHANGE_FILTERS, filter_changes } from '#lib/changes/change_filters.js'
+	import { ALL_STATUSES, NO_CHANGE_FILTERS, filter_changes } from '#lib/changes/change_filters.js'
 	import { CHANGES_BATCH_SIZE, apply_pending_changes, approve_change, reject_change } from '#lib/changes/changes.js'
 	import { format_datetime, format_time } from '#lib/format.js'
 	import type { OntologyChange } from '#lib/types.js'
@@ -193,7 +193,7 @@
 	{/if}
 
 	{#if changes.length > 0}
-		<ChangeFilters {changes} bind:filters defaults={NO_CHANGE_FILTERS} onchange={reset_visible_count} />
+		<ChangeFilters {changes} bind:filters defaults={NO_CHANGE_FILTERS} statuses={ALL_STATUSES} onchange={reset_visible_count} />
 	{/if}
 
 	{#if filtered_changes.length > 0}
@@ -203,8 +203,8 @@
 					<th>Action</th>
 					<th>Concept</th>
 					<th>Change</th>
-					<th>Suggested</th>
-					<th>Reviewed</th>
+					<th class="min-w-48">Suggested</th>
+					<th class="min-w-48">Reviewed</th>
 					<th>Applied</th>
 					<th>Version</th>
 					<th></th>
@@ -232,7 +232,7 @@
 					<td>
 						{#if change.suggested_by}
 							<div class="flex flex-col gap-0.5">
-								<span>{format_datetime({ date: change.suggested_by.date, ...data })}</span>
+								<span class="whitespace-nowrap">{format_datetime({ date: change.suggested_by.date, ...data })}</span>
 								<span class="text-xs opacity-75 font-mono">{change.suggested_by.name}</span>
 							</div>
 						{/if}
@@ -246,13 +246,13 @@
 					<td>
 						{#if change.approved_by}
 							<div class="flex flex-col gap-0.5">
-								<span>{format_datetime({ date: change.approved_by.date, ...data })}</span>
+								<span class="whitespace-nowrap">{format_datetime({ date: change.approved_by.date, ...data })}</span>
 								<span class="text-xs opacity-75 font-mono">{change.approved_by.name}</span>
 							</div>
 						{:else if change.rejected_by}
 							<div class="flex flex-col gap-0.5">
 								<span class="badge badge-error badge-soft">Rejected</span>
-								<span>{format_datetime({ date: change.rejected_by.date, ...data })}</span>
+								<span class="whitespace-nowrap">{format_datetime({ date: change.rejected_by.date, ...data })}</span>
 								<span class="text-xs opacity-75 font-mono">{change.rejected_by.name}</span>
 							</div>
 							{#if change.rejection_reason}
@@ -262,7 +262,7 @@
 								</p>
 							{/if}
 						{:else}
-							Awaiting approval
+							<span class="whitespace-nowrap">Awaiting approval</span>
 						{/if}
 					</td>
 					<td>
@@ -272,7 +272,7 @@
 								Unsynced
 							</span>
 						{:else if change.applied_date}
-							{format_datetime({ date: change.applied_date, ...data })}
+							<span class="whitespace-nowrap">{format_datetime({ date: change.applied_date, ...data })}</span>
 						{:else if change.approved_by}
 							Pending
 						{/if}

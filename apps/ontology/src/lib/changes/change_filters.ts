@@ -41,6 +41,11 @@ export const STATUS_LABELS: Record<ChangeStatus, string> = {
 	rejected: 'Rejected',
 }
 
+export const ALL_STATUSES = Object.keys(STATUS_LABELS) as ChangeStatus[]
+
+// History is the public record of what changed, so it leaves out rejected suggestions
+export const HISTORY_STATUSES = ALL_STATUSES.filter(status => status !== 'rejected')
+
 // pending covers both suggested and approved, i.e. everything not yet applied or rejected
 const STATUS_MATCHERS: Record<ChangeStatus, (change: OntologyChange) => boolean> = {
 	pending: change => !change.applied_date && !change.rejected_by,

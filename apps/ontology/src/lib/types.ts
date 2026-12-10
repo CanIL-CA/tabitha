@@ -68,6 +68,8 @@ export type HowToChange = {
 	entry: HowToChangeEntry
 	action: HowToChangeAction
 	data: HowToChangeData
+	// the suggester's note to whoever reviews the suggestion
+	comment?: string
 	suggested_by: WorkflowInfo | null
 	approved_by: WorkflowInfo | null
 	rejected_by: WorkflowInfo | null
@@ -77,9 +79,10 @@ export type HowToChange = {
 	can_approve?: boolean
 }
 
-// What the create and update pages submit
+// What the create and update pages submit. A comment is kept only when the save is a suggestion.
 export type HowToSubmission = HowToFields & {
 	id?: number
+	comment?: string
 }
 
 //===============

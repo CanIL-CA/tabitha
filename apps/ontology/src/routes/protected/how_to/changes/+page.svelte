@@ -97,8 +97,8 @@
 					{#each HOW_TO_EDITABLE_FIELDS as field (field)}
 						<th>{HOW_TO_FIELD_LABELS[field]}</th>
 					{/each}
-					<th>Suggested</th>
-					<th>Reviewed</th>
+					<th class="min-w-48">Suggested</th>
+					<th class="min-w-48">Reviewed</th>
 					<th><span class="sr-only">Actions</span></th>
 				</tr>
 			</thead>
@@ -132,21 +132,27 @@
 						<td>
 							{#if change.suggested_by}
 								<div class="flex flex-col gap-0.5">
-									<span>{format_datetime({ date: change.suggested_by.date, ...data })}</span>
+									<span class="whitespace-nowrap">{format_datetime({ date: change.suggested_by.date, ...data })}</span>
 									<span class="text-xs opacity-75 font-mono">{change.suggested_by.name}</span>
 								</div>
+							{/if}
+							{#if change.comment}
+								<p class="mt-1 flex items-start gap-1 text-xs italic whitespace-pre-line">
+									<Icon icon="mdi:comment-text-outline" class="h-4 w-4 shrink-0" />
+									{change.comment}
+								</p>
 							{/if}
 						</td>
 						<td>
 							{#if change.approved_by}
 								<div class="flex flex-col gap-0.5">
-									<span>{format_datetime({ date: change.approved_by.date, ...data })}</span>
+									<span class="whitespace-nowrap">{format_datetime({ date: change.approved_by.date, ...data })}</span>
 									<span class="text-xs opacity-75 font-mono">{change.approved_by.name}</span>
 								</div>
 							{:else if change.rejected_by}
 								<div class="flex flex-col gap-0.5">
 									<span class="badge badge-error badge-soft">Rejected</span>
-									<span>{format_datetime({ date: change.rejected_by.date, ...data })}</span>
+									<span class="whitespace-nowrap">{format_datetime({ date: change.rejected_by.date, ...data })}</span>
 									<span class="text-xs opacity-75 font-mono">{change.rejected_by.name}</span>
 								</div>
 								{#if change.rejection_reason}
@@ -156,7 +162,7 @@
 									</p>
 								{/if}
 							{:else}
-								Awaiting approval
+								<span class="whitespace-nowrap">Awaiting approval</span>
 							{/if}
 						</td>
 						<td>

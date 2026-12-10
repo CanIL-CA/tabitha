@@ -262,6 +262,51 @@ describe('deleting an entry', () => {
 	})
 })
 
+describe("the suggester's comment", () => {
+	it("is kept on a member's new entry as the suggestion's note, apart from the entry", async () => {
+		const { db, query } = create_test_db()
+
+		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT, comment: '  Genesis 9:9 uses it this way.  ' })
+
+		const change = await only_pending_change(db)
+		expect(change.comment).toBe('Genesis 9:9 uses it this way.')
+		expect(change.data).not.toHaveProperty('comment')
+		expect(query('SELECT event, note FROM How_To_Change_Events')).toEqual([{ event: 'suggested', note: 'Genesis 9:9 uses it this way.' }])
+	})
+
+	it('is kept on a suggested edit and a suggested deletion', async () => {
+		const { db } = create_test_db()
+
+		await submit_how_to_update({ db, user: MEMBER, fields: { ...FELLOWSHIP, explication: 'X and Y are friends' }, comment: 'Simpler wording', id: FELLOWSHIP_ID })
+		await submit_how_to_delete({ db, user: MEMBER, comment: 'Duplicates the friendship entry', id: FELLOWSHIP_ID })
+
+		const comments = (await get_how_to_changes(db)).map(change => ({ action: change.action, comment: change.comment }))
+		expect(comments).toEqual(expect.arrayContaining([
+			{ action: 'update', comment: 'Simpler wording' },
+			{ action: 'delete', comment: 'Duplicates the friendship entry' },
+		]))
+	})
+
+	it('is recorded as none when it is blank', async () => {
+		const { db, query } = create_test_db()
+
+		await submit_how_to_create({ db, user: MEMBER, fields: COVENANT, comment: ' ' })
+
+		expect(await only_pending_change(db)).not.toHaveProperty('comment')
+		expect(query('SELECT note FROM How_To_Change_Events')).toEqual([{ note: null }])
+	})
+
+	it('is not kept on a change applied straight away, since there is no reviewer to read it', async () => {
+		const { db, query } = create_test_db()
+
+		await submit_how_to_create({ db, user: REVIEWER, fields: COVENANT, comment: 'Genesis 9:9 uses it this way.' })
+
+		const [change] = await get_how_to_changes(db)
+		expect(change).not.toHaveProperty('comment')
+		expect(query('SELECT note FROM How_To_Change_Events')).toEqual([{ note: null }])
+	})
+})
+
 describe('approving', () => {
 	it('is refused to someone who cannot update concepts', async () => {
 		const { db } = create_test_db()

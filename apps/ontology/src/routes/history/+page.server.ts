@@ -2,7 +2,10 @@ import { get_all_changes, transform_with_users, without_review_notes } from '#li
 import type { PageServerLoad } from './$types'
 
 export async function load({ locals }: Parameters<PageServerLoad>[0]) {
-	const changes = (await get_all_changes(locals.db_ontology)).map(without_review_notes)
+	// the public record of what changed: a rejected suggestion never changed anything
+	const changes = (await get_all_changes(locals.db_ontology))
+		.filter(change => !change.rejected_by)
+		.map(without_review_notes)
 
 	return {
 		changes: await transform_with_users({ changes, locals }),

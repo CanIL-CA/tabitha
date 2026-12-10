@@ -2,6 +2,7 @@ import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers
 import { error } from '@sveltejs/kit'
 import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_term, hint_fields, is_open_how_to_suggestion, is_unused_term, same_how_to_term } from '#lib/how_to/how_to.js'
 import { get_user_names, type OntologyUser } from '@tabitha/auth'
+import { trim_note } from '#lib/server/changes/changes.js'
 import type { HowToChange, HowToChangeAction, HowToChangeData, HowToFields, HowToHint, WorkflowInfo } from '#lib/types.js'
 import type { ConceptKey, PartOfSpeech } from '@tabitha/types'
 
@@ -14,6 +15,7 @@ type DbHowToChange = {
 	structure: string
 	action: HowToChangeAction
 	data: string
+	comment: string | null
 	suggested_by_id: number | null
 	suggested_date: string | null
 	approved_by_id: number | null
@@ -23,12 +25,13 @@ type DbHowToChange = {
 	rejection_reason: string | null
 }
 
-// Each how-to change with who suggested, approved or rejected it, and the reason for a rejection, taken from its events.
+// Each how-to change with who suggested, approved or rejected it, the suggester's comment, and the reason for a
+// rejection, taken from its events.
 // The columns are listed, not How_To_Changes.*, so the query reads the same before and after the old workflow columns are dropped.
 const HOW_TO_CHANGE_ROWS = `
 	SELECT
 		How_To_Changes.id, how_to_id, stem, sense, part_of_speech, structure, action, data, status,
-		suggested.user_id AS suggested_by_id, suggested.date AS suggested_date,
+		suggested.user_id AS suggested_by_id, suggested.date AS suggested_date, suggested.note AS comment,
 		approved.user_id AS approved_by_id, approved.date AS approved_date,
 		rejected.user_id AS rejected_by_id, rejected.date AS rejected_date, rejected.note AS rejection_reason
 	FROM How_To_Changes
@@ -77,26 +80,28 @@ type HowToSubmissionOptions = {
 
 type CreateOptions = HowToSubmissionOptions & {
 	readonly fields: HowToFields
+	// only kept for a suggestion: a change applied directly has no reviewer to read it
+	readonly comment?: string
 }
 
 type UpdateOptions = CreateOptions & {
 	readonly id: number
 }
 
-type DeleteOptions = HowToSubmissionOptions & {
+type DeleteOptions = Pick<CreateOptions, 'db' | 'user' | 'comment'> & {
 	readonly id: number
 }
 
 // A user who can update concepts applies their own edit straight away; anyone else's waits for approval.
 // Returns whether the edit was applied.
-export async function submit_how_to_create({ db, user, fields }: CreateOptions): Promise<boolean> {
+export async function submit_how_to_create({ db, user, fields, comment }: CreateOptions): Promise<boolean> {
 	if (!is_unused_term(fields) && !await concept_exists({ db, term: fields })) {
 		throw error(400, `The Ontology has no concept ${format_how_to_term(fields)}. Leave the sense empty for an unused term.`)
 	}
-	return record_change({ db, user, action: 'create', how_to_id: null, entry: fields, data: create_how_to_data(fields) })
+	return record_change({ db, user, action: 'create', how_to_id: null, entry: fields, data: create_how_to_data(fields), comment })
 }
 
-export async function submit_how_to_update({ db, user, fields, id }: UpdateOptions): Promise<boolean> {
+export async function submit_how_to_update({ db, user, fields, comment, id }: UpdateOptions): Promise<boolean> {
 	const current = await get_existing_fields({ db, id })
 	if (!same_how_to_term({ a: fields, b: current })) {
 		throw error(400, "An entry's term, sense and part of speech can't change. Delete it and add a new entry instead.")
@@ -105,12 +110,12 @@ export async function submit_how_to_update({ db, user, fields, id }: UpdateOptio
 	if (!Object.keys(data).length) {
 		throw error(400, "This edit doesn't change anything.")
 	}
-	return record_change({ db, user, action: 'update', how_to_id: id, entry: current, data })
+	return record_change({ db, user, action: 'update', how_to_id: id, entry: current, data, comment })
 }
 
-export async function submit_how_to_delete({ db, user, id }: DeleteOptions): Promise<boolean> {
+export async function submit_how_to_delete({ db, user, comment, id }: DeleteOptions): Promise<boolean> {
 	const current = await get_existing_fields({ db, id })
-	return record_change({ db, user, action: 'delete', how_to_id: id, entry: current, data: delete_how_to_data(current) })
+	return record_change({ db, user, action: 'delete', how_to_id: id, entry: current, data: delete_how_to_data(current), comment })
 }
 
 type ApproveOptions = HowToSubmissionOptions & {
@@ -162,7 +167,7 @@ export async function reject_how_to_change({ db, user, id, reason }: RejectOptio
 	`
 	const update = "UPDATE How_To_Changes SET status = 'rejected' WHERE id = ? AND status = 'suggested'"
 	await db.batch([
-		db.prepare(record_rejection).bind(user.id!, new Date().toISOString(), reason?.trim() || null, id),
+		db.prepare(record_rejection).bind(user.id!, new Date().toISOString(), trim_note(reason), id),
 		db.prepare(update).bind(id),
 	])
 
@@ -184,19 +189,19 @@ export async function transform_how_to_changes_with_users({ changes, locals }: {
 	}))
 }
 
-type RecordChangeOptions = HowToSubmissionOptions & {
+type RecordChangeOptions = Pick<CreateOptions, 'db' | 'user' | 'comment'> & {
 	readonly action: HowToChangeAction
 	readonly how_to_id: number | null
 	readonly entry: HowToFields
 	readonly data: HowToChangeData
 }
 
-async function record_change({ db, user, action, how_to_id, entry, data }: RecordChangeOptions): Promise<boolean> {
+async function record_change({ db, user, action, how_to_id, entry, data, comment }: RecordChangeOptions): Promise<boolean> {
 	const is_suggestion = !user.permissions.can_update
 	const change_values = { db, entry, action, data, user_id: user.id!, date: new Date().toISOString() }
 
 	if (is_suggestion) {
-		await db.batch(insert_change_statements({ ...change_values, how_to_id, status: 'suggested' }))
+		await db.batch(insert_change_statements({ ...change_values, how_to_id, status: 'suggested', note: trim_note(comment) }))
 		return false
 	}
 
@@ -213,10 +218,11 @@ type InsertChangeOptions = Pick<RecordChangeOptions, 'db' | 'entry' | 'action' |
 	readonly status: 'suggested' | 'approved'
 	readonly user_id: number
 	readonly date: string
+	readonly note?: string | null
 }
 
 // A new change and its first event: the event's change is the row inserted just before it
-function insert_change_statements({ db, how_to_id, entry, action, data, status, user_id, date }: InsertChangeOptions): D1PreparedStatement[] {
+function insert_change_statements({ db, how_to_id, entry, action, data, status, user_id, date, note = null }: InsertChangeOptions): D1PreparedStatement[] {
 	const how_to_id_sql = how_to_id === 'last inserted' ? 'last_insert_rowid()' : '?'
 	const how_to_id_values = how_to_id === 'last inserted' ? [] : [how_to_id]
 	const insert_change = `
@@ -224,12 +230,12 @@ function insert_change_statements({ db, how_to_id, entry, action, data, status, 
 		VALUES (${how_to_id_sql}, ?, ?, ?, ?, ?, ?, ?)
 	`
 	const insert_event = `
-		INSERT INTO How_To_Change_Events (change_id, event, user_id, date)
-		VALUES (last_insert_rowid(), ?, ?, ?)
+		INSERT INTO How_To_Change_Events (change_id, event, user_id, date, note)
+		VALUES (last_insert_rowid(), ?, ?, ?, ?)
 	`
 	return [
 		db.prepare(insert_change).bind(...how_to_id_values, entry.stem, entry.sense, entry.part_of_speech, entry.structure, action, JSON.stringify(data), status),
-		db.prepare(insert_event).bind(status, user_id, date),
+		db.prepare(insert_event).bind(status, user_id, date, note),
 	]
 }
 
@@ -283,13 +289,14 @@ async function get_how_to_change({ db, id }: { db: D1DatabaseSession, id: number
 }
 
 function transform(db_change: DbHowToChange): HowToChange {
-	const { id, how_to_id, stem, sense, part_of_speech, structure, action, data, suggested_by_id, suggested_date, approved_by_id, approved_date, rejected_by_id, rejected_date, rejection_reason } = db_change
+	const { id, how_to_id, stem, sense, part_of_speech, structure, action, data, comment, suggested_by_id, suggested_date, approved_by_id, approved_date, rejected_by_id, rejected_date, rejection_reason } = db_change
 	return {
 		id,
 		how_to_id,
 		entry: { stem, sense, part_of_speech, structure },
 		action,
 		data: JSON.parse(data) as HowToChangeData,
+		...comment ? { comment } : {},
 		suggested_by: suggested_by_id && suggested_date ? { id: suggested_by_id, date: new Date(suggested_date), name: '' } : null,
 		approved_by: approved_by_id && approved_date ? { id: approved_by_id, date: new Date(approved_date), name: '' } : null,
 		rejected_by: rejected_by_id && rejected_date ? { id: rejected_by_id, date: new Date(rejected_date), name: '' } : null,
