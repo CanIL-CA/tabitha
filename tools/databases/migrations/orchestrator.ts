@@ -25,8 +25,9 @@ const log = create_logger('Orchestrator')
 // A delivered Ontology.sqlite is never staged: tbta_utils gets the live backup matching English, since
 // the live Ontology D1 is the source of truth (docs/decisions/0025-ontology-d1-single-source-of-truth.md).
 // Only its complex concept insertion rules are used, by import_delivered_rules. Nor is a delivered
-// Sources_Complex: each examples rebuild generates its own (generate_sources_complex).
-const NOT_STAGED = new Set(['Ontology', 'Sources_Complex'])
+// Sources_Complex: each examples rebuild generates its own (generate_sources_complex). Nor is a
+// delivered Sample, which only TBTA uses.
+const NOT_STAGED = new Set(['Ontology', 'Sources_Complex', 'Sample'])
 const USAGE = 'Usage: bun migrate.ts "<directory or zip containing all necessary TBTA dbs>" YYYY-MM-DD'
 
 if (!Bun.which('sqlite3')) {
@@ -315,7 +316,7 @@ async function run_tbta_utils(working_dir: string) {
 	await assert_pinned_release_is_latest()
 	const tbta_utils = await tbta_utils_binary()
 
-	// tbta_utils reads English, Bible, Sample and Ontology under those plain names from its working
+	// tbta_utils reads English, Bible and Ontology under those plain names from its working
 	// directory. It runs in a subfolder, so its copies (the live Ontology, companions from raw/) never
 	// reach staging, which only scans working_dir itself.
 	const run_dir = join(working_dir, 'tbta_utils')
@@ -327,7 +328,6 @@ async function run_tbta_utils(working_dir: string) {
 	await download_ontology_backup({ version, dest: `${run_dir}/Ontology.sqlite` })
 
 	await copy_companion('Bible')
-	await copy_companion('Sample')
 
 	log.step('Running tbta_utils export-lexical-forms...')
 	await $`${tbta_utils} export-lexical-forms --language English.sqlite --output-path ${working_dir}`.cwd(run_dir)

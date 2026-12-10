@@ -11,7 +11,7 @@ import { assert_pinned_release_is_latest, tbta_utils_binary, to_sources_complex 
 
 const log = create_logger('Sources_Complex')
 
-const TBTA_UTILS_INPUTS = ['English', 'Bible', 'Sample'] as const
+const TBTA_UTILS_INPUTS = ['English', 'Bible'] as const
 type TbtaUtilsInput = typeof TBTA_UTILS_INPUTS[number]
 
 /**
@@ -40,7 +40,7 @@ export async function generate_sources_complex({ run }: { run: string }): Promis
 	await assert_pinned_release_is_latest()
 	const tbta_utils = await tbta_utils_binary()
 
-	// tbta_utils reads English, Bible, Sample and Ontology under those plain names from its working directory.
+	// tbta_utils reads English, Bible and Ontology under those plain names from its working directory.
 	const run_dir = await mkdtemp(join(tmpdir(), 'tabitha-sources-complex-'))
 	try {
 		await Promise.all(TBTA_UTILS_INPUTS.map(async name => await cp(inputs[name], join(run_dir, `${name}.sqlite`))))

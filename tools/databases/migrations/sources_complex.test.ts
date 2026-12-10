@@ -24,17 +24,14 @@ function touch(name: string) {
 }
 
 describe('tbta_utils_inputs', () => {
-	it('uses an older English when the delivery had only a Bible and Sample', () => {
+	it('uses an older English when the delivery had only a Bible', () => {
 		touch('English_2026-11-19.tbta.sqlite')
 		touch('Bible_2026-11-19.tbta.sqlite')
 		touch('Bible_2026-12-10.tbta.sqlite')
-		touch('Sample_2026-07-31.tbta.sqlite')
-		touch('Sample_2026-12-10.tbta.sqlite')
 
 		expect(tbta_utils_inputs({ run: '2026-12-10' })).toEqual({
 			English: 'raw/English_2026-11-19.tbta.sqlite',
 			Bible: 'raw/Bible_2026-12-10.tbta.sqlite',
-			Sample: 'raw/Sample_2026-12-10.tbta.sqlite',
 		})
 	})
 
@@ -42,14 +39,11 @@ describe('tbta_utils_inputs', () => {
 		touch('English_2026-12-04.tbta.sqlite')
 		touch('English_2026-12-04-2.tbta.sqlite')
 		touch('Bible_2026-12-04.tbta.sqlite')
-		touch('Sample_2026-12-04.tbta.sqlite')
 
 		expect(tbta_utils_inputs({ run: '2026-12-04-2' }).English).toBe('raw/English_2026-12-04-2.tbta.sqlite')
 	})
 
 	it('names every input raw/ is missing', () => {
-		touch('Bible_2026-12-10.tbta.sqlite')
-
-		expect(() => tbta_utils_inputs({ run: '2026-12-10' })).toThrow(/English, Sample/)
+		expect(() => tbta_utils_inputs({ run: '2026-12-10' })).toThrow(/English, Bible/)
 	})
 })
