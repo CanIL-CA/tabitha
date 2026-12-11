@@ -54,7 +54,7 @@
 		}
 
 		// the Approve and Reject buttons are gone once the suggestion is reviewed, so focus moves to the outcome
-		reviewed_message = `${REVIEWED_VERBS[decision]} the suggestion for ${format_how_to_term(change.entry)}.`
+		reviewed_message = `${REVIEWED_VERBS[decision]} the suggestion for ${format_concept(change.entry)}.`
 		await tick()
 		reviewed_status?.focus()
 	}
@@ -203,7 +203,7 @@
 
 {#if change_to_reject}
 	<RejectDialog
-		term={format_how_to_term(change_to_reject.entry)}
+		term={format_concept(change_to_reject.entry)}
 		onreject={reason => review({ change: change_to_reject!, decision: 'reject', reason })}
 		onclose={() => change_to_reject = undefined}
 	/>

@@ -375,7 +375,7 @@ describe('reject_change', () => {
 		const { db } = create_test_db({ seed: suggestion })
 		await reject_change({ db, id: 1, user: reviewer })
 
-		await edit_suggested_change({ db, id: 1, action: 'update', user, comment: 'Please reconsider', data: { stem: 'faith', sense: 'A', part_of_speech: 'Noun', level: '1', gloss: 'confidence', brief_gloss: '', categories: [], curated_examples: '' } })
+		await edit_suggested_change({ db, id: 1, action: 'update', user, comment: 'Please reconsider', data: { stem: 'faith', sense: 'A', part_of_speech: 'Noun', level: 1, gloss: 'confidence', brief_gloss: '', categories: [], curated_examples: '' } })
 
 		const change = await get_change({ db, id: 1 })
 		expect(change?.data).toEqual({ gloss: { old: 'trust in God', value: 'belief' } })
