@@ -198,7 +198,7 @@ const create_data: ConceptCreateData = {
 	stem: 'peace',
 	sense: 'A',
 	part_of_speech: 'Noun',
-	level: '1',
+	level: 1,
 	gloss: 'a state of calm',
 	brief_gloss: '',
 	categories: [],
@@ -303,6 +303,17 @@ describe('approve_change', () => {
 		const updated = await approve_change({ db, id: 1, user: { ...user, id: 7 } })
 
 		expect(updated.approved_by?.id).toBe(user.id)
+	})
+})
+
+describe('get_change', () => {
+	it('reads a level recorded as text, before levels were numbers, as a number', async () => {
+		const { db } = create_test_db({ seed: `INSERT INTO Changes (id, concept_stem, concept_sense, concept_part_of_speech, action, data, suggested_by_id, suggested_date)
+			VALUES (1, 'faith', 'A', 'Noun', 'update', '{"level":{"old":"0","value":"2"},"gloss":{"value":"belief"}}', 2, '2026-10-01T00:00:00.000Z')` })
+
+		const change = await get_change({ db, id: 1 })
+
+		expect(change?.data).toEqual({ level: { old: 0, value: 2 }, gloss: { value: 'belief' } })
 	})
 })
 
@@ -505,11 +516,11 @@ describe('edit_suggested_change', () => {
 			VALUES (1, 'faith', 'A', 'Noun', 'update', '{"gloss":{"old":"stale","value":"belief"}}', 2, '2026-10-01T00:00:00.000Z')` })
 		const current = (await get_concept_for_update({ db, concept_key: { stem: 'faith', sense: 'A', part_of_speech: 'Noun' } }))!
 
-		const applied = await edit_suggested_change({ db, user, id: 1, action: 'update', data: { ...current, level: '2' } })
+		const applied = await edit_suggested_change({ db, user, id: 1, action: 'update', data: { ...current, level: 2 } })
 
 		expect(applied).toBe(false)
 		const change = await get_change({ db, id: 1 })
-		expect(change).toMatchObject({ data: { level: { old: '1', value: '2' } }, suggested_by: { id: 2 }, approved_by: null })
+		expect(change).toMatchObject({ data: { level: { old: 1, value: 2 } }, suggested_by: { id: 2 }, approved_by: null })
 		expect(query<{ count: number }>('SELECT COUNT(*) AS count FROM Changes')).toEqual([{ count: 1 }])
 	})
 

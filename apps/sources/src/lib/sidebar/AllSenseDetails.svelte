@@ -6,6 +6,7 @@
 	import Icon from '@iconify/svelte'
 	import SidebarDetail from './SidebarDetail.svelte'
 	import { ontology_search_url } from '@tabitha/domain/urls'
+	import { Level } from '@tabitha/ui'
 
 	type Props = {
 		data: ConceptKey
@@ -48,7 +49,7 @@
 								{stem}-{sense}
 							</td>
 							<td>{gloss}</td>
-							<td><span class="badge badge-outline L{level} badge-xs font-mono me-1">L{level}</span></td>
+							<td><Level {level} size="xs" /></td>
 							{#if actions}
 								<td>{@render actions(sense_data)}</td>
 							{/if}

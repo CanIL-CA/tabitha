@@ -25,7 +25,6 @@ function apply_ontology_results({ lookup_token, results }: { lookup_token: Token
 
 	function transform_results(transformed_results: LookupResult[], ontology_result: OntologyResult): LookupResult[] {
 		const existing_result = lookup_token.lookup_results.find(LOOKUP_FILTERS.MATCHES_LOOKUP(ontology_result))
-		const level_number = Number(ontology_result.level) >= 0 ? Number(ontology_result.level) : -1
 
 		if (existing_result) {
 			// The stem was found in the form lookup
@@ -33,7 +32,6 @@ function apply_ontology_results({ lookup_token, results }: { lookup_token: Token
 			transformed_results.push({
 				...existing_result,
 				...ontology_result,
-				level: level_number,
 				ontology_status: ontology_result.status,
 				how_to_entries: ontology_result.how_to_hints,
 			})
@@ -48,7 +46,6 @@ function apply_ontology_results({ lookup_token, results }: { lookup_token: Token
 			// This is the case for concepts like 'take-away'
 			transformed_results.push(create_lookup_result({
 				...ontology_result,
-				level: level_number,
 				ontology_status: ontology_result.status,
 				how_to_entries: ontology_result.how_to_hints,
 			}))

@@ -48,7 +48,7 @@ function search_ontology(query: string): OntologyResult[] {
 	if (!stored_stem) {
 		return []
 	}
-	return ONTOLOGY[stored_stem].map(concept => ({ ...concept, stem: stored_stem, level: String(concept.level), status: 'in ontology', how_to_hints: [] }) as unknown as OntologyResult)
+	return ONTOLOGY[stored_stem].map(concept => ({ ...concept, stem: stored_stem, status: 'in ontology', how_to_hints: [] }) as unknown as OntologyResult)
 }
 
 function lookup_forms(word: string): Partial<TargetFormResult>[] {

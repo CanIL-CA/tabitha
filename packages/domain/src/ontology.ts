@@ -11,6 +11,21 @@ const CONCEPT_SENSE_REGEX = /^(.*)-([A-Z])$/
 
 const SENSE_LETTER_REGEX = /^[A-Z]$/
 
+/** The level given to a term that isn't in the Ontology */
+export const LEVEL_NOT_IN_ONTOLOGY = -1
+
+/** The level given to a function word, which the Ontology lists but doesn't level */
+export const LEVEL_FUNCTION_WORD = -2
+
+/** What each of the Ontology's levels means */
+export const LEVEL_LABELS = new Map<number, string>([
+	[0, 'Semantic Primitive'],
+	[1, 'Semantic Molecule'],
+	[2, 'Complex - usually explicated'],
+	[3, 'Complex - usually in a complex alternate'],
+	[4, 'Inexplicable'],
+])
+
 /**
  * Matches UI search wildcard characters (`*` and `#`).
  *

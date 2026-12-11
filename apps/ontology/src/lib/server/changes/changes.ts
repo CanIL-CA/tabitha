@@ -373,6 +373,16 @@ export function without_review_notes(change: OntologyChange): OntologyChange {
 	return public_change
 }
 
+// Changes recorded while levels were text hold a level like "2", so read every level as a number
+// TODO Fix the data in the db then delete this function
+function parse_change_data(data: string): OntologyChangeDataFields {
+	const { level, ...fields } = JSON.parse(data) as OntologyChangeDataFields
+	if (!level) return fields
+
+	const old_level = level.old === undefined ? {} : { old: Number(level.old) }
+	return { ...fields, level: { value: Number(level.value), ...old_level } }
+}
+
 function transform(db_change: DbOntologyChange): OntologyChange {
 	const {
 		id,
@@ -400,7 +410,7 @@ function transform(db_change: DbOntologyChange): OntologyChange {
 			sense: concept_sense,
 			part_of_speech: concept_part_of_speech,
 		},
-		data: JSON.parse(data) as OntologyChangeDataFields,
+		data: parse_change_data(data),
 		action,
 		...comment ? { comment } : {},
 		suggested_by: suggested_by_id && suggested_date ? { id: suggested_by_id, date: new Date(suggested_date), name: '' } : null,
@@ -483,7 +493,7 @@ async function apply_one_change({ db, change, version, applied_date }: ApplyOneC
 			const fallback_categories = default_categories[change.concept.part_of_speech as PartOfSpeech] || []
 			const create_data: ConceptCreateData = {
 				...change.concept,
-				level: change.data.level?.value ?? '0',
+				level: change.data.level?.value ?? 1,
 				gloss: change.data.gloss?.value ?? '',
 				brief_gloss: change.data.brief_gloss?.value ?? '',
 				categories: change.data.categories?.value ?? fallback_categories,

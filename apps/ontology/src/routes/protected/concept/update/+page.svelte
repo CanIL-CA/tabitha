@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation'
 	import type { PageProps } from './$types'
 	import { Category } from '#lib/card/categorization/edit/index.js'
-	import { levels } from '#lib/lookups.js'
+	import { LEVEL_LABELS } from '@tabitha/domain/ontology'
 	import { level_gloss_labels, apply_gloss_label, relabel_gloss_for_level } from '#lib/concept_form/gloss_labels.js'
 	import { create_fallback_concept } from '#lib/transformers.js'
 	import Icon from '@iconify/svelte'
@@ -59,7 +59,7 @@
 		return JSON.stringify(obj1) === JSON.stringify(obj2)
 	}
 
-	function set_level(level: string) {
+	function set_level(level: number) {
 		concept_data.level = level
 		concept_data.gloss = relabel_gloss_for_level({ gloss: concept_data.gloss, level })
 	}
@@ -152,7 +152,7 @@
 				<fieldset class="fieldset">
 					<legend class="fieldset-legend font-semibold">Level</legend>
 					<select name="level" bind:value={() => concept_data.level, set_level} class="select select-bordered w-24">
-						{#each levels.keys().filter(k => k !== '0') as level}
+						{#each LEVEL_LABELS.keys().filter(level => level > 0) as level}
 							<option value={level}>{level}</option>
 						{/each}
 					</select>

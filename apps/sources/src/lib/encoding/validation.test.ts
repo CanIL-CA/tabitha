@@ -37,7 +37,7 @@ const structured = (entities: PageSourceEntity[]): PageSourceEntity[] => {
 
 const concept = ({ stem, part_of_speech = 'Noun' }: { stem: string; part_of_speech?: ConceptKey['part_of_speech'] }): ConceptKey => ({ stem, sense: 'A', part_of_speech })
 
-const sense = ({ concept, level = '0', categories = [] }: { concept: ConceptKey; level?: string; categories?: string[] }): OntologyResult => ({
+const sense = ({ concept, level = 0, categories = [] }: { concept: ConceptKey; level?: number; categories?: string[] }): OntologyResult => ({
 	...concept, level, gloss: '', categorization: '', categories, status: 'in ontology', how_to_hints: [],
 })
 
@@ -272,8 +272,8 @@ describe('check_concept_level', () => {
 	const SIMPLE = concept({ stem: 'follower' })
 	const COMPLEX = concept({ stem: 'disciple' })
 	const senses = group_senses_by_concept([
-		sense({ concept: SIMPLE, level: '1' }),
-		sense({ concept: COMPLEX, level: '3' }),
+		sense({ concept: SIMPLE, level: 1 }),
+		sense({ concept: COMPLEX, level: 3 }),
 	])
 
 	test('accepts a simple concept paired with a complex one', () => {

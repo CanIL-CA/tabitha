@@ -8,6 +8,7 @@
 	import { LOOKUP_FILTERS } from '#lib/lookup_filters.js'
 	import { format_concept_sense } from '@tabitha/domain/ontology'
 	import { ontology_search_url } from '@tabitha/domain/urls'
+	import { Level } from '@tabitha/ui'
 
 	type Props = {
 		token: CheckerToken
@@ -46,7 +47,7 @@
 						</td>
 						<td class="whitespace-nowrap">{entry.part_of_speech}</td>
 						<td class="whitespace-nowrap">
-							<span class="badge badge-md L{entry.level} font-mono">L{entry.level}</span>
+							<Level level={entry.level} size="sm" />
 						</td>
 						<td>{entry.gloss}</td>
 					</tr>

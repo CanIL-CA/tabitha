@@ -1,6 +1,7 @@
 import { PUBLIC_ONTOLOGY_API_HOST } from '$app/env/public'
 import { create_ontology_client, create_sources_client } from '@tabitha/api-client'
 import { structure_entities } from '#lib/encoding/structured.js'
+import { LEVEL_NOT_IN_ONTOLOGY } from '@tabitha/domain/ontology'
 import type { OntologyResult, ConceptKey, SourceEntity } from '@tabitha/types'
 import type { AnalyzedTextResult } from '#lib/types.js'
 
@@ -10,7 +11,7 @@ const sources_client = create_sources_client({ base_url: '/' })
 export function create_fallback_ontology_data(concept: ConceptKey): OntologyResult {
 	return {
 		...concept,
-		level: '',
+		level: LEVEL_NOT_IN_ONTOLOGY,
 		gloss: '',
 		categorization: '',
 		categories: [],

@@ -1,5 +1,6 @@
 import type { Concept } from '#lib/types.js'
 import type { ConceptSearchFilter } from '@tabitha/types'
+import { LEVEL_FUNCTION_WORD } from '@tabitha/domain/ontology'
 
 const FUNCTION_WORDS: [string, string][] = [
 	['as', "Sometimes sets the Degree feature of an Adjective or Adverb to Equality (eg. 'as good as')"],
@@ -75,7 +76,7 @@ function transform_function_word([word, gloss]: [string, string]): Concept {
 		sense: '',
 		part_of_speech: 'Function Word',
 		gloss,
-		level: 'FW',
+		level: LEVEL_FUNCTION_WORD,
 		categorization: '',
 		examples: '',
 		brief_gloss: '',

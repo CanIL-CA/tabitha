@@ -17,7 +17,7 @@ export async function load({ url: { searchParams }, locals }: Parameters<PageSer
 		stem: '',
 		sense: '',
 		part_of_speech: 'Noun',
-		level: '1',
+		level: 1,
 		gloss: '(simple) ',
 		brief_gloss: '',
 		categories: default_categories.Noun?.slice() ?? [],

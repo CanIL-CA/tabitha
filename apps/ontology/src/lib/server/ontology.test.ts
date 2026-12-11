@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import { get_concepts, get_public_simplification_hints, merge_how_to_results } from './ontology'
 import type { Concept, HowToHint } from '#lib/types.js'
+import { LEVEL_NOT_IN_ONTOLOGY } from '@tabitha/domain/ontology'
 
 function concept({ stem = 'baby', sense = 'A', part_of_speech = 'Noun' as Concept['part_of_speech'] } = {}): Concept {
 	return {
@@ -10,7 +11,7 @@ function concept({ stem = 'baby', sense = 'A', part_of_speech = 'Noun' as Concep
 		stem,
 		sense,
 		part_of_speech,
-		level: '1',
+		level: 1,
 		categorization: '',
 		examples: '',
 		gloss: 'a very young child',
@@ -83,7 +84,7 @@ describe('merge_how_to_results', () => {
 			stem: 'swaddle',
 			sense: 'A',
 			part_of_speech: 'Verb',
-			level: 'N/A',
+			level: LEVEL_NOT_IN_ONTOLOGY,
 			status: 'not used',
 			gloss: 'NOT IN THE ONTOLOGY, but suggestions are available',
 			occurrences: 0,

@@ -10,7 +10,7 @@ function make_concept(overrides: Partial<Concept> = {}): Concept {
 		stem: 'person',
 		sense: 'A',
 		part_of_speech: 'Noun',
-		level: '0',
+		level: 0,
 		categorization: '',
 		examples: '',
 		curated_examples: [],

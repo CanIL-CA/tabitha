@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { create_fallback_ontology_data, fetch_all_concepts_for_part_of_speech, fetch_ontology_data_for_all, get_page_concepts } from './api_lookups'
+import { LEVEL_NOT_IN_ONTOLOGY } from '@tabitha/domain/ontology'
 import type { ConceptKey, SourceEntity, OntologyResult } from '@tabitha/types'
 
 // The caches are module state with no reset, so each test uses its own key
@@ -10,7 +11,7 @@ function entity({ concept = null, pairing_concept = null }: { concept?: ConceptK
 }
 
 function concept({ stem, sense = 'A', part_of_speech = 'Noun', status = 'in ontology', gloss = '' }: Partial<OntologyResult> & { stem: string }) {
-	return { stem, sense, part_of_speech, level: '1', gloss, categorization: '', categories: [], status, how_to_hints: [] }
+	return { stem, sense, part_of_speech, level: 1, gloss, categorization: '', categories: [], status, how_to_hints: [] }
 }
 
 function respond_with(results: object[]) {
@@ -31,7 +32,7 @@ describe('create_fallback_ontology_data', () => {
 			stem: 'love',
 			sense: 'B',
 			part_of_speech: 'Verb',
-			level: '',
+			level: LEVEL_NOT_IN_ONTOLOGY,
 			gloss: '',
 			categorization: '',
 			categories: [],

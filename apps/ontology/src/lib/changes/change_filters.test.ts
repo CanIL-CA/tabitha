@@ -66,9 +66,9 @@ describe('filter_changes', () => {
 
 describe('filter_changes by affected field', () => {
 	const changes = [
-		make_change({ id: 1, action: 'update', data: { level: { old: '1', value: '2' } } }),
+		make_change({ id: 1, action: 'update', data: { level: { old: 1, value: 2 } } }),
 		make_change({ id: 2, action: 'update', data: { gloss: { old: 'a', value: 'b' }, categories: { old: [''], value: ['Agent-like'] } } }),
-		make_change({ id: 3, action: 'create', data: { level: { value: '1' }, gloss: { value: 'c' } } }),
+		make_change({ id: 3, action: 'create', data: { level: { value: 1 }, gloss: { value: 'c' } } }),
 		make_change({ id: 4, action: 'update', data: {} }),
 	]
 	const ids = (filtered: OntologyChange[]) => filtered.map(({ id }) => id)

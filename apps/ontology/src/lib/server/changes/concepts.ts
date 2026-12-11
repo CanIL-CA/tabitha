@@ -20,7 +20,7 @@ export async function get_concept_for_update({ db, concept_key }: { db: D1Databa
 	const { level, gloss, brief_gloss, categorization, curated_examples } = result
 	return {
 		...concept_key,
-		level: level.toString(),
+		level,
 		gloss,
 		brief_gloss,
 		categories: decode_categorization_for_update({ part_of_speech, categorization }),

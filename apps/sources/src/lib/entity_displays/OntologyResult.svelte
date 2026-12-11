@@ -2,6 +2,7 @@
 	import { get_ontology_senses } from '#lib/data/ontology_senses_context.svelte.js'
 	import HoverPopup from './HoverPopup.svelte'
 	import type { ConceptKey } from '@tabitha/types'
+	import { Level } from '@tabitha/ui'
 
 	let { data }: { data: ConceptKey } = $props()
 
@@ -22,7 +23,7 @@
 		{@const { level, gloss } = ontology_data}
 		<div class="text-base-content">
 			<p>
-				<span class="badge badge-outline L{level} badge-sm font-mono me-1">L{level}</span>
+				<Level {level} size="sm" />
 				<span>{gloss}</span>
 			</p>
 		</div>

@@ -4,7 +4,7 @@ import { group_senses_by_concept, type SensesByConcept } from './ontology_senses
 import { OntologySenses } from './ontology_senses_context.svelte'
 
 function sense({ stem, sense = 'A', gloss = '' }: { stem: string, sense?: string, gloss?: string }): OntologyResult {
-	return { stem, sense, part_of_speech: 'Verb', level: '1', gloss, categorization: '', categories: [], status: 'in ontology', how_to_hints: [] }
+	return { stem, sense, part_of_speech: 'Verb', level: 1, gloss, categorization: '', categories: [], status: 'in ontology', how_to_hints: [] }
 }
 
 const glosses = (results: OntologyResult[]) => results.map(({ gloss }) => gloss)

@@ -38,12 +38,12 @@ describe('apply_gloss_label', () => {
 
 describe('relabel_gloss_for_level', () => {
 	it("uses each level's default label", () => {
-		expect(relabel_gloss_for_level({ gloss: '(complex) to swim', level: '1' })).toBe('(simple) to swim')
-		expect(relabel_gloss_for_level({ gloss: '(simple) Moses', level: '4' })).toBe('(proper name) Moses')
-		expect(relabel_gloss_for_level({ gloss: '(LDV) to swim', level: '2' })).toBe('(complex) to swim')
+		expect(relabel_gloss_for_level({ gloss: '(complex) to swim', level: 1 })).toBe('(simple) to swim')
+		expect(relabel_gloss_for_level({ gloss: '(simple) Moses', level: 4 })).toBe('(proper name) Moses')
+		expect(relabel_gloss_for_level({ gloss: '(LDV) to swim', level: 2 })).toBe('(complex) to swim')
 	})
 
 	it('leaves the gloss alone for a level with no labels', () => {
-		expect(relabel_gloss_for_level({ gloss: '(simple) to swim', level: '9' })).toBe('(simple) to swim')
+		expect(relabel_gloss_for_level({ gloss: '(simple) to swim', level: 9 })).toBe('(simple) to swim')
 	})
 })

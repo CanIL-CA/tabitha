@@ -1,5 +1,5 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
-import { normalize_wildcards, parse_concept_sense, concepts_match, format_concept_key } from '@tabitha/domain/ontology'
+import { normalize_wildcards, parse_concept_sense, concepts_match, format_concept_key, LEVEL_NOT_IN_ONTOLOGY } from '@tabitha/domain/ontology'
 import { primary_id_name } from '@tabitha/domain/source'
 import { decode_categorization, transform_curated_examples } from '#lib/transformers.js'
 import { get_pending_changes, without_review_notes } from './changes/changes'
@@ -133,7 +133,7 @@ function exact_matches_first({ concepts, q }: { concepts: Concept[], q: string }
 function transform(match_from_db: DbRowConcept): Concept {
 	return {
 		...match_from_db,
-		level: match_from_db.level.toString(),
+		level: match_from_db.level,
 		categories: decode_categorization({ part_of_speech: match_from_db.part_of_speech, categorization: match_from_db.categorization }),
 		curated_examples: transform_curated_examples(match_from_db.curated_examples),
 		curated_examples_raw: match_from_db.curated_examples,
@@ -295,7 +295,7 @@ export function merge_how_to_results({ concepts, how_to_results }: MergeHowToRes
 			stem: hint.stem,
 			sense: hint.sense,
 			part_of_speech: hint.part_of_speech,
-			level: 'N/A',
+			level: LEVEL_NOT_IN_ONTOLOGY,
 			categorization: '',
 			examples: '',
 			gloss: 'NOT IN THE ONTOLOGY, but suggestions are available',

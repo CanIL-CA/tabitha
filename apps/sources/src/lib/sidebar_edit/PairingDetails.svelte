@@ -16,7 +16,7 @@
 	const selected_entity = get_selected_entity()
 	const ontology_senses = get_ontology_senses()
 
-	const COMPLEX_LEVELS = ['2', '3']
+	const COMPLEX_LEVELS = [2, 3]
 
 	let is_concept_complex = $derived(COMPLEX_LEVELS.includes(ontology_senses.sense_of(data.concept!)?.level))
 

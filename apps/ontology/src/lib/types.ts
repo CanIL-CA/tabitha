@@ -20,9 +20,8 @@ export type DbRowConcept = ConceptKey & {
 }
 
 // the Ontology-specific and more detailed version of OntologyResult from the search API
-export type Concept = Omit<DbRowConcept, 'level' | 'curated_examples' | 'part_of_speech'> & {
+export type Concept = Omit<DbRowConcept, 'curated_examples' | 'part_of_speech'> & {
 	part_of_speech: PartOfSpeech | 'Function Word'
-	level: string
 	categories: string[]
 	curated_examples: CuratedExample[]
 	curated_examples_raw: string
@@ -41,13 +40,7 @@ export type HowToHint = ConceptKey & HowToEntry & {
 // How-to entry change types
 
 // The fields of a how-to entry that an edit can change
-export type HowToFields = {
-	stem: string
-	sense: string
-	part_of_speech: PartOfSpeech
-	structure: string
-	pairing: string
-	explication: string
+export type HowToFields = ConceptKey & HowToEntry & {
 	notes: string
 }
 
@@ -58,9 +51,7 @@ export type HowToChangeData = {
 }
 
 // Which entry a change is for, as it was when the change was recorded: an entry's term alone doesn't identify it
-export type HowToChangeEntry = ConceptKey & {
-	structure: string
-}
+export type HowToChangeEntry = ConceptKey & Pick<HowToEntry, 'structure'>
 
 export type HowToChange = {
 	id: number
@@ -121,7 +112,7 @@ export type FilterRulesMap = Map<string, FilterMap>
 // Ontology Change types
 
 export type ConceptUpdateData = ConceptKey & {
-	level: string
+	level: number
 	gloss: string
 	brief_gloss: string
 	categories: string[]
@@ -138,7 +129,7 @@ export type FieldChangeData<T> = {
 }
 
 export type OntologyChangeDataFields = {
-	level?: FieldChangeData<string>
+	level?: FieldChangeData<number>
 	gloss?: FieldChangeData<string>
 	brief_gloss?: FieldChangeData<string>
 	categories?: FieldChangeData<string[]>

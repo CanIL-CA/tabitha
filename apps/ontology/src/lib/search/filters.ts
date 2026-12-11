@@ -9,7 +9,7 @@ function IS_OR_WILL_BE_IN_ONTOLOGY(concept: Concept): boolean {
 }
 
 function IS_COMPLEX(concept: Concept): boolean {
-	return ['2', '3'].includes(concept.level)
+	return [2, 3].includes(concept.level)
 }
 
 export const CONCEPT_FILTERS = {

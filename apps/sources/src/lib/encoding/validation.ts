@@ -314,7 +314,7 @@ type LevelExpectation = {
 
 function get_concept_level({ senses, concept }: { senses: SensesByConcept; concept: ConceptKey }): number | undefined {
 	const { level } = find_sense({ senses, concept })
-	return level === '' ? undefined : Number(level)
+	return level < 0 ? undefined : level
 }
 
 function is_in_complex_alternate({ source_entities, entity }: { source_entities: PageSourceEntity[]; entity: PageSourceEntity }): boolean {

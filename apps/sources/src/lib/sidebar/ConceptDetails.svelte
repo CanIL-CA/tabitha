@@ -5,6 +5,7 @@
 	import { get_ontology_senses } from '#lib/data/ontology_senses_context.svelte.js'
 	import Icon from '@iconify/svelte'
 	import { ontology_search_url } from '@tabitha/domain/urls'
+	import { Level } from '@tabitha/ui'
 
 	type Props = {
 		data: ConceptKey
@@ -59,7 +60,7 @@
 		</tr>
 		<tr>
 			<th>Level</th>
-			<td><span class="badge badge-outline L{ontology_data.level} badge-sm font-mono me-1">L{ontology_data.level}</span></td>
+			<td><Level level={ontology_data.level} size="sm" /></td>
 		</tr>
 		{#if category.length}
 			<tr>

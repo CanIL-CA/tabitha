@@ -8,7 +8,7 @@ function make_concept(overrides: Partial<Concept> = {}): Concept {
 		stem: 'love',
 		sense: 'A',
 		part_of_speech: 'Verb',
-		level: '0',
+		level: 0,
 		categorization: '',
 		examples: '',
 		curated_examples: [],
@@ -39,10 +39,10 @@ describe('filters', () => {
 	})
 
 	it('IS_COMPLEX checks for level 2 or 3', () => {
-		expect(CONCEPT_FILTERS.IS_COMPLEX(make_concept({ level: '2' }))).toBe(true)
-		expect(CONCEPT_FILTERS.IS_COMPLEX(make_concept({ level: '3' }))).toBe(true)
-		expect(CONCEPT_FILTERS.IS_COMPLEX(make_concept({ level: '0' }))).toBe(false)
-		expect(CONCEPT_FILTERS.IS_COMPLEX(make_concept({ level: '1' }))).toBe(false)
-		expect(CONCEPT_FILTERS.IS_COMPLEX(make_concept({ level: '4' }))).toBe(false)
+		expect(CONCEPT_FILTERS.IS_COMPLEX(make_concept({ level: 2 }))).toBe(true)
+		expect(CONCEPT_FILTERS.IS_COMPLEX(make_concept({ level: 3 }))).toBe(true)
+		expect(CONCEPT_FILTERS.IS_COMPLEX(make_concept({ level: 0 }))).toBe(false)
+		expect(CONCEPT_FILTERS.IS_COMPLEX(make_concept({ level: 1 }))).toBe(false)
+		expect(CONCEPT_FILTERS.IS_COMPLEX(make_concept({ level: 4 }))).toBe(false)
 	})
 })

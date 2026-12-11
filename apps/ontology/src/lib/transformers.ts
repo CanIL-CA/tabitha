@@ -376,7 +376,7 @@ export function create_fallback_concept(
 		stem: '',
 		sense: '',
 		part_of_speech: 'Noun',
-		level: '1',
+		level: 1,
 		gloss: '',
 		brief_gloss: '',
 		categorization: '',
