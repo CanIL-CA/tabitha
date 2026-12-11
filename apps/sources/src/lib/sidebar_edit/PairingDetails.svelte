@@ -6,6 +6,7 @@
 	import { get_selected_entity } from '#lib/data/selected_entity.svelte.js'
 	import { get_ontology_senses } from '#lib/data/ontology_senses_context.svelte.js'
 	import { apply_pairing, apply_pairing_as_base, do_pairings_differ, do_concepts_differ } from '#lib/edit/bulk_edit.js'
+	import { format_concept_sense } from '@tabitha/domain/ontology'
 	import Icon from '@iconify/svelte'
 	import type { OntologyResult, SourceEntity, PairingType, ConceptKey } from '@tabitha/types'
 
@@ -56,7 +57,7 @@
 	function close_dialog() {
 		dialog_open = false
 		if (pairing_concept.stem) {
-			const details = `${data.category} ${pairing_concept.stem}-${pairing_concept.sense}`
+			const details = `${data.category} ${format_concept_sense(pairing_concept)}`
 			edit_history().record({ action: 'pairing', details, ids_before: selected_entity.ids })
 			if (is_pairing_concept_the_base) {
 				apply_pairing_as_base({ entities: selected_entity.all, base_concept: pairing_concept, pairing_type })

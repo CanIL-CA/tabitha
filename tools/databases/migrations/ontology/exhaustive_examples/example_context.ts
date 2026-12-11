@@ -1,4 +1,5 @@
 import { FEATURES } from './semantic_encoding'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 
 // Warnings raised while walking a single verse's entities. These have no reference info of their
 // own (the functions below are deep in the call stack and don't carry a SourceReference), so the
@@ -29,13 +30,13 @@ export function find_word_context({ entity_index, source_entities }: {
 		return [
 			[entity.concept, {
 				...context_args,
-				'Pairing': `${entity.pairing.stem}-${entity.pairing.sense}`,
+				'Pairing': format_concept_sense(entity.pairing),
 				// a complex word here is a mistake, but we should still document it if it occurs
 				...entity.concept.is_complex ? { 'Complex Handling': 'None' } : {},
 			}],
 			[entity.pairing, {
 				...context_args,
-				'Pairing': `${entity.concept.stem}-${entity.concept.sense}`,
+				'Pairing': format_concept_sense(entity.concept),
 				// not all pairings are complex pairings (eg. dynamic\literal and metric/biblical units)
 				...entity.pairing.is_complex ? { 'Complex Handling': 'Pairing' } : {},
 			}],
@@ -240,9 +241,9 @@ function format_concept(entity: SourceEntity) {
 	// We should maintain the whole pairing as a context argument, as this better tracks how words are used.
 	if (entity.pairing) {
 		const divider = entity.pairing.is_complex ? '/' : '\\'
-		return `${entity.concept.stem}-${entity.concept.sense}${divider}${entity.pairing.stem}-${entity.pairing.sense}`
+		return `${format_concept_sense(entity.concept)}${divider}${format_concept_sense(entity.pairing)}`
 	}
-	return `${entity.concept.stem}-${entity.concept.sense}`
+	return format_concept_sense(entity.concept)
 }
 
 function format_clause({ clause_index, source_entities }: {

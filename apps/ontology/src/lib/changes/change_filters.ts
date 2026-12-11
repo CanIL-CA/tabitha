@@ -1,7 +1,7 @@
-import { concepts_match } from '@tabitha/domain/patterns'
+import { concepts_match, parse_concept_key } from '@tabitha/domain/ontology'
 import { change_made_between_versions } from '#lib/changes/changes.js'
 import type { OntologyChange, OntologyChangeAction, OntologyChangeDataFields } from '#lib/types.js'
-import type { ConceptKey, PartOfSpeech } from '@tabitha/types'
+import type { PartOfSpeech } from '@tabitha/types'
 
 export type AffectedField = keyof OntologyChangeDataFields
 
@@ -91,14 +91,6 @@ export const AFFECTED_FIELD_LABELS: Record<AffectedField, string> = {
 	brief_gloss: 'Brief gloss',
 	categories: 'Theta grid / Categorization',
 	curated_examples: 'Curated examples',
-}
-
-export const to_concept_key = ({ concept: { stem, sense, part_of_speech } }: OntologyChange): string =>
-	`${stem}|${sense}|${part_of_speech}`
-
-export const parse_concept_key = (key: string): ConceptKey => {
-	const [stem, sense, part_of_speech] = key.split('|')
-	return { stem, sense, part_of_speech: part_of_speech as PartOfSpeech }
 }
 
 export const filter_changes = ({ changes, status, since, before, action_type, concept_key, part_of_speech, affected_field }: FilterChangesOptions): OntologyChange[] => {

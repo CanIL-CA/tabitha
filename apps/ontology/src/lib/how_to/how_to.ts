@@ -87,8 +87,3 @@ export function can_approve_how_to_change({ change, can_update }: { change: HowT
 export function is_open_how_to_suggestion(change: HowToChange): boolean {
 	return !!change.suggested_by && !change.approved_by && !change.rejected_by
 }
-
-// e.g. "disciple-A (Noun)", or "fellowship (Noun)" for an unused term
-export function format_how_to_term({ stem, sense, part_of_speech }: ConceptKey): string {
-	return `${stem}${sense ? `-${sense}` : ''} (${part_of_speech})`
-}

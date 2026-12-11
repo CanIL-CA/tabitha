@@ -12,6 +12,7 @@
 	import { enqueue } from '#lib/offline/sync.js'
 	import { create_fallback_concept } from '#lib/transformers.js'
 	import { format_reference } from '@tabitha/domain/format'
+	import { ontology_search_url } from '@tabitha/domain/urls'
 	import type { SaveResult } from '#lib/types.js'
 
 	let { data }: PageProps = $props()
@@ -162,7 +163,7 @@
 					{/if}
 					Save
 				</button>
-				<a href="/?q={data.concept_data.stem}" class="btn btn-ghost">Cancel</a>
+				<a href={ontology_search_url({ base_url: '', q: data.concept_data.stem })} class="btn btn-ghost">Cancel</a>
 				{#if editor.validation_message}
 					<span role="status" class="text-sm text-warning">{editor.validation_message}</span>
 				{/if}

@@ -3,6 +3,8 @@
 	import type { Reference } from '@tabitha/types'
 	import type { NavData } from '#lib/types.js'
 	import ReferenceSelectDialog from '#lib/ReferenceSelectDialog.svelte'
+	import { source_url } from '@tabitha/domain/urls'
+
 	type Props = {
 		nav_data: NavData
 		for_edit?: boolean
@@ -15,9 +17,9 @@
 	let ref_size = $derived(size === 'md' ? 'text-2xl' : 'text-xl')
 	let button_size = $derived(size === 'md' ? 'btn-md' : 'btn-sm')
 
-	function create_url({ type, id_primary, id_secondary, id_tertiary }: Reference) {
+	function create_url(reference: Reference) {
 		const prefix = for_edit ? '/protected/edit' : ''
-		return `${prefix}/${type}/${id_primary}/${id_secondary}/${id_tertiary}`
+		return source_url({ base_url: prefix, reference })
 	}
 </script>
 

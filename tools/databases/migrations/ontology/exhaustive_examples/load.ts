@@ -4,6 +4,7 @@ import { format_reference } from '@tabitha/domain/format'
 import { find_word_context, encoding_warnings } from './example_context'
 import { transform_semantic_encoding } from './semantic_encoding'
 import { create_logger, is_verbose } from '../../log'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 
 const log = create_logger('Ontology migration')
 
@@ -143,7 +144,7 @@ async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources
 				}
 				// If any of the other explicated concepts are present in this context, then this occurrence is likely redundant
 				const other_unmatched_complex_concepts = [...grouped_unmatched_complex.keys()].filter(k => k !== key)
-					.map(k => k.split('|')).map(([stem, sense]) => `${stem}-${sense}`)
+					.map(k => k.split('|')).map(([stem, sense]) => format_concept_sense({ stem, sense }))
 				return !other_unmatched_complex_concepts.some(c => context.includes(`"${c}"`))
 				// There may still be a rare case where a redundant occurrence is recorded, but this will catch most cases.
 			}
@@ -298,7 +299,7 @@ function show_examples(db_ontology: Database) {
 			WHERE concept_stem = ? AND concept_sense = ? AND concept_part_of_speech = ? AND ref_id_primary = ? AND ref_id_secondary = ? AND ref_id_tertiary = ?
 		`).all(stem, sense, part_of_speech, ref_id_primary, ref_id_secondary, ref_id_tertiary)
 
-		log.verbose(`––– ${stem}-${sense} in ${primary_id_name({ type: 'Bible', index: ref_id_primary })} ${ref_id_secondary}:${ref_id_tertiary} –––`)
+		log.verbose(`––– ${format_concept_sense({ stem, sense })} in ${primary_id_name({ type: 'Bible', index: ref_id_primary })} ${ref_id_secondary}:${ref_id_tertiary} –––`)
 		for (const { context_json } of examples) {
 			log.verbose(context_json)
 		}

@@ -1,13 +1,14 @@
 import { create_sources_client } from '@tabitha/api-client'
 import { PUBLIC_SOURCES_API_HOST } from '$app/env/public'
 import { compare_by_reference } from '@tabitha/domain'
+import { source_url } from '@tabitha/domain/urls'
 import type { Reference, TargetTextResult, SourceResult } from '@tabitha/types'
 import type { FilterMap } from '../types'
 
 const sources_client = create_sources_client({ base_url: PUBLIC_SOURCES_API_HOST, cache: true })
 
-export function get_sources_url({ type, id_primary, id_secondary, id_tertiary }: Reference): string {
-	return `${PUBLIC_SOURCES_API_HOST}/${type}/${id_primary}/${id_secondary}/${id_tertiary}`
+export function get_sources_url(reference: Reference): string {
+	return source_url({ base_url: PUBLIC_SOURCES_API_HOST, reference })
 }
 
 export async function fetch_source_data(reference: Reference): Promise<SourceResult | null> {

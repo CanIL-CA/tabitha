@@ -1,6 +1,6 @@
-import type { ConceptKey } from '@tabitha/types'
 import type { AlternateIssue, BracketIssue, CaseFrameIssue, ConceptLevelIssue, NounListIssue, PhraseStructureIssue, ValidationIssue } from './validation'
 import type { PageSourceEntity } from '#lib/types.js'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 
 type IssueTarget = {
 	message: string
@@ -18,10 +18,8 @@ type DescribeIssueOptions = {
 }
 
 const describe_entity = (entity: PageSourceEntity | undefined): string => {
-	return entity?.concept ? `${entity.category} '${describe_concept(entity.concept)}'` : entity?.category ?? 'Entity'
+	return entity?.concept ? `${entity.category} '${format_concept_sense(entity.concept)}'` : entity?.category ?? 'Entity'
 }
-
-const describe_concept = ({ stem, sense }: ConceptKey): string => `${stem}-${sense}`
 
 // Alternates are described with one sentence, so only the names change. Most names come from the value itself, with shared names
 // for features where telling the values apart would not help the reader.
@@ -101,7 +99,7 @@ function describe_phrase_structure({ issue, entity }: { issue: PhraseStructureIs
 }
 
 function describe_concept_level(issue: ConceptLevelIssue): string {
-	const concept = `${describe_concept(issue.concept)} (level ${issue.level})`
+	const concept = `${format_concept_sense(issue.concept)} (level ${issue.level})`
 	switch (issue.reason) {
 		case 'complex_outside_complex_context':
 			return `${issue.concept.part_of_speech} ${concept} is a complex concept, but it is not in a complex pairing or complex vocabulary alternate.`
@@ -113,7 +111,7 @@ function describe_concept_level(issue: ConceptLevelIssue): string {
 }
 
 function describe_case_frame(issue: CaseFrameIssue): string {
-	const label = `${issue.category} ${describe_concept(issue.concept)}`
+	const label = `${issue.category} ${format_concept_sense(issue.concept)}`
 	switch (issue.reason) {
 		case 'no_categories': {
 			const categories_label = issue.category === 'Verb' ? 'theta grid' : 'usage'

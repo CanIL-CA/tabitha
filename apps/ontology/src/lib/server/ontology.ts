@@ -1,10 +1,10 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
-import { normalize_wildcards, parse_concept_sense, concepts_match } from '@tabitha/domain/patterns'
+import { normalize_wildcards, parse_concept_sense, concepts_match, format_concept_key } from '@tabitha/domain/ontology'
 import { primary_id_name } from '@tabitha/domain/source'
 import { decode_categorization, transform_curated_examples } from '#lib/transformers.js'
 import { get_pending_changes, without_review_notes } from './changes/changes'
 import type { Concept, DbRowConcept, DbRowExample, HowToHint } from '#lib/types.js'
-import type { ConceptKey, ConceptSearchFilter, ConceptExample, SimplificationHint } from '@tabitha/types'
+import type { ConceptSearchFilter, ConceptExample, SimplificationHint } from '@tabitha/types'
 import type { ConceptLookupKey } from './concept_embeddings'
 
 // refs:
@@ -272,11 +272,11 @@ export function merge_how_to_results({ concepts, how_to_results }: MergeHowToRes
 	const concept_map = new Map<string, Concept>()
 
 	for (const concept of merged_concepts) {
-		concept_map.set(create_concept_key(concept), concept)
+		concept_map.set(format_concept_key(concept), concept)
 	}
 
 	for (const how_to of how_to_results) {
-		const key = create_concept_key(how_to)
+		const key = format_concept_key(how_to)
 		const existing_concept = concept_map.get(key)
 		if (existing_concept) {
 			existing_concept.how_to_hints.push(how_to)
@@ -291,7 +291,7 @@ export function merge_how_to_results({ concepts, how_to_results }: MergeHowToRes
 	// A hint whose concept isn't among the results is for a term that isn't in the Ontology
 	function create_how_to_result(hint: HowToHint): Concept {
 		return {
-			id: create_concept_key(hint),
+			id: format_concept_key(hint),
 			stem: hint.stem,
 			sense: hint.sense,
 			part_of_speech: hint.part_of_speech,
@@ -308,10 +308,6 @@ export function merge_how_to_results({ concepts, how_to_results }: MergeHowToRes
 			how_to_hints: [hint],
 			pending_changes: [],
 		}
-	}
-
-	function create_concept_key({ stem, sense, part_of_speech }: ConceptKey | Concept): string {
-		return `${stem}-${sense}-${part_of_speech}`
 	}
 }
 

@@ -5,6 +5,7 @@
 	import { DisplayPreference, Table } from '#lib/search/index.js'
 	import AddConceptButton from '#lib/AddConceptButton.svelte'
 	import ReviewSuggestedButton from '#lib/ReviewSuggestedButton.svelte'
+	import { format_concept_key } from '@tabitha/domain/ontology'
 	import type { PageProps } from './$types'
 
 	let { data }: PageProps = $props()
@@ -39,7 +40,7 @@
 
 {#if display_preference === 'grid'}
 	<section class="mt-8 flex flex-row flex-wrap gap-10">
-		{#each matches as concept (`${concept.stem}-${concept.sense}-${concept.part_of_speech}`)}
+		{#each matches as concept (format_concept_key(concept))}
 			<SummaryCard {concept} show_how_to={matches.length <= 5} />
 		{/each}
 	</section>

@@ -1,6 +1,7 @@
 import { create_token_filter } from '#lib/rules/rules_parser.js'
 import { create_lookup_result, create_token, TOKEN_TYPE } from '#lib/token.js'
 import { find_enclosing_np_start, get_np_head } from './phrase_helpers'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 import type { NounListEntry, EditorAnalyzedEntity } from '@tabitha/types'
 import type { Sentence, Token } from '#lib/types.js'
 import type { TokenFilter } from '#lib/rules/types.js'
@@ -180,7 +181,7 @@ export function assign_noun_list_indexes(entities: EditorAnalyzedEntity[]) {
 		if (!entity.concept || entity.concept.part_of_speech !== 'Noun') {
 			return
 		}
-		const current_noun = `${entity.concept.stem}-${entity.concept.sense}`
+		const current_noun = format_concept_sense(entity.concept)
 
 		const existing = noun_list.filter(({ noun }) => noun === current_noun)
 		let noun_list_index: string

@@ -1,6 +1,7 @@
 import type { ValidationIssue } from './validation'
 import type { PageSourceEntity } from '#lib/types.js'
 import type { Reference } from '@tabitha/types'
+import { curated_example_url } from '@tabitha/domain/urls'
 
 type CuratedExampleLinkOptions = {
 	issue: ValidationIssue
@@ -23,7 +24,5 @@ export function build_curated_example_link({ issue, source_entities, reference, 
 	const is_word_concept = word_concept?.stem === stem && word_concept.sense === sense && word_concept.part_of_speech === part_of_speech
 	if (!is_word_concept) return undefined
 
-	const concept_param = encodeURIComponent(`${stem}-${sense}-${part_of_speech}`)
-	const reference_param = [reference.type, reference.id_primary, reference.id_secondary, reference.id_tertiary].map(encodeURIComponent).join('/')
-	return `${ontology_host}/protected/concept/curated_example?concept=${concept_param}&reference=${reference_param}&entity=${entity_id}`
+	return curated_example_url({ base_url: ontology_host, concept: issue.concept, reference, entity_id })
 }

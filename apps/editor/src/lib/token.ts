@@ -1,5 +1,5 @@
 import { LOOKUP_FILTERS } from '#lib/lookup_filters.js'
-import { REGEXES } from '#lib/regexes.js'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 import type { CheckerMessage, CheckerMessageLabel, CheckerMessageType, CheckerTextInsertion, CheckerTokenType } from '@tabitha/types'
 import type { CaseFrameResult } from '#lib/rules/case_frame/types.js'
 import type { RuleTriggerContext } from '#lib/rules/types.js'
@@ -110,7 +110,7 @@ export function format_token_message({ trigger_context: { tokens, trigger_token,
 			.replaceAll(`{${context_prefix}stem}`, stem)
 			.replaceAll(`{${context_prefix}token}`, token.token)
 			.replaceAll(`{${context_prefix}category}`, result?.part_of_speech ?? 'word')
-			.replaceAll(`{${context_prefix}sense}`, result ? stem_with_sense(result) : stem)
+			.replaceAll(`{${context_prefix}sense}`, result ? format_concept_sense(result) : stem)
 	}
 }
 
@@ -130,11 +130,6 @@ export function is_one_part_of_speech(token: Pick<Token, 'lookup_results'>): boo
 		return false
 	}
 	return token.lookup_results.every(LOOKUP_FILTERS.IS_PART_OF_SPEECH(part_of_speech_0))
-}
-
-export function split_stem_and_sense(term: string): { stem: string, sense: string } {
-	const match = term.match(REGEXES.EXTRACT_STEM_AND_SENSE)!
-	return { stem: match[1], sense: match[2] ?? '' }
 }
 
 export function add_tag_to_token({ token, tag, rule_id = 'Unknown' }: { token: Token; tag: Tag; rule_id?: string }) {
@@ -177,10 +172,6 @@ export function flatten_token(token: Token): Token[] {
 
 export function flatten_sentence(sentence: Sentence): Token[] {
 	return flatten_token(sentence.clause)
-}
-
-export function stem_with_sense(result: { stem: string, sense: string }): string {
-	return result.sense.length ? `${result.stem}-${result.sense}` : result.stem
 }
 
 type CreatLookupResultOptions = Partial<Omit<LookupResult, 'case_frame'>>

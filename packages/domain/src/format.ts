@@ -1,4 +1,4 @@
-import { Reference } from '@tabitha/types'
+import type { Reference } from '@tabitha/types'
 
 export type LocaleSettings = {
 	locale: string

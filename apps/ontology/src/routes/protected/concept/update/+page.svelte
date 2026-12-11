@@ -14,6 +14,7 @@
 	import { enqueue } from '#lib/offline/sync.js'
 	import { check_for_pending_change } from '#lib/offline/pending.js'
 	import { diff_change_fields } from '#lib/changes/changes.js'
+	import { ontology_search_url } from '@tabitha/domain/urls'
 	import type { ConceptUpdateData, SaveResult } from '#lib/types.js'
 
 	let { data }: PageProps = $props()
@@ -207,7 +208,7 @@
 					{/if}
 					Save
 				</button>
-				<a href={data.change_id ? '/protected/changes' : `/?q=${concept_data.stem}`} class="btn btn-ghost">Cancel</a>
+				<a href={data.change_id ? '/protected/changes' : ontology_search_url({ base_url: '', q: concept_data.stem })} class="btn btn-ghost">Cancel</a>
 			</div>
 		</form>
 

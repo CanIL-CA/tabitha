@@ -1,10 +1,9 @@
 import { calculate_noun_list_index, calculate_noun_list_position, get_pairing_separator } from '#lib/encoding/semantic_encoding.ts'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 import type { NounListEntry } from '@tabitha/types'
 import type { PageSourceEntity } from '#lib/types.js'
 
 export type NounListRow = NounListEntry & { entity_ids: number[] }
-
-const concept_key = ({ stem, sense }: { stem: string, sense: string }): string => `${stem}-${sense}`
 
 /**
  * The noun list as the entities currently use it: one row per index from 1 up to the highest index in use.
@@ -17,8 +16,8 @@ export function build_noun_list_rows({ source_entities }: { source_entities: Pag
 		if (!noun_list_index || !concept) continue
 
 		const separator = get_pairing_separator({ pairing_type })
-		const pairing_key = pairing_concept ? `${concept_key(pairing_concept)}` : ''
-		const key = `${concept_key(concept)}${separator}${pairing_key}`
+		const pairing_key = pairing_concept ? format_concept_sense(pairing_concept) : ''
+		const key = `${format_concept_sense(concept)}${separator}${pairing_key}`
 		const row = rows_by_index.get(noun_list_index)
 		if (!row) {
 			rows_by_index.set(noun_list_index, { index: noun_list_index, noun: key, entity_ids: [id] })

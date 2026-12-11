@@ -3,6 +3,7 @@ import { CATEGORY_ABBREVIATIONS, CATEGORY_CODE_LOOKUP, CATEGORY_NAME_LOOKUP, WOR
 import { load_source_feature_map, load_target_feature_map, decode_features, encode_features } from './features'
 import { structure_entities } from './structured'
 import { IS_CARDINAL_NUMBER } from '@tabitha/domain/patterns'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 import type { SourceEntityCategory, SourceConceptData, SourceEntity, TargetEntity, PairingType, PartOfSpeech, EncodingEntityCategory } from '@tabitha/types'
 import type { PageSourceEntity } from '#lib/types.js'
 
@@ -134,7 +135,7 @@ const BIBLICAL_UNITS = ['bath-A', 'beka-A', 'cor-A', 'cubit-A', 'drachma-A', 'ep
 function determine_pairing_type({ separator, pairing_stem, pairing_sense }: { separator: string, pairing_stem: string, pairing_sense: string }): PairingType {
 	if (separator === '\\' || separator === '|') {
 		return 'dynamic-literal'
-	} else if (BIBLICAL_UNITS.includes(`${pairing_stem}-${pairing_sense}`) || IS_CARDINAL_NUMBER.test(pairing_stem)) {
+	} else if (BIBLICAL_UNITS.includes(format_concept_sense({ stem: pairing_stem, sense: pairing_sense })) || IS_CARDINAL_NUMBER.test(pairing_stem)) {
 		return 'metric-biblical'
 	} else {
 		return 'simple-complex'

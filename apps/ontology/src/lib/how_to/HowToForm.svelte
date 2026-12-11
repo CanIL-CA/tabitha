@@ -4,6 +4,7 @@
 	import { Toast } from '@tabitha/ui'
 	import { parts_of_speech } from '#lib/lookups.js'
 	import { how_to_field_labels, is_unused_term } from './how_to.js'
+	import { ontology_search_url } from '@tabitha/domain/urls'
 	import type { HowToFields, SaveResult } from '#lib/types.js'
 
 	type Props = {
@@ -127,7 +128,7 @@
 			{/if}
 			{action}
 		</button>
-		<a href="/?q={encodeURIComponent(fields.stem)}" class="btn btn-ghost">Cancel</a>
+		<a href={ontology_search_url({ base_url: '', q: fields.stem })} class="btn btn-ghost">Cancel</a>
 
 		{#if id !== undefined}
 			<button type="button" onclick={() => delete_dialog?.showModal()} disabled={saving} class="btn btn-error btn-outline ml-auto">

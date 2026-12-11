@@ -1,0 +1,129 @@
+import type { ConceptKey, PartOfSpeech } from '@tabitha/types'
+
+/**
+ * Matches linguistic concept-sense identifiers formatted as `<stem>-<SENSE_LETTER>`.
+ *
+ * @example
+ * Positive: "love-A", "grace-B", "holy_spirit-A"
+ * Negative: "love", "love-1", "love-a"
+ */
+const CONCEPT_SENSE_REGEX = /^(.*)-([A-Z])$/
+
+const SENSE_LETTER_REGEX = /^[A-Z]$/
+
+/**
+ * Matches UI search wildcard characters (`*` and `#`).
+ *
+ * @example
+ * Positive: "lov*", "gr#ce", "*peace*"
+ * Negative: "love", "grace"
+ */
+const SQL_WILDCARD_CHAR_REGEX = /[*#]/g
+
+/**
+ * Matches linguistic gloss classifier prefixes used in source data dictionaries.
+ *
+ * @example
+ * Positive: "(universal primitive) ", "(LDV) ", "(complex) ", "(complex alternate) ", "(inexplicable) "
+ * Negative: "(noun)", "(verb)"
+ */
+const GLOSS_CLASSIFIER_REGEX = /\((universal primitive|LDV|complex|complex alternate|inexplicable)\) /g
+
+/**
+ * Normalizes user search wildcards (`*` and `#`) into SQL `LIKE` wildcard `%`.
+ *
+ * @param wildcard_str Search query string containing possible `*` or `#`
+ * @returns Normalized SQL search pattern
+ *
+ * @example
+ * normalize_wildcards("lov*") -> "lov%"
+ * normalize_wildcards("gr#ce") -> "gr%ce"
+ */
+export function normalize_wildcards(wildcard_str: string): string {
+	return wildcard_str.replace(SQL_WILDCARD_CHAR_REGEX, '%')
+}
+
+/**
+ * Parses a concept-sense key into its constituent stem and uppercase sense letter.
+ *
+ * @param key Potential concept sense identifier (e.g. "love-A")
+ * @returns Parsed object with stem and sense, or null if key does not match
+ *
+ * @example
+ * parse_concept_sense("love-A") -> { stem: "love", sense: "A" }
+ * parse_concept_sense("invalid") -> null
+ */
+export function parse_concept_sense(key: string): { stem: string; sense: string } | null {
+	const match = key.trim().match(CONCEPT_SENSE_REGEX)
+	if (!match) return null
+	return {
+		stem: match[1],
+		sense: match[2],
+	}
+}
+
+/**
+ * Parses a composite concept key formatted as `<stem>-<SENSE_LETTER>-<part_of_speech>` into its
+ * constituent stem, sense, and part of speech. Reads from the right, since a part of speech never has
+ * a hyphen but a stem can, so hyphenated stems like "father-in-law" survive. Splitting rather than
+ * matching `/^(.+?)-([A-Z])-(.+)$/` keeps it linear on keys from URL params, where that regex
+ * backtracks quadratically.
+ *
+ * @param key Potential composite concept identifier (e.g. "love-A-Verb")
+ * @returns Parsed ConceptKey object, or null if key does not match
+ *
+ * @example
+ * parse_concept_key("love-A-Verb") -> { stem: "love", sense: "A", part_of_speech: "Verb" }
+ * parse_concept_key("invalid") -> null
+ */
+export function parse_concept_key(key: string): ConceptKey | null {
+	const parts = key.trim().split('-')
+	const part_of_speech = parts.pop() ?? ''
+	const sense = parts.pop() ?? ''
+	const stem = parts.join('-')
+	if (!stem || !part_of_speech || !SENSE_LETTER_REGEX.test(sense)) return null
+
+	return { stem, sense, part_of_speech: part_of_speech as PartOfSpeech }
+}
+
+/**
+ * Writes a concept's stem and sense the way `parse_concept_sense` reads them.
+ *
+ * @example
+ * format_concept_sense({ stem: "love", sense: "A" }) -> "love-A"
+ */
+export function format_concept_sense({ stem, sense }: { stem: string; sense: string }): string {
+	return `${stem}-${sense}`
+}
+
+/**
+ * Writes a concept's stem, sense and part of speech the way `parse_concept_key` reads them.
+ *
+ * @example
+ * format_concept_key({ stem: "love", sense: "A", part_of_speech: "Verb" }) -> "love-A-Verb"
+ */
+export function format_concept_key({ stem, sense, part_of_speech }: { stem: string; sense: string; part_of_speech: string }): string {
+	return `${format_concept_sense({ stem, sense })}-${part_of_speech}`
+}
+
+type ConceptCompare = Omit<ConceptKey, 'part_of_speech'> & {
+	part_of_speech: string
+}
+
+export function concepts_match({ a, b }: { a: ConceptCompare, b: ConceptCompare }) {
+	return a.stem === b.stem && a.sense === b.sense && a.part_of_speech === b.part_of_speech
+}
+
+/**
+ * Strips dictionary classifier prefixes from a gloss definition.
+ *
+ * @param gloss Raw gloss text with potential classifier prefix
+ * @returns Clean gloss text
+ *
+ * @example
+ * strip_gloss_classifiers("(universal primitive) to know") -> "to know"
+ * strip_gloss_classifiers("(complex) father-in-law") -> "father-in-law"
+ */
+export function strip_gloss_classifiers(gloss: string): string {
+	return gloss.replace(GLOSS_CLASSIFIER_REGEX, '')
+}

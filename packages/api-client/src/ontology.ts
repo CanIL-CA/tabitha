@@ -1,5 +1,6 @@
 import type { ConceptSearchFilter, OntologyResult, ConceptKey, ConceptExample } from '@tabitha/types'
 import { create_http_client, type ClientOptions } from './http'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 
 export type OntologyClient = ReturnType<typeof create_ontology_client>
 export type OntologyClientOptions = ClientOptions
@@ -46,8 +47,7 @@ export function create_ontology_client(options: OntologyClientOptions) {
 		 * Look up a single concept by its stem, sense, and optional part of speech.
 		 */
 		async get_concept({ stem, sense, part_of_speech }: ConceptKey): Promise<OntologyResult | null> {
-			const query = `${stem}-${sense}`
-			const results = await this.search_concepts({ q: query, category: part_of_speech })
+			const results = await this.search_concepts({ q: format_concept_sense({ stem, sense }), category: part_of_speech })
 			return results.find(r => r.stem === stem && r.sense === sense) ?? null
 		},
 
@@ -63,7 +63,7 @@ export function create_ontology_client(options: OntologyClientOptions) {
 		 */
 		async get_examples({ concept: { stem, sense, part_of_speech }, source }: { concept: ConceptKey, source?: string }): Promise<ConceptExample[] | null> {
 			return await http.get<ConceptExample[]>('/examples', {
-				params: { concept: `${stem}-${sense}`, part_of_speech, source },
+				params: { concept: format_concept_sense({ stem, sense }), part_of_speech, source },
 			})
 		},
 	}

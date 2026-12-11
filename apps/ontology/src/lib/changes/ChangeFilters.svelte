@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { page } from '$app/state'
 	import { goto } from '$app/navigation'
-	import { AFFECTED_FIELD_LABELS, STATUS_LABELS, parse_concept_key, to_change_filter_params, to_concept_key, type ChangeFilterValues, type ChangeStatus } from '#lib/changes/change_filters.js'
+	import { format_concept } from '#lib/format.js'
+	import { format_concept_key } from '@tabitha/domain/ontology'
+	import { AFFECTED_FIELD_LABELS, STATUS_LABELS, to_change_filter_params, type ChangeFilterValues, type ChangeStatus } from '#lib/changes/change_filters.js'
 	import { parts_of_speech } from '#lib/lookups.js'
 	import type { OntologyChange } from '#lib/types.js'
 
@@ -25,7 +27,7 @@
 	}
 
 	let all_versions = $derived(new Set(changes.map(change => change.version).filter(version => version && version !== 'Failed')))
-	let all_concepts = $derived([...new Set(changes.map(to_concept_key))].toSorted())
+	let all_concepts = $derived([...new Map(changes.map(({ concept }) => [format_concept_key(concept), concept]))].toSorted(([a], [b]) => a.localeCompare(b)))
 	let changed_parts_of_speech = $derived(parts_of_speech.filter(pos => changes.some(change => change.concept.part_of_speech === pos)))
 </script>
 
@@ -101,9 +103,8 @@
 
 			<select bind:value={filters.concept_key} class="select text-base-content">
 				<option value={null}>All</option>
-				{#each all_concepts as key}
-					{@const { stem, sense, part_of_speech } = parse_concept_key(key)}
-					<option value={key}>{stem}-{sense} ({part_of_speech})</option>
+				{#each all_concepts as [key, concept] (key)}
+					<option value={key}>{format_concept(concept)}</option>
 				{/each}
 			</select>
 		</fieldset>

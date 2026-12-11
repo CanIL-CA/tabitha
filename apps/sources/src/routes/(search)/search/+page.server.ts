@@ -4,6 +4,7 @@ import { record_usage_event, type SearchEvent } from '@tabitha/usage'
 import { search_phase_1 } from '#lib/data/phase_1_search.js'
 import { is_reference_query, parse_reference } from '@tabitha/domain/reference'
 import type { PageServerLoad } from './$types'
+import { source_url } from '@tabitha/domain/urls'
 
 export async function load({ locals: { source_db }, url: { searchParams } }: Parameters<PageServerLoad>[0]) {
 	const q = searchParams.get('q')?.trim() ?? ''
@@ -19,10 +20,9 @@ export async function load({ locals: { source_db }, url: { searchParams } }: Par
 			record_search({ scope: 'reference', result_count: 0, note: 'invalid_reference' })
 			error(400, 'Invalid reference format. Must be in the format "(book) (chapter):(verse)", "(book) (chapter)", or "(book)"')
 		}
-		const { type, id_primary, id_secondary, id_tertiary } = parsed_ref
 
 		record_search({ scope: 'reference', result_count: null })
-		redirect(303, `/${type}/${id_primary}/${id_secondary}/${id_tertiary}`)
+		redirect(303, source_url({ base_url: '', reference: parsed_ref }))
 	}
 
 	const results = await search_phase_1({ db: source_db('Bible'), q })

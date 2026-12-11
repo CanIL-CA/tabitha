@@ -1,5 +1,6 @@
 import { create_http_client, type ClientOptions } from './http'
 import { sanitize_input_whitespace } from './text'
+import { source_url } from '@tabitha/domain/urls'
 import type {
 	SourceResult,
 	SourceStatus,
@@ -44,14 +45,14 @@ export function create_sources_client(options: SourcesClientOptions) {
 		 * Retrieve raw source data for a specific Bible verse.
 		 */
 		async get_source(ref: Reference): Promise<SourceResult | null> {
-			return http.get<SourceResult>(`/${ref.type}/${ref.id_primary}/${ref.id_secondary}/${ref.id_tertiary}`)
+			return http.get<SourceResult>(source_url({ base_url: '', reference: ref }))
 		},
 
 		/**
 		 * Retrieve simplified JSON encoding for a verse, optionally including glosses.
 		 */
 		async get_simplified_json({ ref, include_glosses } : { ref: Reference, include_glosses?: boolean }): Promise<SourceSimpleJsonResult | null> {
-			return http.get<SourceSimpleJsonResult>(`/${ref.type}/${ref.id_primary}/${ref.id_secondary}/${ref.id_tertiary}/simple-json`, {
+			return http.get<SourceSimpleJsonResult>(`${source_url({ base_url: '', reference: ref })}/simple-json`, {
 				params: { glosses: include_glosses ? 'true' : undefined },
 			})
 		},

@@ -2,6 +2,7 @@
 	import { fade } from 'svelte/transition'
 	import Icon from '@iconify/svelte'
 	import { PUBLIC_ONTOLOGY_API_HOST } from '$app/env/public'
+	import { ontology_search_url } from '@tabitha/domain/urls'
 	import type { FilterMap, ReturnTo } from '#lib/types.js'
 
 	type Props = {
@@ -45,7 +46,7 @@
 		<form class="flex flex-wrap items-center gap-4 bg-base-200 p-4 rounded-box border border-base-300">
 			{#if return_to?.app === 'ontology'}
 				<div>
-					<a href="{PUBLIC_ONTOLOGY_API_HOST}{return_to.q ? `?q=${return_to.q}&scope=stems` : '/'}" class="btn btn-primary btn-sm">
+					<a href={ontology_search_url({ base_url: PUBLIC_ONTOLOGY_API_HOST, q: return_to.q, scope: 'stems' })} class="btn btn-primary btn-sm">
 						<Icon icon="mdi:arrow-left-thin" class="h-5 w-5" />
 						Return to Ontology
 					</a>

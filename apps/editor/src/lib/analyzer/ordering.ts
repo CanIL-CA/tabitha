@@ -2,6 +2,7 @@ import { create_token_filter } from '#lib/rules/rules_parser.js'
 import { TOKEN_TYPE } from '#lib/token.js'
 import { PUNCTUATION_PARTICLE_STEMS } from './other_rules'
 import { get_span_contents, is_np_start, is_vp_start, is_adjp_start, is_phrase_start, split_constituents, type ConstituentSpan } from './phrase_helpers'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 import type { Sentence, Token } from '#lib/types.js'
 import type { TokenFilter } from '#lib/rules/types.js'
 
@@ -176,5 +177,5 @@ const is_adposition = create_token_filter({ 'category': 'Adposition' })
 
 function get_clause_adposition_sense(clause: Token): string {
 	const adposition = clause.sub_tokens.find(is_adposition)?.lookup_results[0]
-	return adposition ? `${adposition.stem}-${adposition.sense}` : ''
+	return adposition ? format_concept_sense(adposition) : ''
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { APPLIED_CHANGE_FILTERS, NO_CHANGE_FILTERS, filter_changes, parse_change_filters, parse_concept_key, to_change_filter_params, to_concept_key } from './change_filters'
+import { APPLIED_CHANGE_FILTERS, NO_CHANGE_FILTERS, filter_changes, parse_change_filters, to_change_filter_params } from './change_filters'
 import type { OntologyChange } from '#lib/types.js'
 
 function make_change({ id, stem = 'love', sense = 'A', part_of_speech = 'Verb', action = 'update', version = null, data = {} }: {
@@ -24,15 +24,6 @@ function make_change({ id, stem = 'love', sense = 'A', part_of_speech = 'Verb', 
 	}
 }
 
-describe('concept keys', () => {
-	it('round-trips a concept through its key', () => {
-		const change = make_change({ id: 1, stem: 'give-up', sense: 'B', part_of_speech: 'Noun' })
-
-		expect(to_concept_key(change)).toBe('give-up|B|Noun')
-		expect(parse_concept_key('give-up|B|Noun')).toEqual(change.concept)
-	})
-})
-
 describe('filter_changes', () => {
 	const changes = [
 		make_change({ id: 1, action: 'create', version: '3.0.9501' }),
@@ -51,8 +42,8 @@ describe('filter_changes', () => {
 	})
 
 	it('filters by concept, matching the stem, sense and part of speech together', () => {
-		expect(ids(filter_changes({ changes, ...NO_CHANGE_FILTERS, concept_key: 'faith|A|Noun' }))).toEqual([3])
-		expect(ids(filter_changes({ changes, ...NO_CHANGE_FILTERS, concept_key: 'faith|A|Verb' }))).toEqual([])
+		expect(ids(filter_changes({ changes, ...NO_CHANGE_FILTERS, concept_key: 'faith-A-Noun' }))).toEqual([3])
+		expect(ids(filter_changes({ changes, ...NO_CHANGE_FILTERS, concept_key: 'faith-A-Verb' }))).toEqual([])
 	})
 
 	it('filters by version, leaving out changes that have no version yet', () => {
@@ -67,7 +58,7 @@ describe('filter_changes', () => {
 	})
 
 	it('applies every filter at once', () => {
-		const filtered = filter_changes({ changes, status: 'all', since: '3.0.9501', before: 'all', action_type: 'update', concept_key: 'love|A|Verb', part_of_speech: 'Verb', affected_field: 'all' })
+		const filtered = filter_changes({ changes, status: 'all', since: '3.0.9501', before: 'all', action_type: 'update', concept_key: 'love-A-Verb', part_of_speech: 'Verb', affected_field: 'all' })
 
 		expect(ids(filtered)).toEqual([2])
 	})

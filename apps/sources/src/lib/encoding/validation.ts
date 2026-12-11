@@ -2,6 +2,7 @@ import { is_boundary_end, is_boundary_start } from './entity_filters'
 import { is_used_in_source } from './features'
 import { build_noun_list_rows } from '#lib/data/noun_list.js'
 import { find_sense, type SensesByConcept } from '#lib/data/ontology_senses.js'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 import type { ConceptKey, SourceEntityCategory } from '@tabitha/types'
 import type { PageSourceEntity } from '#lib/types.js'
 
@@ -499,7 +500,7 @@ function find_agent_identities({ source_entities, clause }: ClauseOptions): Set<
 	const agent_identities = find_children({ source_entities, parent: clause })
 		.filter(entity => entity.category === 'Noun Phrase' && get_feature_value({ entity, feature_name: 'Semantic Role' }) === MOST_AGENT_LIKE)
 		.flatMap(phrase => find_children({ source_entities, parent: phrase }).filter(({ category }) => category === 'Noun'))
-		.map(({ noun_list_index, concept }) => noun_list_index ?? (concept ? `${concept.stem}-${concept.sense}` : ''))
+		.map(({ noun_list_index, concept }) => noun_list_index ?? (concept ? format_concept_sense(concept) : ''))
 		.filter(identity => identity !== '')
 	return new Set(agent_identities)
 }
