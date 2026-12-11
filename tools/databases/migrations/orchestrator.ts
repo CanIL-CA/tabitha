@@ -7,7 +7,7 @@ import { create_logger } from './log'
 import { deploy_to_d1 } from './deploy'
 import { intake } from './intake'
 import { rebuild_examples } from './ontology/examples'
-import { read_ontology_database_name, to_d1_importable } from './ontology/live'
+import { read_live_ontology_version, read_ontology_database_name, to_d1_importable } from './ontology/live'
 import { complex_rules_differ, import_rules, is_newer_rules_version, read_delivered_rules, read_live_rules, rules_version_label } from './ontology/rules'
 import { examples_rebuild_reason, old_inputs_message, plan_migration, type PlannedTask, type TaskFamily, type TaskId } from './plan'
 import { latest_dated_file, resolve_dated_file } from './resolve_dated_file'
@@ -125,6 +125,13 @@ try {
 	// Sources_Bible reads verse status from Kanboard, so stop now rather than after the long steps if it can't.
 	if (plan.tasks.some(task => task.id === 'Sources_Bible' && task.changed)) kanboard_config()
 
+	// Each Sources database records the Ontology version its encodings need (#341): production's,
+	// the newest TBTA users can have.
+	const family_args: Record<TaskFamily, string[]> = {
+		Sources: plan.tasks.some(task => task.family === 'Sources' && task.changed) ? ['--ontology-version', await read_live_ontology_version('production')] : [],
+		Targets: [],
+	}
+
 	for (const task of plan.tasks) {
 		const migrated_step = `${task.id}:migrated` as const
 		const dumped_step = `${task.id}:dumped` as const
@@ -145,7 +152,7 @@ try {
 				log.step(`Copying forward ${basename(task.previous_output_file)} -> ${basename(task.output_file)}...`)
 				await cp(task.previous_output_file, task.output_file)
 			}
-			await $`bun migrations/${task.family.toLowerCase()}/migrate.ts ${task.migrate_args} ${task.output_file}`
+			await $`bun migrations/${task.family.toLowerCase()}/migrate.ts ${family_args[task.family]} ${task.migrate_args} ${task.output_file}`
 			await mark_done({ run, step: migrated_step, completed_steps })
 		}
 

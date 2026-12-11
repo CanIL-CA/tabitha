@@ -8,6 +8,8 @@
 	import { create_fallback_concept } from '#lib/transformers.js'
 	import { EMPTY_STEM_SENSES, look_up_stem_senses } from '#lib/concept_form/stem_senses.js'
 	import { validate_concept } from '#lib/concept_form/validation.js'
+	import { EMPTY_CONCEPT_HOW_TO_ENTRY, how_to_entry_allowed, is_empty_how_to_entry } from '#lib/concept_form/how_to_entry.js'
+	import { HOW_TO_FIELD_LABELS } from '#lib/how_to/how_to.js'
 	import Header from '#lib/card/Header.svelte'
 	import { Toast } from '@tabitha/ui'
 	import { enqueue } from '#lib/offline/sync.js'
@@ -25,6 +27,9 @@
 	let comment = $state(data.comment)
 	// a user who can't add concepts directly records a suggestion, and so does anyone editing one
 	let is_suggestion = $derived(Boolean(data.change_id) || !data.user?.permissions.can_add)
+
+	let how_to = $state({ ...EMPTY_CONCEPT_HOW_TO_ENTRY })
+	let show_how_to = $derived(how_to_entry_allowed({ permissions: data.user?.permissions, level: concept_data.level, is_editing_suggestion: Boolean(data.change_id) }))
 
 	let validation = $derived(validate_concept(concept_data))
 	let can_save = $derived(concept_data.stem && concept_data.sense && concept_data.part_of_speech && Object.keys(validation.errors).length === 0)
@@ -53,7 +58,8 @@
 		dismiss_toast()
 
 		try {
-			const outcome = await enqueue({ action: 'create', body: { ...$state.snapshot(concept_data), change_id: data.change_id, comment: is_suggestion ? comment : undefined } })
+			const how_to_entry = show_how_to && !is_empty_how_to_entry(how_to) ? $state.snapshot(how_to) : undefined
+			const outcome = await enqueue({ action: 'create', body: { ...$state.snapshot(concept_data), change_id: data.change_id, comment: is_suggestion ? comment : undefined, how_to: how_to_entry } })
 
 			if (outcome.type === 'failed') {
 				error_message = outcome.message
@@ -251,6 +257,33 @@
 					<p class="label text-xs text-error">{validation.errors.categories[0]}</p>
 				{/if}
 			</section>
+
+			{#if show_how_to}
+				<fieldset aria-describedby="how-to-hint" class="fieldset gap-4 border border-base-300 rounded-box p-4">
+					<legend class="fieldset-legend font-semibold">How-to entry</legend>
+					<p id="how-to-hint" class="label text-xs text-accent">optional</p>
+
+					<fieldset class="fieldset">
+						<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.structure}</legend>
+						<input name="how_to_structure" bind:value={how_to.structure} class="input input-bordered w-full" />
+					</fieldset>
+
+					<fieldset class="fieldset">
+						<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.pairing}</legend>
+						<input name="how_to_pairing" bind:value={how_to.pairing} class="input input-bordered w-full max-w-md" />
+					</fieldset>
+
+					<fieldset class="fieldset">
+						<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.explication}</legend>
+						<textarea name="how_to_explication" bind:value={how_to.explication} class="textarea textarea-bordered field-sizing-content w-full" rows="2"></textarea>
+					</fieldset>
+
+					<fieldset class="fieldset">
+						<legend class="fieldset-legend font-semibold">{HOW_TO_FIELD_LABELS.notes}</legend>
+						<textarea name="how_to_notes" bind:value={how_to.notes} class="textarea textarea-bordered field-sizing-content w-full" rows="2"></textarea>
+					</fieldset>
+				</fieldset>
+			{/if}
 
 			{#if is_suggestion}
 				<fieldset class="fieldset">

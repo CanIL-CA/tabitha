@@ -184,13 +184,14 @@ export async function approve_batch({ db, batch_id, user_id }: { db: D1DatabaseS
 	return (await get_change_batch({ db, batch_id }))!
 }
 
-export async function apply_single_change_directly({ db, change }: { db: D1DatabaseSession, change: NewSourceChange }): Promise<SourceChangeBatch> {
+export async function apply_single_change_directly({ db, ontology_db, change }: { db: D1DatabaseSession, ontology_db: D1DatabaseSession, change: NewSourceChange }): Promise<SourceChangeBatch> {
+	const ontology_version = await get_ontology_version(ontology_db)
 	const saved_change = await save_single_source_change({ db, change })
 	const approved_batch = await approve_batch({ db, batch_id: saved_change.batch.id, user_id: change.user_id })
 	const applied_batch = await apply_batch({ db, type: change.reference.type, batch: approved_batch })
 
 	if (applied_batch.applied_date && applied_batch.version) {
-		await set_version({ db, version: applied_batch.version })
+		await set_version({ db, version: applied_batch.version, ontology_version })
 	}
 
 	return applied_batch
@@ -328,12 +329,20 @@ export async function get_version(db: D1DatabaseSession): Promise<string> {
 	return version || ''
 }
 
-async function set_version({ db, version }: { db: D1DatabaseSession, version: string }) {
+// The Ontology version the encodings need (#341): the live one when they were last written, a safe
+// minimum since the live version only goes up.
+async function set_version({ db, version, ontology_version }: { db: D1DatabaseSession, version: string, ontology_version: string }) {
 	const sql = `
 		UPDATE Version
-		SET version = ?
+		SET version = ?, ontology_version = ?
 	`
-	await db.prepare(sql).bind(version).run()
+	await db.prepare(sql).bind(version, ontology_version).run()
+}
+
+async function get_ontology_version(ontology_db: D1DatabaseSession): Promise<string> {
+	const version = await ontology_db.prepare('SELECT version FROM Version').first<string>('version')
+	if (!version) throw new Error("Couldn't read the live Ontology's version.")
+	return version
 }
 
 async function get_next_version(db: D1DatabaseSession): Promise<string> {

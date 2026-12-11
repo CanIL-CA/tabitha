@@ -195,9 +195,13 @@ export type SaveResult = 'applied' | 'pending' | 'queued'
 
 // What the create/update pages submit: change_id is set when the save edits an existing, still-unapproved
 // suggestion in place instead of recording a new change. A comment is kept only when the save is a suggestion.
+// The how-to fields an approver can fill in on the create concept page; the term comes from the new concept
+export type ConceptHowToEntry = Pick<HowToFields, 'structure' | 'pairing' | 'explication' | 'notes'>
+
 export type ConceptSubmission = ConceptUpdateData & {
 	change_id?: number
 	comment?: string
+	how_to?: ConceptHowToEntry
 }
 
 export type SenseStatus = 'in ontology' | 'suggested' | 'approved' | 'unsynced'
