@@ -17,7 +17,7 @@ function make_concept(overrides: Partial<Concept> = {}): Concept {
 		stem: 'rejoice',
 		sense: 'A',
 		part_of_speech: 'Verb',
-		level: '1',
+		level: 1,
 		categorization: '',
 		examples: '',
 		gloss: '(LDV) to feel great happiness',

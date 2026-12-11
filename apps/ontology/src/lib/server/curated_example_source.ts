@@ -4,6 +4,8 @@ import { structure_curated_example_encoding, transform_curated_examples } from '
 import type { CuratedExampleEntityStructured } from '#lib/types.js'
 import { error } from '@sveltejs/kit'
 import type { ConceptKey, Reference, SourceEntity } from '@tabitha/types'
+import { format_concept_sense } from '@tabitha/domain/ontology'
+import { parse_reference_number } from '@tabitha/domain/reference'
 
 /** What the page starts from: the example, with the reference it is from and the English for it, if known */
 export type CuratedExampleSource = {
@@ -37,11 +39,12 @@ function parse_index({ search_params, name }: { search_params: URLSearchParams; 
 }
 
 function parse_reference(value: string): Reference {
-	const [type, id_primary, id_secondary, id_tertiary, ...rest] = value.split('/')
-	const has_numeric_ids = NON_NEGATIVE_INTEGER.test(id_secondary ?? '') && NON_NEGATIVE_INTEGER.test(id_tertiary ?? '')
-	if (!type || !id_primary || !has_numeric_ids || rest.length) throw error(400, "Expected 'reference' to look like Bible/Exodus/2/2")
+	const [type, id_primary, secondary_param, tertiary_param, ...rest] = value.split('/')
+	const id_secondary = parse_reference_number(secondary_param ?? '')
+	const id_tertiary = parse_reference_number(tertiary_param ?? '')
+	if (!type || !id_primary || id_secondary === undefined || id_tertiary === undefined || rest.length) throw error(400, "Expected 'reference' to look like Bible/Exodus/2/2")
 
-	return { type, id_primary, id_secondary: Number(id_secondary), id_tertiary: Number(id_tertiary) }
+	return { type, id_primary, id_secondary, id_tertiary }
 }
 
 /** An encoded example becomes the entities to start from. The sentence is the one it was written with. */
@@ -59,7 +62,7 @@ async function read_verse({ search_params, concept, fetch_verse }: Pick<FindSour
 	if (!source_entities) throw error(404, 'The verse could not be found')
 
 	const word_indexes = find_concept_word_indexes({ source_entities, concept })
-	if (!word_indexes.length) throw error(404, `The verse does not use ${concept.stem}-${concept.sense}`)
+	if (!word_indexes.length) throw error(404, `The verse does not use ${format_concept_sense(concept)}`)
 
 	const word_index = parse_index({ search_params, name: 'entity' }) ?? word_indexes[0]
 	if (!word_indexes.includes(word_index)) throw error(400, "The 'entity' is not a use of the concept in the verse")

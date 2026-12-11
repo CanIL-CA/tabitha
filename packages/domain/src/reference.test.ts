@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Reference } from '@tabitha/types'
-import { compare_by_reference, compare_references, is_reference_query, parse_reference } from './reference'
+import { compare_by_reference, compare_references, is_reference_query, parse_reference, parse_reference_number } from './reference'
 
 function reference(text: string): Reference {
 	const [type, id_primary, id_secondary, id_tertiary] = text.split('|')
@@ -147,5 +147,15 @@ describe('is_reference_query', () => {
 
 	it.each(['God loved', 'the people of Israel', '"son of man"', '', '23'])('treats "%s" as a text search', input => {
 		expect(is_reference_query(input)).toBe(false)
+	})
+})
+
+describe('parse_reference_number', () => {
+	it.each([['0', 0], ['1', 1], ['10', 10], ['119', 119]])('reads %j as the number %j', (param, expected) => {
+		expect(parse_reference_number(param)).toBe(expected)
+	})
+
+	it.each(['ten', '', '010', '1e1', '1.5', '-1', '1a', '1-2', ' 1', '١'])('does not match %j, so the route 404s', param => {
+		expect(parse_reference_number(param)).toBeUndefined()
 	})
 })

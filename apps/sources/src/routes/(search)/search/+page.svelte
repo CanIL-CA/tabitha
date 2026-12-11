@@ -1,5 +1,7 @@
 <script lang="ts">
 	import EncodingStatus from '#lib/EncodingStatus.svelte'
+	import { format_reference } from '@tabitha/domain/format'
+	import { source_url } from '@tabitha/domain/urls'
 
 	let { data } = $props()
 
@@ -34,12 +36,12 @@
 	</p>
 
 	<ul class="list bg-base-100 rounded-box shadow-sm">
-		{#each results.hits as { reference, status, segments } (`${reference.id_primary} ${reference.id_secondary}:${reference.id_tertiary}`)}
-			{@const verse_path = `/${reference.type}/${reference.id_primary}/${reference.id_secondary}/${reference.id_tertiary}`}
+		{#each results.hits as { reference, status, segments } (`${reference.id_primary}/${reference.id_secondary}/${reference.id_tertiary}`)}
+			{@const verse_path = source_url({ base_url: '', reference })}
 			<li class="list-row items-start">
 				<div class="flex flex-col gap-1 w-40">
 					<a href={verse_path} class="link link-primary font-semibold">
-						{reference.id_primary} {reference.id_secondary}:{reference.id_tertiary}
+						{format_reference(reference)}
 					</a>
 					<EncodingStatus {status} classes="badge-sm" />
 				</div>

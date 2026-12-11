@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
 	default_categories,
-	levels,
 	parts_of_speech,
 	semantic_category,
 	theta_grid,
@@ -39,9 +38,7 @@ describe('lookups', () => {
 		expect(default_categories.Adjective?.[0]).toBe('Generic')
 	})
 
-	it('defines level mappings', () => {
-		expect(levels.get('0')).toBe('Semantic Primitive')
-		expect(levels.get('1')).toBe('Semantic Molecule')
+	it('lists the parts of speech', () => {
 		expect(parts_of_speech).toContain('Noun')
 		expect(parts_of_speech).toContain('Verb')
 	})

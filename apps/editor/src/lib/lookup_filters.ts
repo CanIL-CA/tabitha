@@ -1,3 +1,4 @@
+import { is_complex_level, is_simple_level } from '@tabitha/domain/ontology'
 import type { ConceptKey, PartOfSpeech } from '@tabitha/types'
 import type { LookupResult, LookupWord } from './types'
 
@@ -18,11 +19,11 @@ function IS_LEVEL(level: number): (lookup: Pick<LookupResult, 'level'>) => boole
 }
 
 function IS_LEVEL_SIMPLE(lookup: Pick<LookupResult, 'level'>): boolean {
-	return [0, 1].includes(lookup.level)
+	return is_simple_level(lookup.level)
 }
 
 function IS_LEVEL_COMPLEX(lookup: Pick<LookupResult, 'level'>): boolean {
-	return [2, 3].includes(lookup.level)
+	return is_complex_level(lookup.level)
 }
 
 function MATCHES_LOOKUP({ stem, part_of_speech }: LookupWord): (lookup: LookupWord) => boolean {

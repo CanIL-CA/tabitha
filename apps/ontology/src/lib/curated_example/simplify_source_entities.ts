@@ -13,6 +13,7 @@ import {
 	type FormatPartName,
 } from './format.js'
 import { parts_of_speech } from '#lib/lookups.js'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 import type { CuratedExampleEncoding, CuratedExampleEntity } from '#lib/types.js'
 import type { ConceptKey, EntityFeature, SourceEntity } from '@tabitha/types'
 
@@ -124,7 +125,7 @@ function find_participant_features({ structure, index }: { structure: Structure;
 		)
 		const identities = source_entities
 			.filter((entity, index) => entity.category === 'Noun' && agent_phrase_indexes.includes(parent_indexes[index]))
-			.map(({ noun_list_index, concept }) => noun_list_index ?? (concept ? `${concept.stem}-${concept.sense}` : ''))
+			.map(({ noun_list_index, concept }) => noun_list_index ?? (concept ? format_concept_sense(concept) : ''))
 			.filter(identity => identity !== '')
 		return new Set(identities)
 	}

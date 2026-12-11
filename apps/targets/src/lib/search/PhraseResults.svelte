@@ -62,7 +62,7 @@
 	{/if}
 
 	<section class="prose mt-2 max-w-none overflow-x-auto text-pretty">
-		{#each sorted_hits as hit, i (`${hit.reference.id_primary}:${hit.reference.id_secondary}:${hit.reference.id_tertiary}`)}
+		{#each sorted_hits as hit, i (`${hit.reference.id_primary}/${hit.reference.id_secondary}/${hit.reference.id_tertiary}`)}
 			<PhraseResultCard {hit} {search_regex} {highlight_terms} bind:open={collapse_states[i]} />
 		{/each}
 	</section>

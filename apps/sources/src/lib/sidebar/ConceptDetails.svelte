@@ -4,6 +4,8 @@
 	import { PUBLIC_ONTOLOGY_API_HOST } from '$app/env/public'
 	import { get_ontology_senses } from '#lib/data/ontology_senses_context.svelte.js'
 	import Icon from '@iconify/svelte'
+	import { ontology_search_url } from '@tabitha/domain/urls'
+	import { Level } from '@tabitha/ui'
 
 	type Props = {
 		data: ConceptKey
@@ -18,7 +20,7 @@
 	let [category, usages] = $derived(get_category_and_usage({ concept: data, current_ontology: ontology_data }))
 
 	function get_ontology_url_for_link({ stem, part_of_speech }: ConceptKey) {
-		return `${PUBLIC_ONTOLOGY_API_HOST}/?q=${stem}&category=${part_of_speech}`
+		return ontology_search_url({ base_url: PUBLIC_ONTOLOGY_API_HOST, q: stem, category: part_of_speech })
 	}
 
 	function get_category_and_usage({ concept, current_ontology }: { concept: ConceptKey, current_ontology: OntologyResult }): [string, string[]] {
@@ -58,7 +60,7 @@
 		</tr>
 		<tr>
 			<th>Level</th>
-			<td><span class="badge badge-outline L{ontology_data.level} badge-sm font-mono me-1">L{ontology_data.level}</span></td>
+			<td><Level level={ontology_data.level} size="sm" /></td>
 		</tr>
 		{#if category.length}
 			<tr>

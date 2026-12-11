@@ -15,6 +15,7 @@ import {
 } from '#lib/lookups.js'
 import type { Concept, CuratedExample, CuratedExampleEncoding, CuratedExampleEntity, CuratedExampleEntityStructured, EncodedCuratedExample } from '#lib/types.js'
 import { primary_id_index, primary_id_name, SOURCE_TEXTS_BY_INDEX, SOURCE_TEXTS_BY_NAME, type SourceText } from '@tabitha/domain'
+import { format_reference } from '@tabitha/domain/format'
 import type { PartOfSpeech, Reference } from '@tabitha/types'
 
 /**
@@ -133,7 +134,7 @@ function encode_reference(reference: Reference): string {
 	const primary_key = primary_id_index(reference)
 	const has_numeric_ids = [reference.id_secondary, reference.id_tertiary].every(id => Number.isInteger(id) && id >= 0)
 	if (primary_key === -1 || !has_numeric_ids) {
-		const reference_label = `${reference.type} ${reference.id_primary} ${reference.id_secondary}:${reference.id_tertiary}`
+		const reference_label = `${reference.type} ${format_reference(reference)}`
 		throw new CuratedExampleEncodingError(`The reference ${reference_label} cannot be used in a curated example.`)
 	}
 
@@ -375,7 +376,7 @@ export function create_fallback_concept(
 		stem: '',
 		sense: '',
 		part_of_speech: 'Noun',
-		level: '1',
+		level: 1,
 		gloss: '',
 		brief_gloss: '',
 		categorization: '',

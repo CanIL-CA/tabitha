@@ -12,7 +12,10 @@
     "./target": "./src/target.ts",
     "./patterns": "./src/patterns/index.ts",
     "./usfm": "./src/usfm.ts",
-    "./encoding": "./src/encoding.ts"
+    "./encoding": "./src/encoding.ts",
+    "./format": "./src/format.ts",
+    "./ontology": "./src/ontology.ts",
+    "./urls": "./src/urls.ts"
   },
   "scripts": {
     "check": "bun --check",

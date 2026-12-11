@@ -1,5 +1,5 @@
 import { cached_json, is_json_object, read_json_body, type BodyProblem } from '@tabitha/api-client'
-import { normalize_wildcards } from '@tabitha/domain/patterns'
+import { normalize_wildcards } from '@tabitha/domain/ontology'
 import { decode_lexicon_features, load_lexical_feature_map, type LexicalFeatureMap } from '#lib/server/features.js'
 import type { RequestHandler } from './$types'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'

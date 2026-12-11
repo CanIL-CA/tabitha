@@ -1,4 +1,4 @@
-import { normalize_wildcards } from '@tabitha/domain/patterns'
+import { normalize_wildcards } from '@tabitha/domain/ontology'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import type { DbRowText, ParsedSearchQuery } from '#lib/types.js'
 import type { TargetTextResult } from '@tabitha/types'

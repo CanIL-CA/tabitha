@@ -2,6 +2,7 @@ import { is_boundary_end, is_boundary_start } from './entity_filters'
 import { is_used_in_source } from './features'
 import { build_noun_list_rows } from '#lib/data/noun_list.js'
 import { find_sense, type SensesByConcept } from '#lib/data/ontology_senses.js'
+import { format_concept_sense, is_complex_level } from '@tabitha/domain/ontology'
 import type { ConceptKey, SourceEntityCategory } from '@tabitha/types'
 import type { PageSourceEntity } from '#lib/types.js'
 
@@ -302,18 +303,17 @@ export function check_noun_list({ source_entities }: { source_entities: PageSour
 //===============
 // Concept level
 
-const SIMPLE_LEVELS = new Set<number>([0, 1, 4])
-const COMPLEX_LEVELS = new Set<number>([2, 3])
+const is_not_complex_level = (level: number): boolean => !is_complex_level(level)
 
 type LevelExpectation = {
 	concept: ConceptKey
-	allowed_levels: Set<number>
+	is_allowed: (level: number) => boolean
 	reason: ConceptLevelReason
 }
 
 function get_concept_level({ senses, concept }: { senses: SensesByConcept; concept: ConceptKey }): number | undefined {
 	const { level } = find_sense({ senses, concept })
-	return level === '' ? undefined : Number(level)
+	return level < 0 ? undefined : level
 }
 
 function is_in_complex_alternate({ source_entities, entity }: { source_entities: PageSourceEntity[]; entity: PageSourceEntity }): boolean {
@@ -330,23 +330,23 @@ function find_level_expectations({ source_entities, entity }: { source_entities:
 
 	if (pairing_type === 'simple-complex' && pairing_concept) {
 		return [
-			{ concept, allowed_levels: SIMPLE_LEVELS, reason: 'concept_not_simple' },
-			{ concept: pairing_concept, allowed_levels: COMPLEX_LEVELS, reason: 'pairing_concept_not_complex' },
+			{ concept, is_allowed: is_not_complex_level, reason: 'concept_not_simple' },
+			{ concept: pairing_concept, is_allowed: is_complex_level, reason: 'pairing_concept_not_complex' },
 		]
 	}
 	if (pairing_type) return []
 	if (is_in_complex_alternate({ source_entities, entity })) return []
 
-	return [{ concept, allowed_levels: SIMPLE_LEVELS, reason: 'complex_outside_complex_context' }]
+	return [{ concept, is_allowed: is_not_complex_level, reason: 'complex_outside_complex_context' }]
 }
 
 type EntityLevelIssue = Omit<ConceptLevelIssue, 'entity_ids'> & EntityRef
 
 function find_entity_level_issues({ source_entities, senses }: ValidateEncodingOptions): EntityLevelIssue[] {
 	return source_entities.flatMap(entity =>
-		find_level_expectations({ source_entities, entity }).flatMap(({ concept, allowed_levels, reason }) => {
+		find_level_expectations({ source_entities, entity }).flatMap(({ concept, is_allowed, reason }) => {
 			const level = get_concept_level({ senses, concept })
-			if (level === undefined || allowed_levels.has(level)) return []
+			if (level === undefined || is_allowed(level)) return []
 
 			return [{ check: 'concept_level' as const, entity_id: entity.id, concept, level, reason }]
 		}),
@@ -499,7 +499,7 @@ function find_agent_identities({ source_entities, clause }: ClauseOptions): Set<
 	const agent_identities = find_children({ source_entities, parent: clause })
 		.filter(entity => entity.category === 'Noun Phrase' && get_feature_value({ entity, feature_name: 'Semantic Role' }) === MOST_AGENT_LIKE)
 		.flatMap(phrase => find_children({ source_entities, parent: phrase }).filter(({ category }) => category === 'Noun'))
-		.map(({ noun_list_index, concept }) => noun_list_index ?? (concept ? `${concept.stem}-${concept.sense}` : ''))
+		.map(({ noun_list_index, concept }) => noun_list_index ?? (concept ? format_concept_sense(concept) : ''))
 		.filter(identity => identity !== '')
 	return new Set(agent_identities)
 }

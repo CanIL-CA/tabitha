@@ -2,12 +2,7 @@ import { describe, expect, test } from 'vitest'
 import {
 	strip_jsonc_comments,
 	is_iso_date,
-	CONCEPT_SENSE_REGEX,
-	normalize_wildcards,
-	parse_concept_sense,
-	parse_concept_key,
-	concepts_match,
-	strip_gloss_classifiers,
+	IS_CARDINAL_NUMBER,
 	clean_trailing_slash,
 } from './index'
 
@@ -59,68 +54,13 @@ describe('@tabitha/domain/patterns', () => {
 		})
 	})
 
-	describe('Ontology patterns & helpers', () => {
-		test('concepts_match compares stem, sense, and part of speech', () => {
-			const love = { stem: 'love', sense: 'A', part_of_speech: 'Verb' }
-			expect(concepts_match({ a: love, b: { ...love } })).toBe(true)
-			expect(concepts_match({ a: love, b: { ...love, stem: 'like' } })).toBe(false)
-			expect(concepts_match({ a: love, b: { ...love, sense: 'B' } })).toBe(false)
-			expect(concepts_match({ a: love, b: { ...love, part_of_speech: 'Noun' } })).toBe(false)
-		})
-
-		test('CONCEPT_SENSE_REGEX matches valid concept-sense strings', () => {
-			expect(CONCEPT_SENSE_REGEX.test('love-A')).toBe(true)
-			expect(CONCEPT_SENSE_REGEX.test('grace-B')).toBe(true)
-			expect(CONCEPT_SENSE_REGEX.test('holy_spirit-A')).toBe(true)
-			expect(CONCEPT_SENSE_REGEX.test('love')).toBe(false)
-			expect(CONCEPT_SENSE_REGEX.test('love-1')).toBe(false)
-			expect(CONCEPT_SENSE_REGEX.test('love-a')).toBe(false)
-		})
-
-		test('parse_concept_sense extracts stem and sense', () => {
-			expect(parse_concept_sense('love-A')).toEqual({ stem: 'love', sense: 'A' })
-			expect(parse_concept_sense('holy_spirit-Z')).toEqual({ stem: 'holy_spirit', sense: 'Z' })
-			expect(parse_concept_sense('invalid')).toBeNull()
-		})
-
-		test('normalize_wildcards converts * and # wildcards to %', () => {
-			expect(normalize_wildcards('lov*')).toBe('lov%')
-			expect(normalize_wildcards('gr#ce')).toBe('gr%ce')
-			expect(normalize_wildcards('*peace#')).toBe('%peace%')
-			expect(normalize_wildcards('plain')).toBe('plain')
-		})
-
-		test('parse_concept_key extracts stem, sense, and part of speech', () => {
-			expect(parse_concept_key('love-A-Verb')).toEqual({ stem: 'love', sense: 'A', part_of_speech: 'Verb' })
-			expect(parse_concept_key('grace-B-Noun')).toEqual({ stem: 'grace', sense: 'B', part_of_speech: 'Noun' })
-			expect(parse_concept_key('holy_spirit-Z-Noun')).toEqual({ stem: 'holy_spirit', sense: 'Z', part_of_speech: 'Noun' })
-			expect(parse_concept_key('love-A')).toBeNull()
-			expect(parse_concept_key('invalid')).toBeNull()
-		})
-
-		test('parse_concept_key splits at the first <SENSE_LETTER> separator after a non-empty stem', () => {
-			expect(parse_concept_key('father-in-law-A-Noun')).toEqual({ stem: 'father-in-law', sense: 'A', part_of_speech: 'Noun' })
-			expect(parse_concept_key('a-B-c-D-e')).toEqual({ stem: 'a', sense: 'B', part_of_speech: 'c-D-e' })
-			expect(parse_concept_key('-A-B-Noun')).toEqual({ stem: '-A', sense: 'B', part_of_speech: 'Noun' })
-			expect(parse_concept_key('  love-A-Verb  ')).toEqual({ stem: 'love', sense: 'A', part_of_speech: 'Verb' })
-			expect(parse_concept_key('love-A-')).toBeNull()
-			expect(parse_concept_key('love-a-Verb')).toBeNull()
-			expect(parse_concept_key('love-A-Ve\nrb')).toBeNull()
-		})
-
-		test('parse_concept_key stays linear on adversarial input', () => {
-			const adversarial = `${'x-A-'.repeat(20_000)}\nx`
-			const started = performance.now()
-			expect(parse_concept_key(adversarial)).toBeNull()
-			expect(performance.now() - started).toBeLessThan(100)
-		})
-
-		test('strip_gloss_classifiers removes dictionary tags', () => {
-			expect(strip_gloss_classifiers('(universal primitive) to know')).toBe('to know')
-			expect(strip_gloss_classifiers('(complex) father-in-law')).toBe('father-in-law')
-			expect(strip_gloss_classifiers('(LDV) ancient')).toBe('ancient')
-			expect(strip_gloss_classifiers('(inexplicable) unknown token')).toBe('unknown token')
-			expect(strip_gloss_classifiers('regular gloss')).toBe('regular gloss')
+	describe('Ontology patterns', () => {
+		test('IS_CARDINAL_NUMBER matches stems written as numbers', () => {
+			expect(IS_CARDINAL_NUMBER.test('12')).toBe(true)
+			expect(IS_CARDINAL_NUMBER.test('2.5')).toBe(true)
+			expect(IS_CARDINAL_NUMBER.test('twelve')).toBe(false)
+			expect(IS_CARDINAL_NUMBER.test('12th')).toBe(false)
+			expect(IS_CARDINAL_NUMBER.test('')).toBe(false)
 		})
 	})
 

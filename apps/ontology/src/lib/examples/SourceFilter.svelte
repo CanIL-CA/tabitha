@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state'
-	import { format_count } from '#lib/format.js'
+	import { format_count } from '@tabitha/domain/format'
 	import { SOURCE_TEXT_NAMES, type SourceText } from '@tabitha/domain/source'
 	import type { SourceCount } from './filters'
 

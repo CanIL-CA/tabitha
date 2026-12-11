@@ -1,10 +1,10 @@
 // the first label for each level is the default that gloss_labels.ts applies when the level changes
-export const level_gloss_labels: Record<string, string[]> = {
-	'0': ['(universal primitive)'],
-	'1': ['(simple)', '(LDV)'],
-	'2': ['(complex)'],
-	'3': ['(complex alternate)'],
-	'4': ['(proper name)', '(inexplicable)', '(key term)', '(biblical unit)'],
+export const level_gloss_labels: Record<number, string[]> = {
+	0: ['(universal primitive)'],
+	1: ['(simple)', '(LDV)'],
+	2: ['(complex)'],
+	3: ['(complex alternate)'],
+	4: ['(proper name)', '(inexplicable)', '(key term)', '(biblical unit)'],
 } as const
 
 const all_gloss_labels = Object.values(level_gloss_labels).flat()
@@ -21,7 +21,7 @@ export const apply_gloss_label = ({ gloss, label }: { gloss: string, label: stri
 	return `${label} ${description}`
 }
 
-export const relabel_gloss_for_level = ({ gloss, level }: { gloss: string, level: string }): string => {
+export const relabel_gloss_for_level = ({ gloss, level }: { gloss: string, level: number }): string => {
 	const default_label = level_gloss_labels[level]?.[0]
 	if (!default_label) return gloss
 

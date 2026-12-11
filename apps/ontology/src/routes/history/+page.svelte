@@ -2,11 +2,13 @@
 	import type { PageProps } from './$types'
 	import Icon from '@iconify/svelte'
 	import ChangeDiffData from '#lib/changes/ChangeDiffData.svelte'
-	import { format_datetime } from '#lib/format.js'
+	import { format_datetime } from '@tabitha/domain/format'
 	import ChangeFilters from '#lib/changes/ChangeFilters.svelte'
 	import MoreLink from '#lib/changes/MoreLink.svelte'
 	import { APPLIED_CHANGE_FILTERS, HISTORY_STATUSES, filter_changes } from '#lib/changes/change_filters.js'
 	import { CHANGES_BATCH_SIZE } from '#lib/changes/changes.js'
+	import { ontology_search_url } from '@tabitha/domain/urls'
+	import { format_concept } from '#lib/format.js'
 	
 	let { data }: PageProps = $props()
 
@@ -47,8 +49,8 @@
 				<tr>
 					<td class="py-1">{change.action === 'create' ? 'Add' : 'Edit'}</td>
 					<td class="py-1">
-						<a href={`/?q=${change.concept.stem}&category=${change.concept.part_of_speech}`} target="_blank" class="link link-hover">
-							{change.concept.stem}-{change.concept.sense} ({change.concept.part_of_speech})
+						<a href={ontology_search_url({ base_url: '', q: change.concept.stem, category: change.concept.part_of_speech })} target="_blank" class="link link-hover">
+							{format_concept(change.concept)}
 						</a>
 					</td>
 					<td class="py-1">

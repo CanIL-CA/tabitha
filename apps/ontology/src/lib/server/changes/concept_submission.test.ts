@@ -5,7 +5,7 @@ const body = {
 	stem: 'peace',
 	sense: 'A',
 	part_of_speech: 'Noun',
-	level: '1',
+	level: 1,
 	gloss: 'a state of calm',
 	brief_gloss: '',
 	curated_examples: '',
@@ -19,6 +19,11 @@ describe('parse_concept_submission', () => {
 
 	it('leaves the comment out when none is sent', () => {
 		expect(parse_concept_submission(body)).not.toHaveProperty('comment')
+	})
+
+	it('rejects a level that is not a whole number', () => {
+		expect(parse_concept_submission({ ...body, level: '1' })).toEqual({ problem: 'level must be a whole number' })
+		expect(parse_concept_submission({ ...body, level: 1.5 })).toEqual({ problem: 'level must be a whole number' })
 	})
 
 	it('rejects a comment that is not text', () => {

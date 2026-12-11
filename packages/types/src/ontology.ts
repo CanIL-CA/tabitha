@@ -23,7 +23,7 @@ export type ConceptSearchFilter = {
 
 export type OntologyResult = ConceptKey & {
 	id?: string
-	level: string
+	level: number
 	gloss: string
 	categorization: string
 	categories: string[]

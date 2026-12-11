@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import { page } from '$app/state'
-	import { make_curated_example_url } from '#lib/curated_example/links.js'
+	import { curated_example_url } from '@tabitha/domain/urls'
 	import { get_source_data, get_sources_url } from '#lib/examples/index.js'
 	import Icon from '@iconify/svelte'
 	import { SourceEntitiesPlain } from '@tabitha/ui'
@@ -44,7 +44,7 @@
 
 		<span class="flex gap-4">
 			{#if page.data.user?.permissions.has_protected_access}
-				<a href={make_curated_example_url({ concept: selected_concept, reference })} class="link link-accent link-hover text-sm flex items-end">
+				<a href={curated_example_url({ base_url: '', concept: selected_concept, reference })} class="link link-accent link-hover text-sm flex items-end">
 					make a curated example
 					<Icon icon="mdi:plus-circle-outline" class="h-5 w-5" />
 				</a>

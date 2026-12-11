@@ -11,6 +11,8 @@
 	import CuratedExampleEntities from '#lib/curated_example/CuratedExampleEntities.svelte'
 	import { enqueue } from '#lib/offline/sync.js'
 	import { create_fallback_concept } from '#lib/transformers.js'
+	import { format_reference } from '@tabitha/domain/format'
+	import { ontology_search_url } from '@tabitha/domain/urls'
 	import type { SaveResult } from '#lib/types.js'
 
 	let { data }: PageProps = $props()
@@ -99,7 +101,7 @@
 			<section class="flex flex-col gap-2">
 				<div class="flex items-center justify-between">
 					<h3 class="font-semibold">
-						{data.reference.id_primary} {data.reference.id_secondary}:{data.reference.id_tertiary}
+						{format_reference(data.reference)}
 					</h3>
 					<button type="button" onclick={() => editor.reset()} class="btn btn-sm btn-ghost">
 						<Icon icon="mdi:restore" class="h-4 w-4" />
@@ -161,7 +163,7 @@
 					{/if}
 					Save
 				</button>
-				<a href="/?q={data.concept_data.stem}" class="btn btn-ghost">Cancel</a>
+				<a href={ontology_search_url({ base_url: '', q: data.concept_data.stem })} class="btn btn-ghost">Cancel</a>
 				{#if editor.validation_message}
 					<span role="status" class="text-sm text-warning">{editor.validation_message}</span>
 				{/if}

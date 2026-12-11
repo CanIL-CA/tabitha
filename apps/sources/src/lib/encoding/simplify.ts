@@ -1,4 +1,5 @@
 import type { EncodingEntity, EntityFeature, SourceSimpleJsonEntity } from '@tabitha/types'
+import { format_concept_sense } from '@tabitha/domain/ontology'
 
 export function simplify_encoding(entities: EncodingEntity[]): SourceSimpleJsonEntity[] {
 	const cleaned = clean_encoding(entities)
@@ -16,11 +17,10 @@ function clean_encoding(entities: EncodingEntity[]): SourceSimpleJsonEntity[] {
 		const entries: [string, unknown][] = []
 		entries.push(['category', end_categories_map[entity.value] ?? entity.category])
 		if (entity.concept) {
-			const concept = `${entity.concept.stem}-${entity.concept.sense}`
-			entries.push(['concept', concept])
+			entries.push(['concept', format_concept_sense(entity.concept)])
 		}
 		if (entity.pairing_concept) {
-			entries.push(['pairing_concept', `${entity.pairing_concept.stem}-${entity.pairing_concept.sense}`])
+			entries.push(['pairing_concept', format_concept_sense(entity.pairing_concept)])
 		}
 		if (entity.target) {
 			entries.push(['target', entity.target])

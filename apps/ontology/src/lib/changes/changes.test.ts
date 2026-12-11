@@ -14,7 +14,7 @@ const CONCEPT_KEY = { stem: 'love', sense: 'A', part_of_speech: 'Verb' } as cons
 
 const CONCEPT_DATA: ConceptUpdateData = {
 	...CONCEPT_KEY,
-	level: '2',
+	level: 2,
 	gloss: 'to feel affection',
 	brief_gloss: 'feel affection',
 	categories: ['Agent-like', '', ''],
@@ -146,10 +146,10 @@ describe('diff_change_fields', () => {
 	})
 
 	it('records the old and new value of only the fields that changed', () => {
-		const change_data = { ...CONCEPT_DATA, gloss: 'to care deeply', level: '3' }
+		const change_data = { ...CONCEPT_DATA, gloss: 'to care deeply', level: 3 }
 
 		expect(diff_change_fields({ change_data, current_data: CONCEPT_DATA })).toEqual({
-			level: { old: '2', value: '3' },
+			level: { old: 2, value: 3 },
 			gloss: { old: 'to feel affection', value: 'to care deeply' },
 		})
 	})
@@ -176,7 +176,7 @@ describe('create_change_fields', () => {
 
 	it('records every field with a value and no old value', () => {
 		expect(create_change_fields(create_data)).toEqual({
-			level: { value: '2' },
+			level: { value: 2 },
 			gloss: { value: 'to feel affection' },
 			brief_gloss: { value: 'feel affection' },
 			categories: { value: ['Agent-like', '', ''] },

@@ -26,12 +26,14 @@ const link = (issue: ValidationIssue) => build_curated_example_link({ issue, sou
 
 describe('build_curated_example_link', () => {
 	test('links to the ontology page for the concept, the verse and the word', () => {
-		expect(link(mismatch)).toBe('https://ontology.example/protected/concept/curated_example?concept=give-A-Verb&reference=Bible/Exodus/2/3&entity=2')
+		const url = new URL(link(mismatch) ?? '')
+		expect(url.origin + url.pathname).toBe('https://ontology.example/protected/concept/curated_example')
+		expect(Object.fromEntries(url.searchParams)).toEqual({ concept: 'give-A-Verb', reference: 'Bible/Exodus/2/3', entity: '2' })
 	})
 
 	test('uses the first entity of a concept that has no categories', () => {
 		const issue: CaseFrameIssue = { check: 'case_frame', reason: 'no_categories', category: 'Verb', concept: GIVE, present: [], entity_ids: [2, 9] }
-		expect(link(issue)).toContain('&entity=2')
+		expect(new URL(link(issue) ?? '').searchParams.get('entity')).toBe('2')
 	})
 
 	test('escapes names that need it', () => {

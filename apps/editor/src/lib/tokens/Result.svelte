@@ -6,6 +6,9 @@
 	import Table from './Table.svelte'
 	import Icon from '@iconify/svelte'
 	import { LOOKUP_FILTERS } from '#lib/lookup_filters.js'
+	import { format_concept_sense } from '@tabitha/domain/ontology'
+	import { ontology_search_url } from '@tabitha/domain/urls'
+	import { Level } from '@tabitha/ui'
 
 	type Props = {
 		token: CheckerToken
@@ -28,11 +31,11 @@
 				{@const show_hints = entry.how_to_entries.length > 0 || LOOKUP_FILTERS.IS_LEVEL_COMPLEX(entry)}
 
 				{#if LOOKUP_FILTERS.IS_OR_WILL_BE_IN_ONTOLOGY(entry)}
-					{@const concept = `${entry.stem}-${entry.sense}`}
+					{@const concept = format_concept_sense(entry)}
 					<tr>
 						<td class="whitespace-nowrap">
 							<span>
-								<a href={`${PUBLIC_ONTOLOGY_API_HOST}/?q=${concept}`} target="_blank" class="link not-prose">
+								<a href={ontology_search_url({ base_url: PUBLIC_ONTOLOGY_API_HOST, q: concept })} target="_blank" class="link not-prose">
 									{concept}
 								</a>
 								{#if entry.case_frame.status === 'valid'}
@@ -44,7 +47,7 @@
 						</td>
 						<td class="whitespace-nowrap">{entry.part_of_speech}</td>
 						<td class="whitespace-nowrap">
-							<span class="badge badge-md L{entry.level} font-mono">L{entry.level}</span>
+							<Level level={entry.level} size="sm" />
 						</td>
 						<td>{entry.gloss}</td>
 					</tr>

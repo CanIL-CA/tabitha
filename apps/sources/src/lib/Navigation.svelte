@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { format_reference } from '@tabitha/domain/format'
 	import type { Reference } from '@tabitha/types'
 	import type { NavData } from '#lib/types.js'
 	import ReferenceSelectDialog from '#lib/ReferenceSelectDialog.svelte'
+	import { source_url } from '@tabitha/domain/urls'
+
 	type Props = {
 		nav_data: NavData
 		for_edit?: boolean
@@ -14,13 +17,9 @@
 	let ref_size = $derived(size === 'md' ? 'text-2xl' : 'text-xl')
 	let button_size = $derived(size === 'md' ? 'btn-md' : 'btn-sm')
 
-	function create_reference_string({ id_primary, id_secondary, id_tertiary }: Reference) {
-		return `${id_primary} ${id_secondary}:${id_tertiary}`
-	}
-
-	function create_url({ type, id_primary, id_secondary, id_tertiary }: Reference) {
+	function create_url(reference: Reference) {
 		const prefix = for_edit ? '/protected/edit' : ''
-		return `${prefix}/${type}/${id_primary}/${id_secondary}/${id_tertiary}`
+		return source_url({ base_url: prefix, reference })
 	}
 </script>
 
@@ -28,7 +27,7 @@
 	{#if nav_data.previous}
 		<a
 			href="{create_url(nav_data.previous)}"
-			title="{create_reference_string(nav_data.previous)}"
+			title="{format_reference(nav_data.previous)}"
 			target="_self"
 			class="btn {button_size} join-item {arrow_size}"
 		>
@@ -42,13 +41,13 @@
 		onclick={() => is_dialog_open = true}
 		class="btn {button_size} join-item px-5 bg-base-200 border-base-300 {ref_size} font-bold"
 	>
-		{create_reference_string(nav_data.current)}
+		{format_reference(nav_data.current)}
 	</button>
 
 	{#if nav_data.next}
 		<a
 			href="{create_url(nav_data.next)}"
-			title="{create_reference_string(nav_data.next)}"
+			title="{format_reference(nav_data.next)}"
 			target="_self"
 			class="btn {button_size} join-item {arrow_size}"
 		>

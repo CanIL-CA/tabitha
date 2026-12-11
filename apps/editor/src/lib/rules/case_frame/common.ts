@@ -1,9 +1,10 @@
 import { LOOKUP_FILTERS } from '#lib/lookup_filters.js'
-import { TOKEN_TYPE, stem_with_sense, create_case_frame, format_token_message, token_has_tag } from '#lib/token.js'
+import { TOKEN_TYPE, create_case_frame, format_token_message, token_has_tag } from '#lib/token.js'
 import { create_context_filter } from '#lib/rules/rules_parser.js'
 import { parse_transform_rule } from '../transform_rules'
 import { with_coordinated_arguments } from './coordination'
 import { UNBRACKETED_CLAUSE_MESSAGE, WHERE_RELATIVIZER_HINT, has_where_relativizer_argument, is_missing_brackets_around_clause } from './cascade_sources'
+import { format_concept_sense } from '@tabitha/domain'
 import type { CheckerMessageLabel } from '@tabitha/types'
 import type { MessageInfo, Token, LookupResult } from '#lib/types.js'
 import type { RuleTriggerContext } from '#lib/rules/types.js'
@@ -184,7 +185,7 @@ function get_rules_for_sense({ rules_by_sense, default_rule_getter }: { rules_by
 			patient_clause_type: '',
 		}
 
-		const sense = stem_with_sense(lookup)
+		const sense = format_concept_sense(lookup)
 		return rules_by_sense.find(rule => rule.sense === sense) ?? { ...defaults_for_stem, sense }
 	}
 }
@@ -315,7 +316,7 @@ export function* validate_case_frame(trigger_context: RuleTriggerContext): Gener
 	}
 
 	const selected_result = token.lookup_results[0]
-	const sense = stem_with_sense(selected_result)
+	const selected_sense = format_concept_sense(selected_result)
 	const case_frame = selected_result.case_frame.result
 
 	const reported_results = no_matches_and_ambiguous_sense(token) ? token.lookup_results
@@ -369,7 +370,7 @@ export function* validate_case_frame(trigger_context: RuleTriggerContext): Gener
 		if (role_argument && !selected_result.categorization.toUpperCase().includes(categorization_letter)) {
 			yield {
 				token_to_flag: role_argument.trigger_contexts[0].trigger_token,
-				warning: `${sense} does not usually take a ${role_tag}. Check to make sure its usage is acceptable.`,
+				warning: `${selected_sense} does not usually take a ${role_tag}. Check to make sure its usage is acceptable.`,
 			}
 		}
 	}
@@ -382,7 +383,7 @@ export function* validate_case_frame(trigger_context: RuleTriggerContext): Gener
 	}
 	if (case_frame.status === 'valid' && pairing_token.lookup_results.some(({ case_frame }) => case_frame.result.status === 'invalid')) {
 		const selected_pairing_result = pairing_token.lookup_results[0]
-		const simple_sense = stem_with_sense(selected_result)
+		const simple_sense = selected_sense
 		if (no_matches_and_ambiguous_sense(pairing_token)) {
 			yield {
 				token_to_flag: pairing_token,
@@ -405,7 +406,7 @@ export function* validate_case_frame(trigger_context: RuleTriggerContext): Gener
 }
 
 function show_invalid_roles(lookup: LookupResult): MessageInfo {
-	return { info: `${stem_with_sense(lookup)}: ${get_invalid_roles_message(lookup)}` }
+	return { info: `${format_concept_sense(lookup)}: ${get_invalid_roles_message(lookup)}` }
 }
 
 function get_invalid_roles_message(lookup: LookupResult): string {
@@ -485,12 +486,12 @@ export function validate_case_frame_for_analyze(trigger_context: RuleTriggerCont
 	const pairing_token = token.pairing
 	if (case_frame.status === 'valid' && pairing_token && pairing_token.lookup_results.some(({ case_frame }) => case_frame.result.status === 'invalid')) {
 		const selected_pairing_result = pairing_token.lookup_results[0]
-		const simple_sense = stem_with_sense(selected_result)
+		const simple_sense = format_concept_sense(selected_result)
 		if (no_matches_and_ambiguous_sense(pairing_token)) {
 			return [{ warning: `'${selected_pairing_result.stem}' may not be compatible with this usage of ${simple_sense}.` }]
 
 		} else if (selected_pairing_result.case_frame.result.status === 'invalid') {
-			const pairing_sense = stem_with_sense(selected_pairing_result)
+			const pairing_sense = format_concept_sense(selected_pairing_result)
 			return [{ warning: `${pairing_sense} may not be compatible with this usage of ${simple_sense}.` }]
 		}
 	}

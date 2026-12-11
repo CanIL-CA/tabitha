@@ -24,7 +24,6 @@ const EXTRACT_PRONOUN_REFERENT = /^(.+)\(([\w'-]+)\)$/
 const EXTRACT_LOOKUP_TERM = /^(.+?)(?:'s|')?(?:-([A-Z]))?$/
 const HAS_POSSESSIVE = /^(.+?)('s|')(-[A-Z])?$/
 const HAS_SENSE = /^(.+?)(-[A-Z])$/
-const EXTRACT_STEM_AND_SENSE = /^(.+?)(?:-([A-Z]))?$/
 
 // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Regular_expressions/Character_class
 const SENTENCE_ENDING_PUNCTUATION = /^[.?!]/
@@ -44,7 +43,6 @@ export const REGEXES = {
 	EXTRACT_LOOKUP_TERM,
 	HAS_POSSESSIVE,
 	HAS_SENSE,
-	EXTRACT_STEM_AND_SENSE,
 	SENTENCE_ENDING_PUNCTUATION,
 	CLAUSE_ENDING_PUNCTUATION,
 	OPENING_BRACKET,

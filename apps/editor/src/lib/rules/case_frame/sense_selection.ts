@@ -1,6 +1,7 @@
 import { LOOKUP_FILTERS } from '#lib/lookup_filters.js'
-import { add_tag_to_token, set_message, split_stem_and_sense } from '#lib/token.js'
+import { add_tag_to_token, set_message } from '#lib/token.js'
 import { create_context_filter, create_token_filter } from '../rules_parser'
+import { parse_concept_sense } from '@tabitha/domain'
 import type { Token } from '#lib/types.js'
 import type {
 	ArgumentMatchFilter,
@@ -507,13 +508,15 @@ function find_matching_sense(token: Token): string | undefined {
 	const category = token.lookup_results[0].part_of_speech
 	const sense_filters = SENSE_FILTER_RULES.get(category)?.get(stem) ?? []
 	const matching_sense = sense_filters.find(sense_matches)?.[0]
-	return matching_sense ? split_stem_and_sense(matching_sense).sense : undefined
+	return matching_sense ? parse_concept_sense(matching_sense)!.sense : undefined
 
 	function sense_matches([sense, match_filter]: [WordSense, ArgumentMatchFilter]): boolean {
-		const lookup = token.lookup_results.find(LOOKUP_FILTERS.MATCHES_SENSE(split_stem_and_sense(sense)))
-		if (!lookup) {
-			return false
-		}
+		const stem_and_sense = parse_concept_sense(sense)
+		if (!stem_and_sense) return false
+
+		const lookup = token.lookup_results.find(LOOKUP_FILTERS.MATCHES_SENSE(stem_and_sense))
+		if (!lookup) return false
+
 		const case_frame = lookup.case_frame
 
 		return case_frame.result.status === 'valid' && match_filter(case_frame.result.valid_arguments)

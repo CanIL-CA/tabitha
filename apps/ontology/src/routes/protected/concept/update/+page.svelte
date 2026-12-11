@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation'
 	import type { PageProps } from './$types'
 	import { Category } from '#lib/card/categorization/edit/index.js'
-	import { levels } from '#lib/lookups.js'
+	import { LEVEL_LABELS } from '@tabitha/domain/ontology'
 	import { level_gloss_labels, apply_gloss_label, relabel_gloss_for_level } from '#lib/concept_form/gloss_labels.js'
 	import { create_fallback_concept } from '#lib/transformers.js'
 	import Icon from '@iconify/svelte'
@@ -14,6 +14,7 @@
 	import { enqueue } from '#lib/offline/sync.js'
 	import { check_for_pending_change } from '#lib/offline/pending.js'
 	import { diff_change_fields } from '#lib/changes/changes.js'
+	import { ontology_search_url } from '@tabitha/domain/urls'
 	import type { ConceptUpdateData, SaveResult } from '#lib/types.js'
 
 	let { data }: PageProps = $props()
@@ -58,7 +59,7 @@
 		return JSON.stringify(obj1) === JSON.stringify(obj2)
 	}
 
-	function set_level(level: string) {
+	function set_level(level: number) {
 		concept_data.level = level
 		concept_data.gloss = relabel_gloss_for_level({ gloss: concept_data.gloss, level })
 	}
@@ -151,7 +152,7 @@
 				<fieldset class="fieldset">
 					<legend class="fieldset-legend font-semibold">Level</legend>
 					<select name="level" bind:value={() => concept_data.level, set_level} class="select select-bordered w-24">
-						{#each levels.keys().filter(k => k !== '0') as level}
+						{#each LEVEL_LABELS.keys().filter(level => level > 0) as level}
 							<option value={level}>{level}</option>
 						{/each}
 					</select>
@@ -207,7 +208,7 @@
 					{/if}
 					Save
 				</button>
-				<a href={data.change_id ? '/protected/changes' : `/?q=${concept_data.stem}`} class="btn btn-ghost">Cancel</a>
+				<a href={data.change_id ? '/protected/changes' : ontology_search_url({ base_url: '', q: concept_data.stem })} class="btn btn-ghost">Cancel</a>
 			</div>
 		</form>
 

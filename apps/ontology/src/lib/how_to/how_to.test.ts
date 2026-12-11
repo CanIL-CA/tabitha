@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, format_how_to_term, how_to_field_labels, is_unused_term, same_how_to_term } from './how_to'
+import { EMPTY_HOW_TO_FIELDS, apply_how_to_data, can_approve_how_to_change, create_how_to_data, delete_how_to_data, diff_how_to_fields, how_to_field_labels, is_unused_term } from './how_to'
 import type { HowToChange, HowToFields } from '#lib/types.js'
 
 const ALTAR: HowToFields = {
@@ -38,20 +38,6 @@ describe('diff_how_to_fields', () => {
 
 	it('records nothing when nothing changed', () => {
 		expect(diff_how_to_fields({ submitted: { ...ALTAR }, current: ALTAR })).toEqual({})
-	})
-})
-
-describe('same_how_to_term', () => {
-	it('matches entries for the same term, whatever else differs', () => {
-		expect(same_how_to_term({ a: ALTAR, b: { ...ALTAR, structure: 'altar of Baal' } })).toBe(true)
-	})
-
-	it.each([
-		['stem', { ...ALTAR, stem: 'Altar' }],
-		['sense', { ...ALTAR, sense: 'B' }],
-		['part of speech', { ...ALTAR, part_of_speech: 'Verb' as const }],
-	])('tells terms apart by %s', (_, other) => {
-		expect(same_how_to_term({ a: ALTAR, b: other })).toBe(false)
 	})
 })
 
@@ -102,14 +88,5 @@ describe('how_to_field_labels', () => {
 	it("labels an unused term's fields as the how-to document does, and a complex term's as before", () => {
 		expect(how_to_field_labels({ sense: '' })).toMatchObject({ stem: 'Unused term', explication: 'Suggestion', structure: 'Structure (word combination)' })
 		expect(how_to_field_labels({ sense: 'A' })).toMatchObject({ stem: 'Complex term', explication: 'Explication' })
-	})
-})
-
-describe('format_how_to_term', () => {
-	it.each([
-		[{ stem: 'disciple', sense: 'A', part_of_speech: 'Noun' as const }, 'disciple-A (Noun)'],
-		[{ stem: 'fellowship', sense: '', part_of_speech: 'Noun' as const }, 'fellowship (Noun)'],
-	])('shows %o as %s', (term, shown) => {
-		expect(format_how_to_term(term)).toBe(shown)
 	})
 })

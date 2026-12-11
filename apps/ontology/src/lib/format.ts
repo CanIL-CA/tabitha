@@ -1,16 +1,6 @@
-export type LocaleSettings = {
-	locale: string
-	time_zone: string
-}
+import { format_concept_sense } from '@tabitha/domain/ontology'
 
-export function format_datetime({ date, locale, time_zone }: { date: Date } & LocaleSettings): string {
-	return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: time_zone }).format(date)
-}
-
-export function format_time({ date, locale, time_zone }: { date: Date } & LocaleSettings): string {
-	return new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: time_zone }).format(date)
-}
-
-export function format_count({ count, locale }: { count: number, locale: string }): string {
-	return new Intl.NumberFormat(locale).format(count)
+/** A concept as people read it, e.g. "love-A (Verb)" or "fellowship (Noun)" for a term without a sense */
+export function format_concept(concept: { stem: string; sense: string; part_of_speech: string }): string {
+	return `${concept.sense ? format_concept_sense(concept) : concept.stem} (${concept.part_of_speech})`
 }

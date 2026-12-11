@@ -10,9 +10,11 @@
 	import AddConceptButton from '#lib/AddConceptButton.svelte'
 	import { ALL_STATUSES, NO_CHANGE_FILTERS, filter_changes } from '#lib/changes/change_filters.js'
 	import { CHANGES_BATCH_SIZE, apply_pending_changes, approve_change, reject_change } from '#lib/changes/changes.js'
-	import { format_datetime, format_time } from '#lib/format.js'
+	import { format_datetime, format_time } from '@tabitha/domain/format'
 	import type { OntologyChange } from '#lib/types.js'
 	import type { ConceptKey } from '@tabitha/types'
+	import { ontology_search_url } from '@tabitha/domain/urls'
+	import { format_concept } from '#lib/format.js'
 	import { onMount, tick } from 'svelte'
 
 	let { data }: PageProps = $props()
@@ -215,8 +217,8 @@
 					<td>{change.action === 'create' ? 'Add' : 'Edit'}</td>
 					<td>
 						<div class="flex items-center gap-1">
-							<a href={`/?q=${change.concept.stem}&category=${change.concept.part_of_speech}`} target="_blank" class="link link-hover">
-								{change.concept.stem}-{change.concept.sense} ({change.concept.part_of_speech})
+							<a href={ontology_search_url({ base_url: '', q: change.concept.stem, category: change.concept.part_of_speech })} target="_blank" class="link link-hover">
+								{format_concept(change.concept)}
 							</a>
 							{#if change.action === 'update' || change.applied_date}
 								<a title="Edit concept" href="/protected/concept/update?concept={change.concept.stem}-{change.concept.sense}-{change.concept.part_of_speech}" class="btn btn-xs btn-ghost btn-square">

@@ -27,7 +27,7 @@ const FORMS: Record<string, Pick<TargetFormResult, 'stem' | 'part_of_speech' | '
 function search_ontology(query: string): OntologyResult[] {
 	const concepts = ONTOLOGY[query.toLowerCase()] ?? []
 	const stem = query.toLowerCase() === query ? query : query[0].toUpperCase() + query.slice(1).toLowerCase()
-	return concepts.map(concept => ({ ...concept, stem, level: String(concept.level), status: 'in ontology', how_to_hints: [] }) as unknown as OntologyResult)
+	return concepts.map(concept => ({ ...concept, stem, status: 'in ontology', how_to_hints: [] }) as unknown as OntologyResult)
 }
 
 function lookup_forms(word: string): Partial<TargetFormResult>[] {

@@ -4,8 +4,10 @@
 	import Icon from '@iconify/svelte'
 	import { Toast } from '@tabitha/ui'
 	import RejectDialog from '#lib/changes/RejectDialog.svelte'
-	import { HOW_TO_EDITABLE_FIELDS, HOW_TO_FIELD_LABELS, format_how_to_term, is_unused_term } from '#lib/how_to/how_to.js'
-	import { format_datetime } from '#lib/format.js'
+	import { HOW_TO_EDITABLE_FIELDS, HOW_TO_FIELD_LABELS, is_unused_term } from '#lib/how_to/how_to.js'
+	import { format_concept } from '#lib/format.ts'
+	import { format_datetime } from '@tabitha/domain/format'
+	import { ontology_search_url } from '@tabitha/domain/urls'
 	import type { HowToChange, HowToChangeAction } from '#lib/types.js'
 	import type { PageProps } from './$types'
 	import { tick } from 'svelte'
@@ -52,7 +54,7 @@
 		}
 
 		// the Approve and Reject buttons are gone once the suggestion is reviewed, so focus moves to the outcome
-		reviewed_message = `${REVIEWED_VERBS[decision]} the suggestion for ${format_how_to_term(change.entry)}.`
+		reviewed_message = `${REVIEWED_VERBS[decision]} the suggestion for ${format_concept(change.entry)}.`
 		await tick()
 		reviewed_status?.focus()
 	}
@@ -107,8 +109,8 @@
 					<tr>
 						<td>{ACTION_LABELS[change.action]}</td>
 						<td>
-							<a href="/?q={encodeURIComponent(change.entry.stem)}" target="_blank" class="link link-hover">
-								{format_how_to_term(change.entry)}
+							<a href={ontology_search_url({ base_url: '', q: change.entry.stem })} target="_blank" class="link link-hover">
+								{format_concept(change.entry)}
 							</a>
 							{#if is_unused_term(change.entry)}
 								<span class="badge badge-error badge-sm whitespace-nowrap">Unused term</span>
@@ -201,7 +203,7 @@
 
 {#if change_to_reject}
 	<RejectDialog
-		term={format_how_to_term(change_to_reject.entry)}
+		term={format_concept(change_to_reject.entry)}
 		onreject={reason => review({ change: change_to_reject!, decision: 'reject', reason })}
 		onclose={() => change_to_reject = undefined}
 	/>

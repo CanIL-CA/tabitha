@@ -22,7 +22,7 @@ const NOUN_KEY = { stem: 'baby', sense: 'A', part_of_speech: 'Noun' } as const
 
 const NOUN_BODY: ConceptUpdateData = {
 	...NOUN_KEY,
-	level: '1',
+	level: 1,
 	gloss: 'a very young child',
 	brief_gloss: 'young child',
 	categories: [],
@@ -43,7 +43,7 @@ function concept({ stem = 'baby', sense = 'A', part_of_speech = 'Noun' as Concep
 		stem,
 		sense,
 		part_of_speech,
-		level: '1',
+		level: 1,
 		categorization: '',
 		examples: '',
 		gloss: 'a very young child',
@@ -95,7 +95,7 @@ describe('merge_pending_changes', () => {
 	})
 
 	it('keeps the changes the server already reported', async () => {
-		queue_holds(mutation({ client_id: 'a', action: 'update', body: { ...NOUN_BODY, level: '2' } }))
+		queue_holds(mutation({ client_id: 'a', action: 'update', body: { ...NOUN_BODY, level: 2 } }))
 		const server_change = { id: 4, concept: NOUN_KEY, data: {}, action: 'update', suggested_by: null, approved_by: null, rejected_by: null, applied_date: null, version: null } as const
 		const with_server_change = { ...concept(), pending_changes: [server_change] }
 
@@ -105,7 +105,7 @@ describe('merge_pending_changes', () => {
 	})
 
 	it('leaves concepts without a queued edit as they were', async () => {
-		queue_holds(mutation({ client_id: 'a', action: 'update', body: { ...NOUN_BODY, level: '2' } }))
+		queue_holds(mutation({ client_id: 'a', action: 'update', body: { ...NOUN_BODY, level: 2 } }))
 		const other = concept({ stem: 'child' })
 
 		const merged = await merge_pending_changes([concept(), other])
@@ -161,7 +161,7 @@ describe('check_for_pending_creates', () => {
 			action: 'create',
 			is_unsynced: true,
 			data: {
-				level: { value: '1' },
+				level: { value: 1 },
 				gloss: { value: 'a very young child' },
 				brief_gloss: { value: 'young child' },
 				categories: { value: [] },

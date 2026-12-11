@@ -6,6 +6,7 @@
 	import { get_selected_entity } from '#lib/data/selected_entity.svelte.js'
 	import { get_ontology_senses } from '#lib/data/ontology_senses_context.svelte.js'
 	import { apply_pairing, apply_pairing_as_base, do_pairings_differ, do_concepts_differ } from '#lib/edit/bulk_edit.js'
+	import { format_concept_sense, is_complex_level } from '@tabitha/domain/ontology'
 	import Icon from '@iconify/svelte'
 	import type { OntologyResult, SourceEntity, PairingType, ConceptKey } from '@tabitha/types'
 
@@ -15,9 +16,7 @@
 	const selected_entity = get_selected_entity()
 	const ontology_senses = get_ontology_senses()
 
-	const COMPLEX_LEVELS = ['2', '3']
-
-	let is_concept_complex = $derived(COMPLEX_LEVELS.includes(ontology_senses.sense_of(data.concept!)?.level))
+	let is_concept_complex = $derived(is_complex_level(ontology_senses.sense_of(data.concept!)?.level))
 
 	let are_concepts_different = $derived(do_concepts_differ({
 		concepts: selected_entity.all.flatMap(({ concept }) => concept ?? []),
@@ -35,7 +34,7 @@
 
 	let ontology_filter = $derived.by<((result: OntologyResult) => boolean) | undefined>(() => {
 		if (pairing_type === 'simple-complex') {
-			return result => COMPLEX_LEVELS.includes(result.level) !== is_concept_complex
+			return result => is_complex_level(result.level) !== is_concept_complex
 		} else if (pairing_type === 'metric-biblical') {
 			if (pairing_concept.part_of_speech === 'Noun') {
 				return result => result.gloss.startsWith('(biblical unit)')
@@ -56,7 +55,7 @@
 	function close_dialog() {
 		dialog_open = false
 		if (pairing_concept.stem) {
-			const details = `${data.category} ${pairing_concept.stem}-${pairing_concept.sense}`
+			const details = `${data.category} ${format_concept_sense(pairing_concept)}`
 			edit_history().record({ action: 'pairing', details, ids_before: selected_entity.ids })
 			if (is_pairing_concept_the_base) {
 				apply_pairing_as_base({ entities: selected_entity.all, base_concept: pairing_concept, pairing_type })

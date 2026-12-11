@@ -48,7 +48,7 @@ describe('lookups module', () => {
 })
 
 describe('removing results that are only in the English lexicon', () => {
-	const life_noun_in_ontology = { id: 2013, stem: 'life', sense: 'A', part_of_speech: 'Noun', level: '1', gloss: '', categorization: 'A', categories: [], status: 'in ontology', how_to_hints: [] }
+	const life_noun_in_ontology = { id: 2013, stem: 'life', sense: 'A', part_of_speech: 'Noun', level: 1, gloss: '', categorization: 'A', categories: [], status: 'in ontology', how_to_hints: [] }
 
 	afterEach(() => {
 		vi.unstubAllGlobals()
@@ -104,7 +104,7 @@ describe('words that differ only by capitalization', () => {
 		{ stem: 'father', part_of_speech: 'Noun' },
 		{ stem: 'Word', part_of_speech: 'Noun' },
 		{ stem: 'word', part_of_speech: 'Noun' },
-	].map(concept => ({ ...concept, sense: 'A', level: '1', gloss: '', categorization: 'A', categories: [], status: 'in ontology', how_to_hints: [] }))
+	].map(concept => ({ ...concept, sense: 'A', level: 1, gloss: '', categorization: 'A', categories: [], status: 'in ontology', how_to_hints: [] }))
 
 	let requested_term_batches: string[][]
 

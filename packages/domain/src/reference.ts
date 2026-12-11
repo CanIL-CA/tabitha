@@ -12,6 +12,14 @@ function match_reference(input: string): { id_primary?: string, id_secondary?: s
 	return input.trim().replace(/\s+/g, ' ').match(REFERENCE_REGEX)?.groups ?? {}
 }
 
+// Canonical spelling only, so `String(number)` gives back the URL: `010` or `1e1` doesn't match.
+const REFERENCE_NUMBER = /^(?:0|[1-9][0-9]*)$/
+
+/** A chapter or verse number as written in a URL, or undefined unless it is spelled canonically. */
+export function parse_reference_number(param: string): number | undefined {
+	return REFERENCE_NUMBER.test(param) ? Number(param) : undefined
+}
+
 const TYPES_BY_PRIMARY_ID = new Map<string, SourceText>(
 	Object.entries(SOURCE_PRIMARY_IDS_BY_NAME).flatMap(([type, primary_ids]) => Object.keys(primary_ids).map(id => [id.toLowerCase(), type as SourceText])),
 )

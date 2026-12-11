@@ -146,12 +146,4 @@ export const default_categories: Partial<Record<PartOfSpeech, string[]>> = {
 	Conjunction: usage_info.Conjunction?.map(v => `never ${v}`) ?? [],
 }
 
-export const levels = new Map<string, string>([
-	['0', 'Semantic Primitive'],
-	['1', 'Semantic Molecule'],
-	['2', 'Complex - usually explicated'],
-	['3', 'Complex - usually in a complex alternate'],
-	['4', 'Inexplicable'],
-])
-
 export const parts_of_speech: PartOfSpeech[] = ['Noun', 'Verb', 'Adjective', 'Adverb', 'Adposition', 'Conjunction', 'Particle', 'Phrasal']

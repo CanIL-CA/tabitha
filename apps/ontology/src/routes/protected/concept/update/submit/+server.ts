@@ -3,7 +3,7 @@ import { parse_concept_submission } from '#lib/server/changes/concept_submission
 import { error } from '@sveltejs/kit'
 import { read_json_body } from '@tabitha/api-client'
 import type { RequestHandler } from './$types'
-import { concepts_match } from '@tabitha/domain/patterns'
+import { concepts_match } from '@tabitha/domain/ontology'
 
 export async function POST({ request, locals }: Parameters<RequestHandler>[0]) {
 	const { change_id, comment, how_to, ...data } = await read_json_body({ request, parse: parse_concept_submission })

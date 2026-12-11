@@ -4,6 +4,7 @@
 	import { get_edit_history } from '#lib/edit/history.svelte.js'
 	import { get_selected_entity } from '#lib/data/selected_entity.svelte.js'
 	import { apply_sense, do_stems_differ } from '#lib/edit/bulk_edit.js'
+	import { format_concept_sense } from '@tabitha/domain/ontology'
 	import type { PageSourceEntity } from '#lib/types.js'
 
 	type Props = {
@@ -21,7 +22,7 @@
 	let can_set_sense = $derived(!do_stems_differ({ concepts }))
 
 	function set_sense(sense_data: OntologyResult) {
-		const details = `${data.category} ${displayed_concept.stem}-${displayed_concept.sense} -> ${sense_data.stem}-${sense_data.sense}`
+		const details = `${data.category} ${format_concept_sense(displayed_concept)} -> ${format_concept_sense(sense_data)}`
 		edit_history().record({ action: 'concept', details, ids_before: selected_entity.ids })
 		apply_sense({ concepts, sense: sense_data.sense })
 	}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import ConceptKey from './ConceptKey.svelte'
-	import Level from './Level.svelte'
+	import { Level } from '@tabitha/ui'
 	import Occurrences from './Occurrences.svelte'
 	import PendingChange from '#lib/changes/PendingChange.svelte'
 	import type { Concept } from '#lib/types.js'
@@ -16,10 +16,10 @@
 
 <aside class="flex flex-col items-center gap-1 self-start">
 	<div class="flex flex-row items-center gap-1">
-		<Level level={concept.level} />
+		<Level level={concept.level} size="lg" include_tooltip />
 		{#if pending_change}
 			<PendingChange change={pending_change}>
-				<Level level={pending_change.data.level!.value} />
+				<Level level={pending_change.data.level!.value} size="lg" include_tooltip />
 			</PendingChange>
 		{/if}
 	</div>

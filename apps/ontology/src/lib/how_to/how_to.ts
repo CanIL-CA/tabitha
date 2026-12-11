@@ -51,10 +51,6 @@ export const EMPTY_HOW_TO_FIELDS: HowToFields = {
 	notes: '',
 }
 
-export function same_how_to_term({ a, b }: { a: HowToFields, b: HowToFields }): boolean {
-	return HOW_TO_KEY_FIELDS.every(field => a[field] === b[field])
-}
-
 // Only the editable fields that changed, each with its old and new value
 export function diff_how_to_fields({ submitted, current }: { submitted: HowToFields, current: HowToFields }): HowToChangeData {
 	return Object.fromEntries(
@@ -86,9 +82,4 @@ export function can_approve_how_to_change({ change, can_update }: { change: HowT
 // A suggestion nobody has approved or rejected yet
 export function is_open_how_to_suggestion(change: HowToChange): boolean {
 	return !!change.suggested_by && !change.approved_by && !change.rejected_by
-}
-
-// e.g. "disciple-A (Noun)", or "fellowship (Noun)" for an unused term
-export function format_how_to_term({ stem, sense, part_of_speech }: ConceptKey): string {
-	return `${stem}${sense ? `-${sense}` : ''} (${part_of_speech})`
 }

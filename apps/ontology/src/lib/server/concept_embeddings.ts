@@ -1,6 +1,7 @@
 import { AiResponseError, create_embedding_client, EMBEDDING_MODEL, format_embedding_input, type EmbeddingClient } from '@tabitha/ai'
 import type { VectorizeMatches, VectorizeQueryOptions, VectorizeVector, VectorizeVectorMetadata } from '@cloudflare/workers-types'
 import type { Concept } from '#lib/types.js'
+import { format_concept_key } from '@tabitha/domain/ontology'
 
 // Vectorize documents a 1000-vector cap per upsert through a Worker binding; embedding (one
 // gateway call per concept) is the slow part, so progress is written in smaller chunks -- a
@@ -95,17 +96,13 @@ export function create_concept_embedder(gateway_env: GatewayEnv): EmbeddingClien
 	})
 }
 
-export function concept_key({ stem, sense, part_of_speech }: ConceptLookupKey): string {
-	return `${stem}-${sense}-${part_of_speech}`
-}
-
 export function is_searchable(concept: Concept): boolean {
 	return !NOT_SEARCHABLE.some(is_excluded => is_excluded(concept))
 }
 
 export function to_concept_document(concept: Concept): ConceptDocument {
 	return {
-		key: concept_key(concept),
+		key: format_concept_key(concept),
 		concept: { stem: concept.stem, sense: concept.sense, part_of_speech: concept.part_of_speech },
 		title: concept.stem,
 		text: describe_meaning(concept),
@@ -184,7 +181,7 @@ export async function sync_concept_embeddings({ concepts, index, embedder }: Syn
 
 	// Every proper name, number and DELETE-marked concept is unsearchable, so deleting them all on
 	// every run trips Vectorize's rate limit; only the ones still indexed need deleting.
-	const unsearchable_ids = concepts.filter(concept => !is_searchable(concept)).map(concept_key).filter(fits_vector_id)
+	const unsearchable_ids = concepts.filter(concept => !is_searchable(concept)).map(format_concept_key).filter(fits_vector_id)
 	const indexed_ids = []
 	for await (const vector of read_vectors({ index, ids: unsearchable_ids })) indexed_ids.push(vector.id)
 	await delete_vectors({ index, ids: indexed_ids })

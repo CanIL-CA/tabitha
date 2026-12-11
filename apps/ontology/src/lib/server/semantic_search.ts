@@ -1,7 +1,8 @@
 import { AI_GATEWAY_TOKEN, CLOUDFLARE_ACCOUNT_ID, GEMINI_LOCATION, GEMINI_PROJECT_ID } from '$app/env/private'
 import { check_input_safety, AiResponseError } from '@tabitha/ai'
-import { concept_key, create_concept_embedder, read_concept_key, type ConceptIndex, type ConceptLookupKey } from './concept_embeddings'
+import { create_concept_embedder, read_concept_key, type ConceptIndex, type ConceptLookupKey } from './concept_embeddings'
 import { get_concepts_by_keys } from './ontology'
+import { format_concept_key } from '@tabitha/domain/ontology'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import type { Concept } from '#lib/types.js'
 
@@ -50,9 +51,9 @@ export async function find_related_concepts({ db, index, search_term }: FindRela
 		.slice(0, MAX_RELATED_CONCEPTS)
 
 	const concepts = await get_concepts_by_keys({ db, keys: related_keys })
-	const rank_by_key = new Map(related_keys.map((key, rank) => [concept_key(key), rank]))
+	const rank_by_key = new Map(related_keys.map((key, rank) => [format_concept_key(key), rank]))
 
-	return concepts.toSorted((a, b) => (rank_by_key.get(concept_key(a)) ?? 0) - (rank_by_key.get(concept_key(b)) ?? 0))
+	return concepts.toSorted((a, b) => (rank_by_key.get(format_concept_key(a)) ?? 0) - (rank_by_key.get(format_concept_key(b)) ?? 0))
 }
 
 async function find_nearest_concept_keys({ index, search_term }: { index: ConceptIndex, search_term: string }): Promise<ConceptLookupKey[]> {

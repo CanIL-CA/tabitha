@@ -40,7 +40,7 @@ const BODY: ConceptUpdateData = {
 	stem: 'love',
 	sense: 'A',
 	part_of_speech: 'Verb',
-	level: '2',
+	level: 2,
 	gloss: 'to feel affection',
 	brief_gloss: 'feel affection',
 	categories: [],

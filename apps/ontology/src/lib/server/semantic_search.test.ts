@@ -19,7 +19,7 @@ function make_concept(stem: string): Concept {
 		stem,
 		sense: 'A',
 		part_of_speech: 'Verb',
-		level: '1',
+		level: 1,
 		categorization: '',
 		examples: '',
 		gloss: '',

@@ -5,6 +5,7 @@
 	import { get_edit_history } from '#lib/edit/history.svelte.js'
 	import { apply_concept, do_concepts_differ } from '#lib/edit/bulk_edit.js'
 	import { get_selected_entity } from '#lib/data/selected_entity.svelte.js'
+	import { format_concept_sense } from '@tabitha/domain/ontology'
 	import type { ConceptKey } from '@tabitha/types'
 	import type { PageSourceEntity } from '#lib/types.js'
 
@@ -20,7 +21,7 @@
 	}))
 
 	function set_concept(new_concept: ConceptKey) {
-		const details = `${concept.part_of_speech} ${concept.stem}-${concept.sense} -> ${new_concept.stem}-${new_concept.sense}`
+		const details = `${concept.part_of_speech} ${format_concept_sense(concept)} -> ${format_concept_sense(new_concept)}`
 		edit_history().record({ action: 'concept', details, ids_before: selected_entity.ids })
 		apply_concept({ entities: selected_entity.all, concept: new_concept })
 	}
