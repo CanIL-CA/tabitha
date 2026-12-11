@@ -3,11 +3,41 @@ import {
 	concepts_match,
 	format_concept_key,
 	format_concept_sense,
+	is_complex_level,
+	is_simple_level,
+	LEVEL_FUNCTION_WORD,
+	LEVEL_NOT_IN_ONTOLOGY,
 	normalize_wildcards,
 	parse_concept_key,
 	parse_concept_sense,
 	strip_gloss_classifiers,
 } from './ontology'
+
+describe('is_simple_level', () => {
+	test('levels 0 and 1 are simple', () => {
+		expect(is_simple_level(0)).toBe(true)
+		expect(is_simple_level(1)).toBe(true)
+	})
+
+	test('every other level is not simple', () => {
+		for (const level of [2, 3, 4, LEVEL_NOT_IN_ONTOLOGY, LEVEL_FUNCTION_WORD]) {
+			expect(is_simple_level(level)).toBe(false)
+		}
+	})
+})
+
+describe('is_complex_level', () => {
+	test('levels 2 and 3 are complex', () => {
+		expect(is_complex_level(2)).toBe(true)
+		expect(is_complex_level(3)).toBe(true)
+	})
+
+	test('every other level is not complex', () => {
+		for (const level of [0, 1, 4, LEVEL_NOT_IN_ONTOLOGY, LEVEL_FUNCTION_WORD]) {
+			expect(is_complex_level(level)).toBe(false)
+		}
+	})
+})
 
 describe('ontology patterns & helpers', () => {
 	test('concepts_match compares stem, sense, and part of speech', () => {

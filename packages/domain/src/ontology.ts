@@ -26,6 +26,13 @@ export const LEVEL_LABELS = new Map<number, string>([
 	[4, 'Inexplicable'],
 ])
 
+const SIMPLE_LEVELS = new Set([0, 1])
+const COMPLEX_LEVELS = new Set([2, 3])
+
+export const is_simple_level = (level: number): boolean => SIMPLE_LEVELS.has(level)
+
+export const is_complex_level = (level: number): boolean => COMPLEX_LEVELS.has(level)
+
 /**
  * Matches UI search wildcard characters (`*` and `#`).
  *

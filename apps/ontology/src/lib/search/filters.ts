@@ -1,3 +1,4 @@
+import { is_complex_level } from '@tabitha/domain/ontology'
 import type { Concept } from '#lib/types.js'
 
 function IS_IN_ONTOLOGY(concept: Concept): boolean {
@@ -9,7 +10,7 @@ function IS_OR_WILL_BE_IN_ONTOLOGY(concept: Concept): boolean {
 }
 
 function IS_COMPLEX(concept: Concept): boolean {
-	return [2, 3].includes(concept.level)
+	return is_complex_level(concept.level)
 }
 
 export const CONCEPT_FILTERS = {
