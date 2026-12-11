@@ -33,7 +33,7 @@ function make_text_export({ dir, text, references }: { dir: string, text: string
 }
 
 async function migrate(args: string[]) {
-	return await $`LOG_LEVEL=quiet bun ${MIGRATE} ${args}`.quiet().nothrow()
+	return await $`LOG_LEVEL=quiet bun ${MIGRATE} --ontology-version 4.6.1 ${args}`.quiet().nothrow()
 }
 
 function read(path: string) {
@@ -73,6 +73,30 @@ describe('sources/migrate.ts', () => {
 		expect(result.exitCode).toBe(0)
 		// As the plan reads it, from the finished file opened read-only
 		expect(read_schema_version(output)).toBe(`${SOURCES_SCHEMA_VERSION}.0`)
+	})
+
+	it('records the Ontology version the encodings need, for TBTA to compare with its own', async () => {
+		const dir = temp_dir()
+		const text_export = make_text_export({ dir, text: 'GrammarIntroduction', references: ['Nouns 1:1'] })
+		const output = join(dir, 'Sources_GrammarIntroduction_2026-12-11.tabitha.sqlite')
+
+		const result = await migrate([text_export, output])
+
+		expect(result.exitCode).toBe(0)
+		const db = new Database(output, { readonly: true })
+		expect(db.query('SELECT ontology_version FROM Version').all()).toEqual([{ ontology_version: '4.6.1' }])
+		db.close(true)
+	})
+
+	it('refuses to build without an Ontology version', async () => {
+		const dir = temp_dir()
+		const text_export = make_text_export({ dir, text: 'GrammarIntroduction', references: ['Nouns 1:1'] })
+		const output = join(dir, 'Sources_GrammarIntroduction_2026-12-11.tabitha.sqlite')
+
+		const result = await $`LOG_LEVEL=quiet bun ${MIGRATE} ${text_export} ${output}`.quiet().nothrow()
+
+		expect(result.exitCode).not.toBe(0)
+		expect(result.stderr.toString()).toContain('--ontology-version')
 	})
 
 	it("refuses another text's export, so one text's rows never land in another's database", async () => {

@@ -1,6 +1,17 @@
 // A source text's database schema. Bump SOURCES_SCHEMA_VERSION with any change here: the plan fully
 // rebuilds a text whose prior output has a different MAJOR.MINOR (see ../schema_version.ts).
-export const SOURCES_SCHEMA_VERSION = '1.2'
+export const SOURCES_SCHEMA_VERSION = '1.3'
+
+// The shared Version table (../schema_version.ts) plus the Ontology version the encodings need, for
+// TBTA to warn when its own Ontology is older (#341). It's the live Ontology's version whenever the
+// encodings were last written, a safe minimum: the live version only goes up, so it can't be below
+// what the encodings use, though it can be above it.
+export const CREATE_SOURCES_VERSION_TABLE = `
+	CREATE TABLE IF NOT EXISTS Version (
+		version				TEXT NOT NULL,
+		ontology_version	TEXT
+	) STRICT
+`
 
 // One row per verse (or the equivalent unit of a non-Bible text). How a reference reads, such as a
 // bridged verse, is a display concern; the data keeps chapter and verse as numbers.

@@ -21,7 +21,7 @@ export async function POST({ request, locals, params: { type, id_primary, id_sec
 	}
 
 	try {
-		await apply_single_change_directly({ db: locals.db, change })
+		await apply_single_change_directly({ db: locals.db, ontology_db: locals.ontology_db, change })
 		return Response.json({ applied: true })
 	} catch (err: unknown) {
 		const message = err instanceof Error ? err.message : String(err)
