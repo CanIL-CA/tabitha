@@ -8,9 +8,9 @@ import { deploy_to_d1 } from './deploy'
 import { intake } from './intake'
 import { rebuild_examples } from './ontology/examples'
 import { read_live_ontology_version, read_ontology_database_name, to_d1_importable } from './ontology/live'
-import { import_rules, is_newer_rules_version, read_delivered_rules, read_live_rules, rules_version_label } from './ontology/rules'
-import { old_inputs_message, plan_migration, type TaskFamily, type TaskId } from './plan'
-import { resolve_dated_file } from './resolve_dated_file'
+import { complex_rules_differ, import_rules, is_newer_rules_version, read_delivered_rules, read_live_rules, rules_version_label } from './ontology/rules'
+import { examples_rebuild_reason, old_inputs_message, plan_migration, type PlannedTask, type TaskFamily, type TaskId } from './plan'
+import { latest_dated_file, resolve_dated_file } from './resolve_dated_file'
 import { run_sqlite3_for_d1 } from './sqlite_for_d1'
 import { choose_run, find_taken_runs, find_unfinished_runs } from './run'
 import { download_ontology_backup, read_ontology_version } from './live_ontology_backup'
@@ -177,14 +177,15 @@ try {
 		}
 	}
 
-	// The Ontology's Exhaustive_Examples are built from every source text, so a new build of any of
-	// them rebuilds the examples in the live Ontology D1, from each text's newest output. Only the
-	// Previews copy here: like the new Sources databases, production moves once the branch merges, by
-	// running the printed command. The complex concept examples come from a Sources_Complex generated
-	// for this run, even when the delivery has no English, so they never lag behind the Bible.
-	const sources_tasks = plan.tasks.filter(task => task.family === 'Sources')
-	if (sources_tasks.some(task => task.changed)) {
-		const sources_files = sources_tasks.map(task => task.output_file).filter(Boolean)
+	// A new build of any source text, or new complex concept rules in English, rebuilds the examples in
+	// the live Ontology D1, from each text's newest output. Only the Previews copy here: like the new
+	// Sources databases, production moves once the branch merges, by running the printed command. The
+	// complex concept examples come from a Sources_Complex generated for this run, even when the
+	// delivery has no English, so they never lag behind the Bible.
+	const examples_reason = examples_rebuild_reason({ tasks: plan.tasks, english_rules_changed: english_rules_changed({ tasks: plan.tasks }) })
+	if (examples_reason) {
+		log.step(`Rebuilding the Ontology examples (${examples_reason}).`)
+		const sources_files = plan.tasks.filter(task => task.family === 'Sources').map(task => task.output_file).filter(Boolean)
 
 		const complex_step = 'Sources_Complex:generated'
 		let sources_complex_file = `raw/Sources_Complex_${run}.tabitha.sqlite`
@@ -237,6 +238,18 @@ async function import_delivered_rules(ontology_path: string) {
 	}
 
 	log.warn(`Once the Previews copy checks out, import the complex concept rules (version ${delivered_label}) into production: bun run rules:import production "${source_arg}"`)
+}
+
+// Whether this run's English has different complex concept rules from the one staged before it.
+// The very first English counts as a change.
+function english_rules_changed({ tasks }: { tasks: PlannedTask[] }): boolean {
+	const english = tasks.find(task => task.id === 'Targets_English')?.new_inputs[0]
+	if (!english) return false
+
+	const previous = latest_dated_file({ dir: 'raw', family: 'English', ext: 'tbta.sqlite', except_run: run })
+	if (!previous) return true
+
+	return complex_rules_differ({ language_path: english, previous_language_path: `raw/${previous}` })
 }
 
 async function stage_tbta_files(working_dir: string) {

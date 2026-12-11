@@ -127,6 +127,8 @@ bun run examples:rebuild <production|preview> \
   raw/Sources_CommunityDevelopmentTexts_YYYY-MM-DD.tabitha.sqlite
 ```
 
+A migration run rebuilds the Previews copy itself, and prints the production command, when a source text changed or a new English has different complex concept insertion rules from the previous English. Sources_Complex is made with English's copy of the rules, where they're written. English's own rules version is never bumped, so the run compares the rules themselves, leaving out `ID` and `References`, which TBTA rewrites.
+
 It refuses to write when the rebuild has more than 20% fewer examples than the live table, which usually means Sources failed to load. The load goes in batches of about 4 MB, because D1 handles one batch at a time and a single 96 MB import made most reads fail. It takes a few minutes, and a few reads may still fail with transient errors, so run it against production at a quiet time.
 
 #### Ontology Features
