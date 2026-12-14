@@ -22,7 +22,7 @@
     "test:unit": "vitest run src"
   },
   "peerDependencies": {
-    "@iconify/svelte": "^5.2.4",
+    "@iconify/svelte": "^5.2.5",
     "@sveltejs/kit": "^3.4.0",
     "@tailwindcss/typography": "^0.5.20",
     "daisyui": "^5.8.3",
@@ -30,8 +30,8 @@
     "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
-    "@iconify/svelte": "^5.2.4",
-    "@sveltejs/kit": "^3.5.0",
+    "@iconify/svelte": "^5.2.5",
+    "@sveltejs/kit": "^3.5.2",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tabitha/eslint-config": "workspace:*",
     "@tabitha/tsconfig": "workspace:*",

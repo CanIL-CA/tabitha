@@ -15,14 +15,14 @@
 		"precommit": "bun run check && bun run check:lint && bun run build && bun run test"
 	},
 	"devDependencies": {
-		"@cloudflare/workers-types": "^5.20261202.1",
+		"@cloudflare/workers-types": "^5.20261209.1",
 		"@tabitha/domain": "workspace:*",
 		"@tabitha/eslint-config": "workspace:*",
 		"@tabitha/tsconfig": "workspace:*",
-		"@types/node": "^26.6.11",
+		"@types/node": "^26.6.12",
 		"eslint": "^10.16.0",
 		"typescript": "^6.0.3",
 		"vitest": "^5.1.2",
-		"wrangler": "^4.171.0"
+		"wrangler": "^4.173.1"
 	}
 }
