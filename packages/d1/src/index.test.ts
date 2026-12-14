@@ -234,13 +234,16 @@ function flaky_d1({ failures, error }: { failures: number, error: string }) {
 
 // Local dev: two dev servers sharing one D1 file make workerd fail a session read's bookmark on a
 // lock instead of waiting (ADR 0027). Production: Cloudflare lists these as safe to retry for
-// idempotent queries (https://developers.cloudflare.com/d1/observability/debug-d1/).
+// idempotent queries (https://developers.cloudflare.com/d1/observability/debug-d1/), plus the bare
+// internal error D1 sometimes throws on a read in production.
 const TRANSIENT_ERRORS = [
 	'D1_ERROR: Failed to get session commit token: internal error; reference = abc123',
 	'D1_ERROR: Network connection lost.',
 	'D1_ERROR: Replica disconnected from primary.',
 	'D1_ERROR: D1 DB reset because its code was updated.',
 	'D1_ERROR: Internal error while starting up D1 DB storage caused object to be reset.',
+	'D1_ERROR: Cannot resolve D1 DB due to transient issue on remote node.',
+	'D1_ERROR: internal error; reference = e_fPYqxG_95ee8ebc3f2b4112ba7f0326285e99ce',
 ]
 
 describe('with_timeout retrying reads', () => {

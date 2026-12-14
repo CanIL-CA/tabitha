@@ -19,12 +19,16 @@ const RETRY_DELAYS_MS = [50, 150]
 // Errors Cloudflare lists as safe to retry for idempotent queries
 // (https://developers.cloudflare.com/d1/observability/debug-d1/), and the session bookmark workerd
 // fails to read, rather than waiting, when two local dev servers share one D1 file (ADR 0027).
+// The bare "internal error; reference = …" isn't on Cloudflare's list, but production reads have
+// hit it every week or two since 2026-11 without a pattern, so a read gets another chance.
 const TRANSIENT_ERRORS = [
 	'Network connection lost',
 	'Replica disconnected from primary',
 	'reset because its code was updated',
 	'storage caused object to be reset',
+	'Cannot resolve D1 DB due to transient issue',
 	'Failed to get session commit token',
+	'internal error; reference',
 ]
 
 function is_transient(error: unknown): boolean {
