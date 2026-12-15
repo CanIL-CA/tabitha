@@ -1,9 +1,12 @@
 import { Database } from 'bun:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { drop_private_tables, PRIVATE_TABLES } from './public_download'
+import { BACKUP_DATABASES } from './databases'
+import { build_public_download, drop_private_tables } from './public_download'
+
+const ONTOLOGY_PRIVATE_TABLES = BACKUP_DATABASES.find(database => database.name === 'Ontology')!.private_tables
 
 const REJECTION_REASON = 'Already covered by love-A, see John 3:16'
 
@@ -42,11 +45,54 @@ function table_names(db: Database) {
 	return db.query<{ name: string }, []>(`SELECT name FROM sqlite_master WHERE type = 'table'`).all().map(row => row.name)
 }
 
+describe('build_public_download', () => {
+	const SOURCES_PRIVATE_TABLES = BACKUP_DATABASES.find(database => database.name === 'Sources_GrammarIntroduction')!.private_tables
+	const NOTE = 'Check the adjective;\nsee Clauses 1:111'
+
+	// As small as the real Grammar Introduction: SQLite keeps this few pages in the -wal file until it's closed
+	const SOURCES_DUMP = `
+		PRAGMA defer_foreign_keys=TRUE;
+		CREATE TABLE Sources (id_primary TEXT NOT NULL, id_secondary INTEGER NOT NULL, id_tertiary INTEGER NOT NULL, notes TEXT NOT NULL) STRICT;
+		INSERT INTO Sources VALUES('Clauses',1,1,'${NOTE}');
+		CREATE TABLE Changes (id INTEGER PRIMARY KEY, notes TEXT) STRICT;
+		CREATE TABLE ChangeBatches (id INTEGER PRIMARY KEY, comment TEXT NOT NULL) STRICT;
+		CREATE TABLE Version (version TEXT NOT NULL, ontology_version TEXT) STRICT;
+		INSERT INTO Version VALUES('1.3.0','4.6.1');
+	`
+
+	async function build(dump: string) {
+		const dump_path = join(temp_dir, 'dump.sql')
+		const download_path = join(temp_dir, 'download.sqlite')
+		await Bun.write(dump_path, dump)
+		const version = await build_public_download({ dump_path, download_path, private_tables: SOURCES_PRIVATE_TABLES })
+		return { version, download_path }
+	}
+
+	it("leaves a small text's rows in the one file that gets uploaded", async () => {
+		const { version, download_path } = await build(SOURCES_DUMP)
+
+		const uploaded_path = join(temp_dir, 'uploaded.sqlite')
+		copyFileSync(download_path, uploaded_path)
+		const uploaded = new Database(uploaded_path, { readonly: true })
+
+		expect(version).toBe('1.3.0')
+		expect(table_names(uploaded).toSorted()).toEqual(['Sources', 'Version'])
+		expect(uploaded.query('SELECT id_primary, notes FROM Sources').all()).toEqual([{ id_primary: 'Clauses', notes: NOTE }])
+		uploaded.close()
+	})
+
+	it("stops when the database has no version, since the file couldn't be named", async () => {
+		const dump = SOURCES_DUMP.replace(`INSERT INTO Version VALUES('1.3.0','4.6.1');`, '')
+
+		await expect(build(dump)).rejects.toThrow(/has no version/)
+	})
+})
+
 describe('drop_private_tables', () => {
 	it('leaves out the private tables and keeps the rest', () => {
 		const db = create_ontology()
 
-		drop_private_tables(db)
+		drop_private_tables({ db, tables: ONTOLOGY_PRIVATE_TABLES })
 
 		expect(table_names(db).toSorted()).toEqual(['Concepts', 'Version'])
 		expect(db.query('SELECT roots FROM Concepts').all()).toEqual([{ roots: 'love' }])
@@ -56,7 +102,7 @@ describe('drop_private_tables', () => {
 	it('leaves no trace of a rejection reason in the uploaded file', async () => {
 		const db = create_ontology()
 
-		drop_private_tables(db)
+		drop_private_tables({ db, tables: ONTOLOGY_PRIVATE_TABLES })
 		db.close()
 
 		const file_text = await Bun.file(db_path).text()
@@ -65,9 +111,9 @@ describe('drop_private_tables', () => {
 
 	it('stops when a listed table is missing, rather than uploading without dropping it', () => {
 		const db = create_ontology()
-		db.run(`ALTER TABLE ${PRIVATE_TABLES[0]} RENAME TO Renamed_Table`)
+		db.run(`ALTER TABLE ${ONTOLOGY_PRIVATE_TABLES[0]} RENAME TO Renamed_Table`)
 
-		expect(() => drop_private_tables(db)).toThrow()
+		expect(() => drop_private_tables({ db, tables: ONTOLOGY_PRIVATE_TABLES })).toThrow()
 		db.close()
 	})
 })

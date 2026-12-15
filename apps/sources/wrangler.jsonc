@@ -89,6 +89,13 @@
 			"migrations_dir": "../ontology/migrations/ontology"
 		}
 	],
+	// The nightly backups /downloads lists, shared with the Ontology's
+	"r2_buckets": [
+		{
+			"binding": "R2_db_backups",
+			"bucket_name": "db-backups"
+		}
+	],
 	// Anonymous feature-usage events -- see docs/decisions/0017-usage-analytics-engine.md for the
 	// schema and example queries.
 	"analytics_engine_datasets": [
@@ -138,6 +145,12 @@
 					"limit": 60,
 					"period": 60
 				}
+			}
+		],
+		"r2_buckets": [
+			{
+				"binding": "R2_db_backups",
+				"bucket_name": "db-backups"
 			}
 		],
 		"d1_databases": [

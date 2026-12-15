@@ -56,6 +56,8 @@ The bucket is public and TBTA reads from it, so check `r2:push`'s list before an
 
 Ontology snapshots are the exception: the nightly backup (`migrations/backup/index.ts`) uploads `snapshots/Ontology_<version>.tabitha.sqlite.sql` once per version, and `manifest.json`'s `pinned_snapshots.DB_Ontology` names the one `db:load` uses. The pin is a test fixture, not a mirror of production: it names a smaller file derived from that full snapshot, with 10 examples per concept and source instead of all 677,839 (`Concepts.occurrences` keeps the full counts). To move local dev and CI to newer Ontology data, run `bun run fixture:ontology <version>` (for example `3-0-9533`), upload the result with `bun run r2:push snapshots`, and move the pin in the same PR. The full snapshot stays on R2 for anyone who wants every example. `r2:prune` never removes these, since only dated files are pruned.
 
+The nightly backup covers the three Sources databases too, in the same two files per version: `db-backups/Sources_<text>_<version>.tabitha.sqlite`, which Sources' `/downloads` lists and which leaves out the change tables, and the full `snapshots/Sources_<text>_<version>.tabitha.sqlite.sql`. Nothing loads the Sources snapshots: local dev and CI use the dated ones in `manifest.json`. Until Sources is the source of truth, a migration run rebuilds these databases and restarts the version's PATCH at 0, so a later download can replace an earlier one that has the same version.
+
 `r2:push` and `r2:delete` shell out to `wrangler`, so they need a Cloudflare API token with R2 write access (`wrangler login`, or `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` env vars -- same auth as `migrations/backup/index.ts`).
 
 ### How many copies we keep, and why
@@ -64,6 +66,7 @@ Ontology snapshots are the exception: the nightly backup (`migrations/backup/ind
 | :--- | :--- | :--- | :--- |
 | `db-backups` (R2) | `Ontology_<version>.tabitha.sqlite` | Every version | The public downloads. TBTA's updater fetches them by version, and they're our history ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)) |
 | `db-migration-data/snapshots` (R2) | `Ontology_<version>.tabitha.sqlite.sql` | Every version | The same versions as `db-backups`, but complete: they keep the tables the public download leaves out, and `fixture:ontology` builds the test fixture from one |
+| `db-backups`, and `db-migration-data/snapshots` for the full copy (R2) | `Sources_<text>_<version>.tabitha.sqlite`, and the same name plus `.sql` for the full copy | Every version | The same pair as the Ontology's: the public downloads without the change tables, and complete copies with them. They become our history once Sources is the source of truth |
 | `db-migration-data/snapshots` (R2) | `Ontology_<version>_fixture.tabitha.sqlite.sql` | The pinned one | Local dev and CI load it |
 | `db-migration-data/raw` and `snapshots` (R2) | Everything with a date in its name: TBTA exports, and the Sources and Targets databases built from them | The latest 2 | The current one, and the one before it to compare with or go back to. Pruned by hand (`r2:prune`, then `r2:delete`) |
 | D1 | Sources and Targets databases, one per migration run | The live one, plus 1 | The extra one is for a quick rollback. The weekly `D1 Cleanup` workflow deletes the rest |
