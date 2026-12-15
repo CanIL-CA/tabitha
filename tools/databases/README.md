@@ -46,8 +46,11 @@ After an ETL migration run produces new dated files in `raw/`/`snapshots/`, publ
 ```bash
 cd tools/databases
 bun run r2:push   # lists every local file not yet in manifest.json, asks, uploads them, and updates the manifest
-bun run r2:prune  # deletes stale dated versions from R2, keeping the latest 2 per database
+bun run r2:prune  # drops stale dated versions from manifest.json, keeping the latest 2 per database
+bun run r2:delete # once that's merged: lists what main's manifest.json stopped listing, asks, deletes it from R2
 ```
+
+Pruning takes two steps because CI and `bun run db:load` download every snapshot in `manifest.json`: deleting a file that `main` still lists breaks both. A branch that started before the merge has the same problem until it merges `main`. Delete your own local copies of the pruned files too, or the next `r2:push` offers to upload them again. When a database family is replaced by another (`Targets_<date>` became `Targets_<project>_<date>`), take its files out of `manifest.json` by hand, since `r2:prune` always keeps the latest 2.
 
 The bucket is public and TBTA reads from it, so check `r2:push`'s list before answering: a leftover file in `raw/` or `snapshots/` would be published too. Delete it locally and run `r2:push` again. Outside a terminal, `r2:push -- --yes` uploads without asking.
 
@@ -55,7 +58,21 @@ Ontology snapshots are the exception: the nightly backup (`migrations/backup/ind
 
 The nightly backup covers the three Sources databases too, in the same two files per version: `db-backups/Sources_<text>_<version>.tabitha.sqlite`, which Sources' `/downloads` lists and which leaves out the change tables, and the full `snapshots/Sources_<text>_<version>.tabitha.sqlite.sql`. Nothing loads the Sources snapshots: local dev and CI use the dated ones in `manifest.json`. Until Sources is the source of truth, a migration run rebuilds these databases and restarts the version's PATCH at 0, so a later download can replace an earlier one that has the same version.
 
-`r2:push` and `r2:prune` shell out to `wrangler`, so they need a Cloudflare API token with R2 write access (`wrangler login`, or `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` env vars -- same auth as `migrations/backup/index.ts`).
+`r2:push` and `r2:delete` shell out to `wrangler`, so they need a Cloudflare API token with R2 write access (`wrangler login`, or `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` env vars -- same auth as `migrations/backup/index.ts`).
+
+### How many copies we keep, and why
+
+| Where | What | Copies kept | Why |
+| :--- | :--- | :--- | :--- |
+| `db-backups` (R2) | `Ontology_<version>.tabitha.sqlite` | Every version | The public downloads. TBTA's updater fetches them by version, and they're our history ([ADR 0025](../../docs/decisions/0025-ontology-d1-single-source-of-truth.md)) |
+| `db-migration-data/snapshots` (R2) | `Ontology_<version>.tabitha.sqlite.sql` | Every version | The same versions as `db-backups`, but complete: they keep the tables the public download leaves out, and `fixture:ontology` builds the test fixture from one |
+| `db-backups`, and `db-migration-data/snapshots` for the full copy (R2) | `Sources_<text>_<version>.tabitha.sqlite`, and the same name plus `.sql` for the full copy | Every version | The same pair as the Ontology's: the public downloads without the change tables, and complete copies with them. They become our history once Sources is the source of truth |
+| `db-migration-data/snapshots` (R2) | `Ontology_<version>_fixture.tabitha.sqlite.sql` | The pinned one | Local dev and CI load it |
+| `db-migration-data/raw` and `snapshots` (R2) | Everything with a date in its name: TBTA exports, and the Sources and Targets databases built from them | The latest 2 | The current one, and the one before it to compare with or go back to. Pruned by hand (`r2:prune`, then `r2:delete`) |
+| D1 | Sources and Targets databases, one per migration run | The live one, plus 1 | The extra one is for a quick rollback. The weekly `D1 Cleanup` workflow deletes the rest |
+| `db-generation` (R2) | The databases the generator runs against | The current pin and the previous one | See [Retention](../../apps/generator/README.md#retention) |
+
+[`tools/r2/config.ts`](../r2/config.ts) says what each bucket is for and why it's public or private.
 
 ---
 
