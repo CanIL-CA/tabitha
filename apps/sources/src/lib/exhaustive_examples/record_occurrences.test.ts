@@ -4,7 +4,7 @@ import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import { primary_id_index } from '@tabitha/domain/source'
 import type { ConceptKey, ContextArguments, Reference } from '@tabitha/types'
 import type { ContextArgumentEntry } from './example_context'
-import { calculate_occurrence_changes, merge_base_and_complex_contexts, save_examples } from './load'
+import { calculate_occurrence_changes, merge_base_and_complex_contexts, save_examples } from './record_occurrences'
 
 function noun(stem: string): ConceptKey {
 	return { stem, sense: 'A', part_of_speech: 'Noun' }
