@@ -329,6 +329,23 @@ export async function get_version(db: D1DatabaseSession): Promise<string> {
 	return version || ''
 }
 
+/** When each version still in the change log was applied. A version that came from a migration isn't in it. */
+export async function get_applied_dates(db: D1DatabaseSession): Promise<Map<string, Date>> {
+	const sql = `
+		SELECT version, applied_date
+		FROM ChangeBatches
+		WHERE applied_date IS NOT NULL
+	`
+	const { results } = await db.prepare(sql).all<{ version: string, applied_date: string }>()
+	return new Map(results.map(({ version, applied_date }) => [version, new Date(applied_date)]))
+}
+
+/** The oldest Ontology version the encodings are known to work with. */
+export async function get_required_ontology_version(db: D1DatabaseSession): Promise<string> {
+	const version = await db.prepare('SELECT ontology_version FROM Version').first<string>('ontology_version')
+	return version || ''
+}
+
 // The Ontology version the encodings need (#341): the live one when they were last written, a safe
 // minimum since the live version only goes up.
 async function set_version({ db, version, ontology_version }: { db: D1DatabaseSession, version: string, ontology_version: string }) {

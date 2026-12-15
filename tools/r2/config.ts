@@ -16,12 +16,12 @@ export type DesiredBucket = {
 	access: BucketAccess
 	/** Why this bucket exists and why its `access` is set the way it is. */
 	reason: string
-	/** Which app's `wrangler.jsonc` binds this bucket for Worker runtime access, or `null` if it's
+	/** Which apps' `wrangler.jsonc` bind this bucket for Worker runtime access, or `null` if it's
 	 * only ever touched by CLI/ops scripts outside any deployed Worker -- a `wrangler.jsonc`
 	 * binding only makes sense for a bucket a Worker actually reads/writes at request time. This
 	 * tool never creates or edits that binding; it's documentation only, kept next to the bucket
 	 * it describes rather than only discoverable by grepping every app's `wrangler.jsonc`. */
-	bound_in: { app: string; binding: string } | null
+	bound_in: { apps: string[]; binding: string } | null
 }
 
 export const desired_buckets: DesiredBucket[] = [
@@ -29,8 +29,8 @@ export const desired_buckets: DesiredBucket[] = [
 		name: 'db-backups',
 		access: { type: 'custom_domain', domain: 'db-backups.tabitha.bible', zone_id: 'be132ce1c4b86f60623d1cd0d0f38a58' },
 		reason:
-			"Serves ontology's public /downloads page (apps/ontology/src/routes/downloads/+page.server.ts), which lists nightly D1 backups (written by tools/databases/migrations/backup/index.ts) and links directly to this bucket's objects rather than proxying them through the Worker. Public via a dedicated custom domain rather than the shared r2.dev subdomain so the download links are stable and branded; /downloads is intentionally outside ontology's session-auth gate (see hooks.server.ts) since these backups are meant to be publicly downloadable.",
-		bound_in: { app: 'ontology', binding: 'R2_db_backups' },
+			"Serves ontology's and sources' public /downloads pages, which list nightly D1 backups (written by tools/databases/migrations/backup/index.ts) and link directly to this bucket's objects rather than proxying them through the Worker. Public via a dedicated custom domain rather than the shared r2.dev subdomain so the download links are stable and branded; /downloads is intentionally outside each app's session-auth gate (see hooks.server.ts) since these backups are meant to be publicly downloadable.",
+		bound_in: { apps: ['ontology', 'sources'], binding: 'R2_db_backups' },
 	},
 	{
 		name: 'db-migration-data',
@@ -43,7 +43,7 @@ export const desired_buckets: DesiredBucket[] = [
 		name: 'db-generation',
 		access: { type: 'r2_dev' },
 		reason:
-			"The Ontology and language databases TBTA text generation runs against, written by tbta's `prepare-target-for-web` workflow under <ontology-version>/ and downloaded by apps/generator's build (scripts/fetch_engine.ts) and by browsers that run the engine themselves. Public via the generic r2.dev URL, not a custom domain: the only consumer is the generator's build, which just needs anonymous HTTPS GETs, and a custom domain on the tabitha.bible zone puts Bot Fight Mode in front of it, which challenges GitHub's runners (403, 2026-11-20); its own bucket, not db-backups, because ontology's /downloads lists all of db-backups and TBTA's updater reads the first Ontology it finds there. Keep the pinned Ontology version in apps/generator/scripts/engine_source.ts and the one before it.",
+			"The Ontology and language databases TBTA text generation runs against, written by tbta's `prepare-target-for-web` workflow under <ontology-version>/ and downloaded by apps/generator's build (scripts/fetch_engine.ts) and by browsers that run the engine themselves. Public via the generic r2.dev URL, not a custom domain: the only consumer is the generator's build, which just needs anonymous HTTPS GETs, and a custom domain on the tabitha.bible zone puts Bot Fight Mode in front of it, which challenges GitHub's runners (403, 2026-11-20); its own bucket, not db-backups, because ontology's /downloads lists every Ontology in db-backups and TBTA's updater reads the first one it finds there. Keep the pinned Ontology version in apps/generator/scripts/engine_source.ts and the one before it.",
 		bound_in: null,
 	},
 	{

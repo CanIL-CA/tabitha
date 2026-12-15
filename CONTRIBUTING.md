@@ -191,15 +191,15 @@ bun run db:grant your.email@example.com
 
 Grants every Ontology and Sources permission to that email in your local Auth D1 only — production is untouched. Add `--app=ontology` or `--app=sources` to grant only one app's. Every app shares one local Auth D1, as in production ([ADR 0027](docs/decisions/0027-shared-auth-db-via-tabitha-auth.md)), so signing in to one local app signs you in to all of them. Re-run after any `bun run db:load`/`db:load:<app>` that loads Ontology or Sources, since it rebuilds the local Auth D1, which resets local grants and signs you out: local Better Auth users and sessions live in the same Auth D1.
 
-### 5. Local R2 Objects (e.g. Ontology's `/downloads` page)
+### 5. Local R2 Objects (Ontology's and Sources' `/downloads` pages)
 
-Wrangler's local Miniflare R2 emulation starts out empty, so any UI backed by an `r2_buckets` binding (e.g. Ontology's `/downloads` page, backed by `R2_db_backups`) has nothing to list locally by default. `bun run setup` seeds it automatically, but `bun run db:load`/`db:load:<app>` does not (it only reloads D1) — re-seed manually afterward:
+Wrangler's local Miniflare R2 emulation starts out empty, so any UI backed by an `r2_buckets` binding (Ontology's and Sources' `/downloads` pages, backed by `R2_db_backups`) has nothing to list locally by default. `bun run setup` seeds it automatically, but `bun run db:load`/`db:load:<app>` does not (it only reloads D1) — re-seed manually afterward:
 
 ```bash
 bun run r2:load
 ```
 
-The loader copies the local D1 sqlite file into local R2 as a backup object, so it needs that D1 database already loaded (`bun run db:load:ontology`) first.
+The loader copies each local D1 sqlite file into local R2 as a backup object, so it needs those D1 databases already loaded (`bun run db:load`) first. Pass an app to seed only its files: `bun run r2:load sources`.
 
 ---
 
