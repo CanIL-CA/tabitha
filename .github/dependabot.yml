@@ -16,6 +16,9 @@ updates:
       # 3.3 imports `stripTypeScriptTypes` from `node:module`, which Bun doesn't provide, so scripts/ci/merge_coverage.ts fails to load.
       - dependency-name: monocart-coverage-reports
         versions: ['>=3.3.0']
+      # 10 reads only cloudflare.config.ts, not wrangler.jsonc, so taking it means moving every SvelteKit app from Wrangler to Cloudflare's `cf` CLI.
+      - dependency-name: '@sveltejs/adapter-cloudflare'
+        versions: ['>=10.0.0']
   - package-ecosystem: github-actions
     directories:
       - /
