@@ -5,11 +5,11 @@ import { structure_entities } from './structured'
 import { IS_CARDINAL_NUMBER } from '@tabitha/domain/patterns'
 import { format_concept_sense } from '@tabitha/domain/ontology'
 import type { SourceEntityCategory, SourceConceptData, SourceEntity, TargetEntity, PairingType, PartOfSpeech, EncodingEntityCategory } from '@tabitha/types'
-import type { PageSourceEntity } from '#lib/types.js'
+import type { PageSourceEntity, FeatureMap } from '#lib/types.js'
 
 type TransformSemanticEncodingOptions = {
-	ontology_db: D1DatabaseSession
 	semantic_encoding: string
+	feature_map: FeatureMap
 }
 
 /**
@@ -32,11 +32,9 @@ type TransformSemanticEncodingOptions = {
  * ~\wd ~\tg .-~\lu .           => { type: '.', label: 'period', features: '', value: '.' }
  * ~\\wd ~\\tg R-~\\lu |        => { type: 'R', label: 'Paragraph', features: '', value: '|' }
  */
-export async function transform_semantic_encoding({ ontology_db, semantic_encoding }: TransformSemanticEncodingOptions): Promise<SourceEntity[]> {
+export async function transform_semantic_encoding({ semantic_encoding, feature_map }: TransformSemanticEncodingOptions): Promise<SourceEntity[]> {
 	const EXTRACT_TYPE_FEATURES_VALUES = /~\\wd ~\\tg (?:([\w.])-([^~]*))?~\\lu ([^~]+)/g
 	const entities = [...semantic_encoding.matchAll(EXTRACT_TYPE_FEATURES_VALUES)]
-
-	const feature_map = await load_source_feature_map(ontology_db)
 
 	return entities.map(decode_entity)
 

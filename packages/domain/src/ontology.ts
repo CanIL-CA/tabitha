@@ -1,4 +1,4 @@
-import type { ConceptKey, PartOfSpeech } from '@tabitha/types'
+import type { ConceptKey, PartOfSpeech, SourceConceptData } from '@tabitha/types'
 
 /**
  * Matches linguistic concept-sense identifiers formatted as `<stem>-<SENSE_LETTER>`.
@@ -116,6 +116,14 @@ export function parse_concept_key(key: string): ConceptKey | null {
  */
 export function format_concept_sense({ stem, sense }: { stem: string; sense: string }): string {
 	return `${stem}-${sense}`
+}
+
+export function format_pairing({ entity, dynamic_separator = '\\' }: { entity: SourceConceptData, dynamic_separator?: '\\' | '|' }) {
+	const { concept, pairing_concept, pairing_type } = entity
+	if (!concept || !pairing_concept) return ''
+
+	const separator = pairing_type === 'dynamic-literal' ? dynamic_separator : '/'
+	return `${format_concept_sense(concept)}${separator}${format_concept_sense(pairing_concept)}`
 }
 
 /**

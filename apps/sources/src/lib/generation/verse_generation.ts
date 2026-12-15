@@ -1,4 +1,4 @@
-import { primary_id_index, SOURCE_TEXTS_BY_NAME, type SourceText } from '@tabitha/domain'
+import { primary_id_index, source_text_index } from '@tabitha/domain'
 import type { Reference } from '@tabitha/types'
 
 // Everything the engine needs to generate one verse, apart from the audience.
@@ -14,7 +14,7 @@ export type GenerationJob = {
 export type VerseGeneration = { job: GenerationJob } | { error: string }
 
 export function verse_generation({ reference, encoding, previous_encoding }: { reference: Reference, encoding: string, previous_encoding?: string }): VerseGeneration {
-	const type_number = SOURCE_TEXTS_BY_NAME[reference.type as SourceText]
+	const type_number = source_text_index(reference.type)
 	const book = primary_id_index(reference)
 	if (!type_number || book === -1) return { error: 'Invalid source or book.' }
 	if (!encoding) return { error: 'This verse has no encoding yet.' }

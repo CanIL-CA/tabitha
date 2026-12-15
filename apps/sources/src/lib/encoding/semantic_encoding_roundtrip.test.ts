@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import type { DbFeature } from '#lib/types.js'
+import { load_source_feature_map } from './features'
 import { encode_source_entities, transform_semantic_encoding } from './semantic_encoding'
 
 const FEATURES: DbFeature[] = [
@@ -13,6 +14,7 @@ const FEATURES: DbFeature[] = [
 const ontology_db = {
 	prepare: () => ({ all: async () => ({ results: FEATURES }) }),
 } as unknown as D1DatabaseSession
+const feature_map = await load_source_feature_map(ontology_db)
 
 const NOUN_LIST_SLOTS = 35
 
@@ -26,7 +28,7 @@ function noun_list(entries: string[]) {
 	return `~|${slots.join('|')}|`
 }
 
-const decode = (semantic_encoding: string) => transform_semantic_encoding({ ontology_db, semantic_encoding })
+const decode = (semantic_encoding: string) => transform_semantic_encoding({ feature_map, semantic_encoding })
 
 /**
  * Paste real-world encodings here. Each one is run through both round trips below, so it must be

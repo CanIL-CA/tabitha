@@ -1,5 +1,4 @@
-import { get_source_data } from '#lib/data/read.js'
-import { transform_semantic_encoding } from '#lib/encoding/semantic_encoding.js'
+import { get_parsed_source } from '#lib/data/read.js'
 import { simplify_encoding } from '#lib/encoding/simplify.js'
 import { strip_gloss_classifiers, format_concept_sense } from '@tabitha/domain/ontology'
 import { create_ontology_client } from '@tabitha/api-client'
@@ -14,13 +13,13 @@ export async function GET({ locals: { db, ontology_db }, params: { type, id_prim
 	const include_glosses = searchParams.get('glosses') === 'true'
 
 	const reference: Reference = { type, id_primary, id_secondary, id_tertiary }
-	const source = await get_source_data({ db, ...reference })
+	const source = await get_parsed_source({ db, ontology_db, reference })
 
 	if (!source) {
 		error(404, 'Unknown source reference.')
 	}
-	
-	const encoding = await transform_semantic_encoding({ ontology_db, semantic_encoding: source.semantic_encoding })
+
+	const encoding = source.parsed_semantic_encoding
 	const simple_encoding = simplify_encoding(encoding)
 
 	if (include_glosses) {

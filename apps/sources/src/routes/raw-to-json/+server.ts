@@ -1,3 +1,4 @@
+import { load_source_feature_map } from '#lib/encoding/features.js'
 import { transform_semantic_encoding, transform_target_encoding } from '#lib/encoding/semantic_encoding.js'
 import { simplify_encoding } from '#lib/encoding/simplify.js'
 import type { RequestHandler } from './$types'
@@ -11,7 +12,7 @@ export async function GET({ locals: { ontology_db }, url: { searchParams } }: Pa
 	const is_target = raw_encoding.includes('~\\z1')
 	const parsed_encoding: EncodingEntity[] = is_target
 		? await transform_target_encoding({ ontology_db, semantic_encoding: raw_encoding, project })
-		: await transform_semantic_encoding({ ontology_db, semantic_encoding: raw_encoding })
+		: await transform_semantic_encoding({ semantic_encoding: raw_encoding, feature_map: await load_source_feature_map(ontology_db) })
 
 	return simple
 		? Response.json({ parsed_encoding: simplify_encoding(parsed_encoding) })

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import type { DbFeature } from '#lib/types.js'
+import { load_source_feature_map } from './features'
 import { transform_semantic_encoding, transform_target_encoding } from './semantic_encoding'
 
 const FEATURES: DbFeature[] = [
@@ -13,6 +14,7 @@ const FEATURES: DbFeature[] = [
 const ontology_db = {
 	prepare: () => ({ all: async () => ({ results: FEATURES }) }),
 } as unknown as D1DatabaseSession
+const feature_map = await load_source_feature_map(ontology_db)
 
 // A word in the encoding looks like `~\wd ~\tg N-1A1s~\lu God`
 function word({ tag, value }: { tag: string, value: string }) {
@@ -34,7 +36,7 @@ afterEach(() => {
 
 describe('transform_semantic_encoding', () => {
 	it("decodes a word's category, concept and features", async () => {
-		const [god] = await transform_semantic_encoding({ ontology_db, semantic_encoding: word({ tag: 'N-1A1s', value: 'God' }) })
+		const [god] = await transform_semantic_encoding({ feature_map, semantic_encoding: word({ tag: 'N-1A1s', value: 'God' }) })
 
 		expect(god).toMatchObject({
 			category: 'Noun',
@@ -54,7 +56,7 @@ describe('transform_semantic_encoding', () => {
 			word({ tag: 'R-', value: 'Paragraph' }),
 		].join('')
 
-		const entities = await transform_semantic_encoding({ ontology_db, semantic_encoding: encoding })
+		const entities = await transform_semantic_encoding({ feature_map, semantic_encoding: encoding })
 
 		expect(entities.map(({ category, value }) => ({ category, value }))).toEqual([
 			{ category: 'Clause', value: '{' },
@@ -66,7 +68,7 @@ describe('transform_semantic_encoding', () => {
 
 	it('splits a paired concept into its two halves with the pairing type', async () => {
 		const [follower, literal] = await transform_semantic_encoding({
-			ontology_db,
+			feature_map,
 			semantic_encoding: word({ tag: 'N-1A1s', value: 'follower/Adisciple' }) + word({ tag: 'V-1Au', value: 'take\\Bgrasp' }),
 		})
 
@@ -77,13 +79,13 @@ describe('transform_semantic_encoding', () => {
 	})
 
 	it('treats a word with no tag as having no category', async () => {
-		const [entity] = await transform_semantic_encoding({ ontology_db, semantic_encoding: '~\\wd ~\\tg ~\\lu )' })
+		const [entity] = await transform_semantic_encoding({ feature_map, semantic_encoding: '~\\wd ~\\tg ~\\lu )' })
 
 		expect(entity).toMatchObject({ category: '', value: ')', feature_codes: '', features: [] })
 	})
 
 	it('finds nothing in text that has no encoded words', async () => {
-		expect(await transform_semantic_encoding({ ontology_db, semantic_encoding: 'just prose' })).toEqual([])
+		expect(await transform_semantic_encoding({ feature_map, semantic_encoding: 'just prose' })).toEqual([])
 	})
 })
 
