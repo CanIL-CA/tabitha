@@ -97,8 +97,7 @@ describe('transform_target_encoding', () => {
 
 	it('decodes a word with its target text', async () => {
 		const [god] = await transform_target_encoding({
-			ontology_db,
-			project: '',
+			feature_map,
 			semantic_encoding: target_word({ tag: 'N-1A1s', value: 'God', target: 'Allah' }),
 		})
 
@@ -112,20 +111,9 @@ describe('transform_target_encoding', () => {
 		})
 	})
 
-	it(`reads a paragraph's target as "Paragraph"`, async () => {
-		const [paragraph] = await transform_target_encoding({
-			ontology_db,
-			project: '',
-			semantic_encoding: target_word({ tag: 'R-', value: 'Paragraph', target: '|' }),
-		})
-
-		expect(paragraph.target).toBe('Paragraph')
-	})
-
 	it('keeps a user-defined "&" category as given, with no features', async () => {
 		const [entity] = await transform_target_encoding({
-			ontology_db,
-			project: '',
+			feature_map,
 			semantic_encoding: '~\\wd ~\\tg &Custom~\\lu hello~\\z1 hola',
 		})
 
@@ -134,8 +122,7 @@ describe('transform_target_encoding', () => {
 
 	it('leaves the target empty when a word has none', async () => {
 		const [entity] = await transform_target_encoding({
-			ontology_db,
-			project: '',
+			feature_map,
 			semantic_encoding: `${word({ tag: 'N-1A1s', value: 'God' })}~\\z1`,
 		})
 

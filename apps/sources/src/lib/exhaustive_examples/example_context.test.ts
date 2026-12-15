@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { ConceptKey, PairingType, PartOfSpeech, SourceEntity, SourceEntityCategory } from '@tabitha/types'
+import type { ConceptKey, EncodingEntity, EncodingEntityCategory, PairingType, PartOfSpeech } from '@tabitha/types'
 import { encoding_warnings, find_word_context } from './example_context'
 
 type Features = Record<string, string>
 
 // A hand-built encoding keeps each test about one context argument. Only the boundary values ('{', '(', ...),
 // the categories, the concepts and the named features matter to find_word_context.
-function entity({ category, value, features = {} }: { category: SourceEntityCategory, value: string, features?: Features }): SourceEntity {
+function entity({ category, value, features = {} }: { category: EncodingEntityCategory, value: string, features?: Features }): EncodingEntity {
 	return {
 		category,
 		category_abbr: '',
@@ -20,11 +20,18 @@ function entity({ category, value, features = {} }: { category: SourceEntityCate
 	}
 }
 
-function word({ category, stem, features }: { category: PartOfSpeech, stem: string, features?: Features }): SourceEntity {
+function word({ category, stem, features }: { category: PartOfSpeech, stem: string, features?: Features }): EncodingEntity {
 	return { ...entity({ category, value: stem, features }), concept: { stem, sense: 'A', part_of_speech: category } }
 }
 
-function paired_word({ category, stem, pairing_stem, pairing_type = 'simple-complex' }: { category: PartOfSpeech, stem: string, pairing_stem: string, pairing_type?: PairingType }): SourceEntity {
+// The complex version of a verse is partially generated, so its entities are target entities: they carry
+// the target text and have no pairing fields.
+function target_word({ category, stem, target, features }: { category: PartOfSpeech, stem: string, target: string, features?: Features }): EncodingEntity {
+	const { category_abbr, value, feature_codes, features: entity_features, noun_list_index, concept } = word({ category, stem, features })
+	return { category, category_abbr, value, feature_codes, features: entity_features, noun_list_index, concept, target }
+}
+
+function paired_word({ category, stem, pairing_stem, pairing_type = 'simple-complex' }: { category: PartOfSpeech, stem: string, pairing_stem: string, pairing_type?: PairingType }): EncodingEntity {
 	return {
 		...word({ category, stem }),
 		pairing_concept: { stem: pairing_stem, sense: 'A', part_of_speech: category },
@@ -44,7 +51,7 @@ const close_phrase = () => entity({ category: '', value: ')' })
 
 const not_complex = () => false
 
-function contexts_of({ stem, source_entities, is_complex = not_complex }: { stem: string, source_entities: SourceEntity[], is_complex?: (concept: ConceptKey) => boolean }) {
+function contexts_of({ stem, source_entities, is_complex = not_complex }: { stem: string, source_entities: EncodingEntity[], is_complex?: (concept: ConceptKey) => boolean }) {
 	const entity_index = source_entities.findIndex(({ value }) => value === stem)
 	return find_word_context({ entity_index, source_entities, is_complex })
 }
@@ -241,8 +248,56 @@ describe('find_word_context', () => {
 		})
 	})
 
+	describe('target-language entities', () => {
+		it('finds the same context as for a source entity', () => {
+			const source_entities = [
+				main_clause(),
+				noun_phrase({ 'Semantic Role': 'Most Agent-like' }), target_word({ category: 'Noun', stem: 'John', target: 'Yohanes' }), close_phrase(),
+				verb_phrase(), target_word({ category: 'Verb', stem: 'walk', target: 'berjalan' }), close_phrase(),
+				close_main_clause(),
+			]
+
+			expect(contexts_of({ stem: 'John', source_entities })).toEqual([
+				[{ stem: 'John', sense: 'A', part_of_speech: 'Noun' }, { Verb: 'walk-A', Role: 'Agent' }],
+			])
+		})
+
+		it('names a target noun argument by its concept', () => {
+			const source_entities = [
+				main_clause(),
+				noun_phrase({ 'Semantic Role': 'Most Agent-like' }), target_word({ category: 'Noun', stem: 'John', target: 'Yohanes' }), close_phrase(),
+				verb_phrase(), target_word({ category: 'Verb', stem: 'walk', target: 'berjalan' }), close_phrase(),
+				close_main_clause(),
+			]
+
+			expect(contexts_of({ stem: 'walk', source_entities })[0][1]).toMatchObject({ Agent: 'John-A' })
+		})
+	})
+
 	describe('pairings', () => {
-		const word_in_a_phrase = (word_entity: SourceEntity) => [main_clause(), noun_phrase(), word_entity, close_phrase(), close_main_clause()]
+		it('names a paired argument by the whole pairing', () => {
+			const source_entities = [
+				main_clause(),
+				noun_phrase({ 'Semantic Role': 'Most Agent-like' }), paired_word({ category: 'Noun', stem: 'follower', pairing_stem: 'disciple' }), close_phrase(),
+				verb_phrase(), word({ category: 'Verb', stem: 'walk' }), close_phrase(),
+				close_main_clause(),
+			]
+
+			expect(contexts_of({ stem: 'walk', source_entities })[0][1]).toMatchObject({ Agent: 'follower-A/disciple-A' })
+		})
+
+		it('separates a dynamic and literal pairing with a backslash', () => {
+			const source_entities = [
+				main_clause(),
+				noun_phrase({ 'Semantic Role': 'Most Agent-like' }), paired_word({ category: 'Noun', stem: 'follower', pairing_stem: 'disciple', pairing_type: 'dynamic-literal' }), close_phrase(),
+				verb_phrase(), word({ category: 'Verb', stem: 'walk' }), close_phrase(),
+				close_main_clause(),
+			]
+
+			expect(contexts_of({ stem: 'walk', source_entities })[0][1]).toMatchObject({ Agent: 'follower-A\\disciple-A' })
+		})
+
+		const word_in_a_phrase = (word_entity: EncodingEntity) => [main_clause(), noun_phrase(), word_entity, close_phrase(), close_main_clause()]
 
 		it("gives both halves the word's context, each pointing at the other", () => {
 			const source_entities = word_in_a_phrase(paired_word({ category: 'Noun', stem: 'follower', pairing_stem: 'disciple' }))

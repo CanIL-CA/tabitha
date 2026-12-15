@@ -14,7 +14,7 @@ function verb(stem: string): ConceptKey {
 	return { stem, sense: 'A', part_of_speech: 'Verb' }
 }
 
-function count(concept: ConceptKey, occurrences: number) {
+function count({ concept, occurrences }: { concept: ConceptKey, occurrences: number }) {
 	return { ...concept, occurrences }
 }
 
@@ -25,23 +25,23 @@ describe('calculate_occurrence_changes', () => {
 			contexts: [[noun('God'), {}], [noun('God'), { Role: 'Agent' }], [verb('walk'), {}]],
 		})
 
-		expect(changes).toEqual([count(noun('God'), 2), count(verb('walk'), 1)])
+		expect(changes).toEqual([count({ concept: noun('God'), occurrences: 2 }), count({ concept: verb('walk'), occurrences: 1 })])
 	})
 
 	it('subtracts the previous examples of a concept that no longer occurs', () => {
-		const changes = calculate_occurrence_changes({ previous: [count(noun('God'), 3)], contexts: [] })
+		const changes = calculate_occurrence_changes({ previous: [count({ concept: noun('God'), occurrences: 3 })], contexts: [] })
 
-		expect(changes).toEqual([count(noun('God'), -3)])
+		expect(changes).toEqual([count({ concept: noun('God'), occurrences: -3 })])
 	})
 
 	it('reports only the difference for a concept that still occurs', () => {
-		const changes = calculate_occurrence_changes({ previous: [count(noun('God'), 3)], contexts: [[noun('God'), {}]] })
+		const changes = calculate_occurrence_changes({ previous: [count({ concept: noun('God'), occurrences: 3 })], contexts: [[noun('God'), {}]] })
 
-		expect(changes).toEqual([count(noun('God'), -2)])
+		expect(changes).toEqual([count({ concept: noun('God'), occurrences: -2 })])
 	})
 
 	it('leaves out a concept whose count is unchanged', () => {
-		const changes = calculate_occurrence_changes({ previous: [count(noun('God'), 1)], contexts: [[noun('God'), { Role: 'Agent' }]] })
+		const changes = calculate_occurrence_changes({ previous: [count({ concept: noun('God'), occurrences: 1 })], contexts: [[noun('God'), { Role: 'Agent' }]] })
 
 		expect(changes).toEqual([])
 	})
@@ -49,7 +49,7 @@ describe('calculate_occurrence_changes', () => {
 	it('keeps concepts with the same stem and sense but a different part of speech apart', () => {
 		const changes = calculate_occurrence_changes({ previous: [], contexts: [[noun('walk'), {}], [verb('walk'), {}]] })
 
-		expect(changes).toEqual([count(noun('walk'), 1), count(verb('walk'), 1)])
+		expect(changes).toEqual([count({ concept: noun('walk'), occurrences: 1 }), count({ concept: verb('walk'), occurrences: 1 })])
 	})
 })
 
@@ -74,6 +74,14 @@ describe('merge_base_and_complex_contexts', () => {
 			...base,
 			[sabbath, { Role: 'Patient', 'Complex Handling': 'Explication' }],
 		])
+	})
+
+	it("compares only the complex word of a paired argument, since the complex version's arguments are target entities without pairings", () => {
+		// the base version names the whole pairing, but the complex version only has the complex word left
+		const base: [ConceptKey, ContextArguments][] = [[bless, { Patient: 'day-A/Sabbath-A', 'Complex Handling': 'None' }]]
+		const complex: [ConceptKey, ContextArguments][] = [[bless, { Patient: 'Sabbath-A', 'Complex Handling': 'None' }]]
+
+		expect(merge_base_and_complex_contexts({ base, complex, is_complex })).toEqual(base)
 	})
 
 	it('does not repeat a complex occurrence whose context matches the base one', () => {

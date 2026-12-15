@@ -1,23 +1,23 @@
 import { format_concept_sense, format_pairing } from '@tabitha/domain/ontology'
-import type { SourceEntity, ConceptKey, SourceEntityCategory, FeatureName, FeatureValue, ContextArguments } from '@tabitha/types'
+import type { EncodingEntity, ConceptKey, EncodingEntityCategory, FeatureName, FeatureValue, ContextArguments } from '@tabitha/types'
 
 export type ContextArgumentEntry = [ConceptKey, ContextArguments]
 
 type ContextArgumentFinder = (location: {
 	entity_index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }) => ContextArguments
 
-type FinderLookup = Partial<Record<SourceEntityCategory, ContextArgumentFinder>>
+type FinderLookup = Partial<Record<EncodingEntityCategory, ContextArgumentFinder>>
 
 type EntityCrawlerInit = {
 	skip_phrases?: boolean
 	skip_clauses?: boolean
-	break_condition?: (entity: SourceEntity) => boolean
+	break_condition?: (entity: EncodingEntity) => boolean
 }
-type EntityCrawlerNext = (start_index: number, source_entities: SourceEntity[]) => number
+type EntityCrawlerNext = (start_index: number, source_entities: EncodingEntity[]) => number
 
-type EntityFilter = (entity: SourceEntity) => boolean
+type EntityFilter = (entity: EncodingEntity) => boolean
 
 type ArgumentInfo = {
 	filter: EntityFilter
@@ -49,7 +49,7 @@ const context_argument_finder: FinderLookup = {
 
 export function find_word_context({ entity_index, source_entities, is_complex }: {
 	entity_index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 	is_complex: (c: ConceptKey) => boolean
 }): ContextArgumentEntry[] {
 	const entity = source_entities[entity_index]
@@ -89,7 +89,7 @@ export function find_word_context({ entity_index, source_entities, is_complex }:
 
 function find_noun_context({ entity_index, source_entities }: {
 	entity_index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }): ContextArguments {
 	const np_index = find_containing_phrase({ index: entity_index, source_entities })
 
@@ -104,7 +104,7 @@ function find_noun_context({ entity_index, source_entities }: {
 		: 'No Role'
 
 	const adp_index = find_entity_before({
-		entity_filter: (entity: SourceEntity) => entity.category === 'Adposition',
+		entity_filter: (entity: EncodingEntity) => entity.category === 'Adposition',
 		skip_phrases: true,
 		break_condition: is_opening_phrase,
 	})(entity_index, source_entities)
@@ -118,21 +118,21 @@ function find_noun_context({ entity_index, source_entities }: {
 
 function find_verb_context({ entity_index, source_entities }: {
 	entity_index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }): ContextArguments {
 	const arguments_finder = find_arguments([
 		{
-			filter: (entity: SourceEntity) => is_phrase({ entity, label: 'Noun Phrase' }) && !has_feature({ entity, feature: 'Semantic Role', value: 'Oblique' }),
+			filter: (entity: EncodingEntity) => is_phrase({ entity, label: 'Noun Phrase' }) && !has_feature({ entity, feature: 'Semantic Role', value: 'Oblique' }),
 			key: (index: number) => get_feature_value({ entity: source_entities[index], feature: 'Semantic Role' }),
 			value: (index: number) => format_concept(get_head_word({ phrase_index: index, source_entities })),
 		},
 		{
-			filter: (entity: SourceEntity) => is_phrase({ entity, label: 'Adjective Phrase' }) && has_feature({ entity, feature: 'Usage', value: 'Predicative' }),
+			filter: (entity: EncodingEntity) => is_phrase({ entity, label: 'Adjective Phrase' }) && has_feature({ entity, feature: 'Usage', value: 'Predicative' }),
 			key: () => 'Predicate Adjective',
 			value: (index: number) => format_concept(get_head_word({ phrase_index: index, source_entities })),
 		},
 		{
-			filter: (entity: SourceEntity) => is_opening_sub_clause(entity)
+			filter: (entity: EncodingEntity) => is_opening_sub_clause(entity)
 				&& has_features({ entity, feature: 'Type', values: ['Propositional Patient', 'Propositional Agent'] }),
 			key: (index: number) => get_feature_value({ entity: source_entities[index], feature: 'Type' }),
 			value: (index: number) => format_clause({ clause_index: index, source_entities }),
@@ -153,7 +153,7 @@ function find_verb_context({ entity_index, source_entities }: {
 
 function find_adjective_context({ entity_index, source_entities }: {
 	entity_index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }): ContextArguments {
 	const adjp_index = find_containing_phrase({ index: entity_index, source_entities })
 
@@ -163,12 +163,12 @@ function find_adjective_context({ entity_index, source_entities }: {
 
 	const arguments_finder = find_arguments([
 		{
-			filter: (entity: SourceEntity) => is_phrase({ entity, label: 'Noun Phrase' }),
+			filter: (entity: EncodingEntity) => is_phrase({ entity, label: 'Noun Phrase' }),
 			key: () => 'Patient Noun',
 			value: (index: number) => format_concept(get_head_word({ phrase_index: index, source_entities })),
 		},
 		{
-			filter: (entity: SourceEntity) => is_opening_sub_clause(entity) && has_feature({ entity, feature: 'Type', value: 'Attributive Patient' }),
+			filter: (entity: EncodingEntity) => is_opening_sub_clause(entity) && has_feature({ entity, feature: 'Type', value: 'Attributive Patient' }),
 			key: () => 'Patient Clause',
 			value: (index: number) => format_clause({ clause_index: index, source_entities }),
 		},
@@ -179,7 +179,7 @@ function find_adjective_context({ entity_index, source_entities }: {
 	// if predicative, also get the agent NP
 	if ('Verb' in outer_context) {
 		const agent_np_index = find_entity_before({
-			entity_filter: (entity: SourceEntity) => is_phrase({ entity, label: 'Noun Phrase' }) && has_feature({ entity, feature: 'Semantic Role', value: 'Agent' }),
+			entity_filter: (entity: EncodingEntity) => is_phrase({ entity, label: 'Noun Phrase' }) && has_feature({ entity, feature: 'Semantic Role', value: 'Agent' }),
 			skip_clauses: true,
 			break_condition: is_opening_any_clause,
 		})(adjp_index, source_entities)
@@ -199,7 +199,7 @@ function find_adjective_context({ entity_index, source_entities }: {
 
 function find_adverb_context({ entity_index, source_entities }: {
 	entity_index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }): ContextArguments {
 	const advp_index = find_containing_phrase({ index: entity_index, source_entities })
 
@@ -211,7 +211,7 @@ function find_adverb_context({ entity_index, source_entities }: {
 
 function find_adposition_context({ entity_index, source_entities }: {
 	entity_index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }): ContextArguments {
 	const phrase_index = find_containing_phrase({ index: entity_index, source_entities })
 
@@ -229,7 +229,7 @@ function find_adposition_context({ entity_index, source_entities }: {
 
 function is_in_complex_alternate({ entity_index, source_entities }: {
 	entity_index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }): boolean {
 	// check if the concept is in a complex alternate
 	let containing_clause = entity_index
@@ -246,7 +246,7 @@ function is_in_complex_alternate({ entity_index, source_entities }: {
 
 function get_outer_context({ phrase_index, source_entities, outer_label }: {
 	phrase_index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 	outer_label: string
 }): ContextArguments {
 	const outer_phrase_index = find_containing_phrase({ index: phrase_index, source_entities })
@@ -268,20 +268,20 @@ function get_outer_context({ phrase_index, source_entities, outer_label }: {
 	return {}
 }
 
-function format_concept(entity: SourceEntity) {
+function format_concept(entity: EncodingEntity) {
 	if (!entity.concept) {
 		return entity.value
 	}
 	// We should maintain the whole pairing as a context argument, as this better tracks how words are used.
-	if (entity.pairing_concept) {
-		return format_pairing({ entity })
+	if (entity.pairing_concept && entity.pairing_type) {
+		return format_pairing({ entity: { concept: entity.concept, pairing_concept: entity.pairing_concept, pairing_type: entity.pairing_type } })
 	}
 	return format_concept_sense(entity.concept)
 }
 
 function format_clause({ clause_index, source_entities }: {
 	clause_index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }): string {
 	const verb_index = find_verb({ index: clause_index + 1, source_entities })
 
@@ -290,7 +290,7 @@ function format_clause({ clause_index, source_entities }: {
 
 function find_containing_phrase({ index, source_entities }: {
 	index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }): number {
 	// skip_clauses must also be true in case of a relative clause in a NP
 	return find_entity_before({ entity_filter: is_opening_phrase, skip_phrases: true, skip_clauses: true, break_condition: is_opening_any_clause })(index, source_entities)
@@ -298,7 +298,7 @@ function find_containing_phrase({ index, source_entities }: {
 
 function find_containing_clause({ index, source_entities }: {
 	index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }): number {
 	if (is_opening_main_clause(source_entities[index])) {
 		// an opening main clause is never contained within any other clause
@@ -312,8 +312,8 @@ function find_containing_clause({ index, source_entities }: {
  */
 function get_head_word({ phrase_index, source_entities }: {
 	phrase_index: number
-	source_entities: SourceEntity[]
-}): SourceEntity {
+	source_entities: EncodingEntity[]
+}): EncodingEntity {
 	const phrase_type = source_entities[phrase_index].category as string
 
 	const word_type = {
@@ -321,10 +321,10 @@ function get_head_word({ phrase_index, source_entities }: {
 		'Verb Phrase': ['Verb'],
 		'Adjective Phrase': ['Adjective'],
 		'Adverb Phrase': ['Adverb'],
-	}[phrase_type] as SourceEntityCategory[] ?? []
+	}[phrase_type] ?? []
 
 	const head_index = find_entity_after({
-		entity_filter: (entity: SourceEntity) => word_type.includes(entity.category),
+		entity_filter: (entity: EncodingEntity) => word_type.includes(entity.category),
 		skip_phrases: true,
 		skip_clauses: true,
 		break_condition: is_closing_phrase,
@@ -344,10 +344,10 @@ function get_head_word({ phrase_index, source_entities }: {
  */
 function find_verb({ index, source_entities }: {
 	index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }): number {
 	const verb_index = find_entity_before({
-		entity_filter: (entity: SourceEntity) => entity.category === 'Verb',
+		entity_filter: (entity: EncodingEntity) => entity.category === 'Verb',
 		skip_clauses: true,
 		break_condition: is_opening_any_clause,
 	})(index, source_entities)
@@ -357,7 +357,7 @@ function find_verb({ index, source_entities }: {
 	}
 
 	return find_entity_after({
-		entity_filter: (entity: SourceEntity) => entity.category === 'Verb',
+		entity_filter: (entity: EncodingEntity) => entity.category === 'Verb',
 		skip_clauses: true,
 		break_condition: is_closing_any_clause,
 	})(index, source_entities)
@@ -440,42 +440,42 @@ function find_arguments(argument_infos: ArgumentInfo[]): ContextArgumentFinder {
 }
 
 function is_phrase({ entity, label }: {
-	entity: SourceEntity
+	entity: EncodingEntity
 	label: string
 }) {
 	return entity.category === label
 }
 
-function is_opening_main_clause(entity: SourceEntity) {
+function is_opening_main_clause(entity: EncodingEntity) {
 	return entity.value === '{'
 }
 
-function is_opening_sub_clause(entity: SourceEntity) {
+function is_opening_sub_clause(entity: EncodingEntity) {
 	return entity.value === '['
 }
 
-function is_opening_phrase(entity: SourceEntity) {
+function is_opening_phrase(entity: EncodingEntity) {
 	return entity.value === '('
 }
 
-function is_closing_phrase(entity: SourceEntity) {
+function is_closing_phrase(entity: EncodingEntity) {
 	return entity.value === ')'
 }
 
-function is_closing_sub_clause(entity: SourceEntity) {
+function is_closing_sub_clause(entity: EncodingEntity) {
 	return entity.value === ']'
 }
 
-function is_opening_any_clause(entity: SourceEntity) {
+function is_opening_any_clause(entity: EncodingEntity) {
 	return ['[', '{'].includes(entity.value)
 }
 
-function is_closing_any_clause(entity: SourceEntity) {
+function is_closing_any_clause(entity: EncodingEntity) {
 	return [']', '}'].includes(entity.value)
 }
 
 function get_feature_value({ entity, feature }: {
-	entity: SourceEntity
+	entity: EncodingEntity
 	feature: FeatureName
 }): string {
 	const feature_lower = feature.toLowerCase()
@@ -484,7 +484,7 @@ function get_feature_value({ entity, feature }: {
 }
 
 function has_feature({ entity, feature, value }: {
-	entity: SourceEntity
+	entity: EncodingEntity
 	feature: FeatureName
 	value: FeatureValue
 }): boolean {
@@ -492,7 +492,7 @@ function has_feature({ entity, feature, value }: {
 }
 
 function has_features({ entity, feature, values }: {
-	entity: SourceEntity
+	entity: EncodingEntity
 	feature: FeatureName
 	values: FeatureValue[]
 }): boolean {
@@ -505,7 +505,7 @@ function has_features({ entity, feature, values }: {
  */
 function skip_to_clause_end({ index, source_entities }: {
 	index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }) {
 	return find_entity_after({ entity_filter: is_closing_sub_clause, skip_clauses: true })(index, source_entities) + 1
 }
@@ -516,7 +516,7 @@ function skip_to_clause_end({ index, source_entities }: {
  */
 function skip_to_clause_start({ index, source_entities }: {
 	index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }) {
 	return find_entity_before({ entity_filter: is_opening_sub_clause, skip_clauses: true })(index, source_entities) - 1
 }
@@ -527,7 +527,7 @@ function skip_to_clause_start({ index, source_entities }: {
  */
 function skip_to_phrase_end({ index, source_entities }: {
 	index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }) {
 	return find_entity_after({ entity_filter: is_closing_phrase, skip_phrases: true })(index, source_entities) + 1
 }
@@ -538,7 +538,7 @@ function skip_to_phrase_end({ index, source_entities }: {
  */
 function skip_to_phrase_start({ index, source_entities }: {
 	index: number
-	source_entities: SourceEntity[]
+	source_entities: EncodingEntity[]
 }) {
 	return find_entity_before({ entity_filter: is_opening_phrase, skip_phrases: true })(index, source_entities) - 1
 }

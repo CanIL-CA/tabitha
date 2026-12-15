@@ -5,11 +5,11 @@ import { verse_generation } from '#lib/generation/verse_generation.ts'
 import { format_reference } from '@tabitha/domain/format'
 import { find_word_context, encoding_warnings, type ContextArgumentEntry } from './example_context'
 import { load_source_feature_map } from '#lib/encoding/features.ts'
-import { transform_semantic_encoding } from '#lib/encoding/semantic_encoding.ts'
+import { transform_semantic_encoding, transform_target_encoding } from '#lib/encoding/semantic_encoding.ts'
 import { get_source_data } from '#lib/data/read.ts'
 import { format_concept_key, format_concept_sense, parse_concept_key } from '@tabitha/domain/ontology'
 import type { FeatureMap } from '#lib/types.js'
-import type { ConceptKey, ContextArguments, Reference, SourceEntity } from '@tabitha/types'
+import type { ConceptKey, Reference, EncodingEntity } from '@tabitha/types'
 
 type ConceptCount = ConceptKey & { occurrences: number }
 
@@ -76,24 +76,24 @@ async function load_verse_entities({ db_source, reference, generate_complex_enco
 	reference: Reference
 	generate_complex_encoding: GenerateComplexEncoding
 	feature_map: FeatureMap
-}): Promise<{ base_entities: SourceEntity[], complex_entities: SourceEntity[] }> {
+}): Promise<{ base_entities: EncodingEntity[], complex_entities: EncodingEntity[] }> {
 	const base_encoding = (await get_source_data({ db: db_source, ...reference }))?.semantic_encoding ?? ''
 	const complex_encoding = base_encoding ? await generate_complex_encoding({ reference, semantic_encoding: base_encoding }) : ''
 
 	return {
 		base_entities: await transform_semantic_encoding({ semantic_encoding: base_encoding, feature_map }),
-		complex_entities: await transform_semantic_encoding({ semantic_encoding: complex_encoding, feature_map }),
+		complex_entities: await transform_target_encoding({ semantic_encoding: complex_encoding, feature_map }),
 	}
 }
 
 /** The contexts to record for a verse: every base occurrence, plus the occurrences that only exist after complex concepts are explicated. */
 function find_verse_contexts({ base_entities, complex_entities, complex_concepts }: {
-	base_entities: SourceEntity[]
-	complex_entities: SourceEntity[]
+	base_entities: EncodingEntity[]
+	complex_entities: EncodingEntity[]
 	complex_concepts: Set<string>
 }): ContextArgumentEntry[] {
 	const is_complex = (concept: ConceptKey) => complex_concepts.has(format_concept_key(concept))
-	const find_contexts = (source_entities: SourceEntity[]) => source_entities
+	const find_contexts = (source_entities: EncodingEntity[]) => source_entities
 		.flatMap((_, entity_index) => find_word_context({ entity_index, source_entities, is_complex }))
 
 	return merge_base_and_complex_contexts({
