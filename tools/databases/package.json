@@ -22,6 +22,7 @@
     "r2:pull": "bun migrations/r2_sync.ts pull",
     "r2:push": "bun migrations/r2_sync.ts push",
     "r2:prune": "bun migrations/r2_sync.ts prune",
+    "r2:delete": "bun migrations/r2_sync.ts delete",
     "cleanup:d1": "bun migrations/cleanup_unused_d1.ts"
   },
   "dependencies": {
