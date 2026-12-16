@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte'
 	import { audience_name, audience_number, AUDIENCES_BY_PROJECT } from '@tabitha/domain/target'
 	import { EXPORT_DATE, LANGUAGE, ONTOLOGY_VERSION } from '@tabitha/generator/engine_source'
+	import { keyboard_shortcut_handler } from '#lib/keyboard_shortcuts.js'
 	import type { GenerateSettings } from '#lib/types.ts'
 	import { verse_generation } from './verse_generation'
 	import type { Reference } from '@tabitha/types'
@@ -88,19 +89,9 @@
 		console.info(`generation ran in ${Math.round(performance.now() - started)} ms`)
 		generating = false
 	}
-
-	function handle_keyboard_shortcut(event: KeyboardEvent) {
-		if (!event.ctrlKey && !event.metaKey) return
-		if (event.shiftKey) return
-
-		if (event.key.toLowerCase() === 'g') {
-			event.preventDefault()
-			generate()
-		}
-	}
 </script>
 
-<svelte:window onkeydown={handle_keyboard_shortcut} />
+<svelte:window onkeydown={keyboard_shortcut_handler({ shortcuts: { 'ctrl+g': generate } })} />
 
 <div class="card card-dash border-warning bg-warning/10">
 	<div class="pointer-events-none absolute inset-0 overflow-hidden rounded-box" aria-hidden="true">
