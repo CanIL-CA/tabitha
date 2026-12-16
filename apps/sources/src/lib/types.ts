@@ -142,3 +142,11 @@ export type SourceBatchEditableData = Pick<SourceChangeBatch, 'name' | 'comment'
 export type ChangeLogBatch = SourceChangeBatch & {
 	references: Reference[]
 }
+
+export type ChangeEncodings = Pick<SourceChange, 'phase_1_encoding' | 'semantic_encoding'>
+
+/** `previous` is null when the verse had no earlier Change to compare against. */
+export type ChangeDiffEncodings = {
+	current: ChangeEncodings
+	previous: ChangeEncodings | null
+}

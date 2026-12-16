@@ -1,5 +1,5 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
-import type { ChangeLogBatch, ChangesUserInfo, SourceChange, SourceChangeBatch, NewSourceChange } from '#lib/types.js'
+import type { ChangeDiffEncodings, ChangeEncodings, ChangeLogBatch, ChangesUserInfo, SourceChange, SourceChangeBatch, NewSourceChange } from '#lib/types.js'
 import type { Reference } from '@tabitha/types'
 import { get_user_names } from '@tabitha/auth'
 
@@ -124,6 +124,35 @@ export async function get_changes_for_reference({ db, reference }: { db: D1Datab
 	const { type, id_primary, id_secondary, id_tertiary } = reference
 	const { results } = await db.prepare(sql).bind(id_primary, id_secondary, id_tertiary).all<DbChangeWithBatch>()
 	return results.map(row => to_source_change({ row, type }))
+}
+
+// A change that isn't applied yet sorts after every applied one; ties fall back to id.
+const compare_by_applied_order = (a: SourceChange, b: SourceChange): number => {
+	const applied_time = ({ batch }: SourceChange) => batch.applied_date?.getTime() ?? Infinity
+	return applied_time(a) === applied_time(b) ? a.id - b.id : applied_time(a) - applied_time(b)
+}
+
+/**
+ * The encodings a batch saved for a verse, with those of the verse's previous Change, if any.
+ * "Previous" is the latest applied Change before this one was (or, for an unapplied one, would be) applied,
+ * not the one with the next-lower id: changes can be saved long before they're applied.
+ */
+export async function get_change_diff_encodings({ db, reference, batch_id }: { db: D1DatabaseSession, reference: Reference, batch_id: number }): Promise<ChangeDiffEncodings | undefined> {
+	const changes = await get_changes_for_reference({ db, reference })
+	const current = changes.find(change => change.batch.id === batch_id)
+	if (!current) return undefined
+
+	const previous = changes
+		.filter(change => change.batch.applied_date && compare_by_applied_order(change, current) < 0)
+		.sort(compare_by_applied_order)
+		.at(-1)
+
+	const to_encodings = ({ phase_1_encoding, semantic_encoding }: ChangeEncodings): ChangeEncodings => ({ phase_1_encoding, semantic_encoding })
+
+	return {
+		current: to_encodings(current),
+		previous: previous ? to_encodings(previous) : null,
+	}
 }
 
 // For now every save starts its own batch. Both inserts run in one D1 batch, so they commit
