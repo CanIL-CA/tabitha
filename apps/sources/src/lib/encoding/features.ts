@@ -22,7 +22,28 @@ export async function get_source_features(ontology_db: D1DatabaseSession): Promi
 	return results
 }
 
-export async function load_source_feature_map(ontology_db: D1DatabaseSession): Promise<FeatureMap> {
+// Features change only when the Ontology migrates, so a Worker can reuse the map between requests for a while.
+const SOURCE_FEATURE_MAP_TTL_MS = 10 * 60 * 1000
+let cached_source_feature_map: { map: Promise<FeatureMap>, loaded_at: number } | undefined
+
+export function clear_source_feature_map_cache() {
+	cached_source_feature_map = undefined
+}
+
+export function load_source_feature_map(ontology_db: D1DatabaseSession): Promise<FeatureMap> {
+	if (cached_source_feature_map && Date.now() - cached_source_feature_map.loaded_at < SOURCE_FEATURE_MAP_TTL_MS) return cached_source_feature_map.map
+
+	const map = query_source_feature_map(ontology_db)
+	const entry = { map, loaded_at: Date.now() }
+	cached_source_feature_map = entry
+	// don't keep a failed load around
+	map.catch(() => {
+		if (cached_source_feature_map === entry) cached_source_feature_map = undefined
+	})
+	return map
+}
+
+async function query_source_feature_map(ontology_db: D1DatabaseSession): Promise<FeatureMap> {
 	const results = await get_source_features(ontology_db)
 
 	const grouped_by_category = Map.groupBy(results, ({ category }) => category)

@@ -3,12 +3,15 @@ import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import type { SourceEntity } from '@tabitha/types'
 import type { DbFeature } from '#lib/types.js'
 import {
+	clear_source_feature_map_cache,
 	fill_in_features,
 	get_source_features,
 	load_source_feature_map,
 	load_target_feature_map,
 	transform_features_to_codes,
 } from './features'
+
+beforeEach(clear_source_feature_map_cache)
 
 function fake_db(rows: readonly DbFeature[]): D1DatabaseSession {
 	return {
@@ -63,6 +66,24 @@ describe('get_source_features', () => {
 })
 
 describe('load_source_feature_map', () => {
+	it('loads the Features table once and reuses the map', async () => {
+		const all = vi.fn(async () => ({ results: VERB_FEATURES }))
+		const db = { prepare: () => ({ all }) } as unknown as D1DatabaseSession
+
+		const first = await load_source_feature_map(db)
+		const second = await load_source_feature_map(db)
+
+		expect(second).toBe(first)
+		expect(all).toHaveBeenCalledTimes(1)
+	})
+
+	it('tries again after a failed load', async () => {
+		const failing = { prepare: () => ({ all: async () => { throw new Error('D1 unavailable') } }) } as unknown as D1DatabaseSession
+
+		await expect(load_source_feature_map(failing)).rejects.toThrow('D1 unavailable')
+		expect((await load_source_feature_map(fake_db(VERB_FEATURES))).has('Verb')).toBe(true)
+	})
+
 	it("groups the rows by category, then by feature, keeping each feature's values", async () => {
 		const feature_map = await load_source_feature_map(fake_db([...VERB_FEATURES, ...NOUN_FEATURES]))
 

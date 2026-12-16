@@ -1,15 +1,14 @@
-import type { D1DatabaseSession } from '@cloudflare/workers-types'
 import { CATEGORY_ABBREVIATIONS, CATEGORY_CODE_LOOKUP, CATEGORY_NAME_LOOKUP, WORD_ENTITY_CATEGORIES } from './lookups'
-import { load_source_feature_map, load_target_feature_map, decode_features, encode_features } from './features'
+import { decode_features, encode_features } from './features'
 import { structure_entities } from './structured'
 import { IS_CARDINAL_NUMBER } from '@tabitha/domain/patterns'
 import { format_concept_sense } from '@tabitha/domain/ontology'
 import type { SourceEntityCategory, SourceConceptData, SourceEntity, TargetEntity, PairingType, PartOfSpeech, EncodingEntityCategory } from '@tabitha/types'
-import type { PageSourceEntity } from '#lib/types.js'
+import type { PageSourceEntity, FeatureMap } from '#lib/types.js'
 
 type TransformSemanticEncodingOptions = {
-	ontology_db: D1DatabaseSession
 	semantic_encoding: string
+	feature_map: FeatureMap
 }
 
 /**
@@ -32,11 +31,9 @@ type TransformSemanticEncodingOptions = {
  * ~\wd ~\tg .-~\lu .           => { type: '.', label: 'period', features: '', value: '.' }
  * ~\\wd ~\\tg R-~\\lu |        => { type: 'R', label: 'Paragraph', features: '', value: '|' }
  */
-export async function transform_semantic_encoding({ ontology_db, semantic_encoding }: TransformSemanticEncodingOptions): Promise<SourceEntity[]> {
+export async function transform_semantic_encoding({ semantic_encoding, feature_map }: TransformSemanticEncodingOptions): Promise<SourceEntity[]> {
 	const EXTRACT_TYPE_FEATURES_VALUES = /~\\wd ~\\tg (?:([\w.])-([^~]*))?~\\lu ([^~]+)/g
 	const entities = [...semantic_encoding.matchAll(EXTRACT_TYPE_FEATURES_VALUES)]
-
-	const feature_map = await load_source_feature_map(ontology_db)
 
 	return entities.map(decode_entity)
 
@@ -62,17 +59,14 @@ export async function transform_semantic_encoding({ ontology_db, semantic_encodi
 }
 
 type TransformTargetEncodingOptions = {
-	ontology_db: D1DatabaseSession
 	semantic_encoding: string
-	project: string
+	feature_map: FeatureMap
 }
 
-export async function transform_target_encoding({ ontology_db, semantic_encoding, project }: TransformTargetEncodingOptions): Promise<TargetEntity[]> {
+export async function transform_target_encoding({ semantic_encoding, feature_map }: TransformTargetEncodingOptions): Promise<TargetEntity[]> {
 	// In addition to the source encoding, '~\z1' denotes the target word
 	const EXTRACT_TYPE_FEATURES_VALUES = /~\\wd ~\\tg ([^~]+)?~\\lu ([^~]+)~\\z1 ?([^~]+)?/g
 	const entities = [...semantic_encoding.matchAll(EXTRACT_TYPE_FEATURES_VALUES)]
-
-	const feature_map = await load_target_feature_map(project) || await load_source_feature_map(ontology_db)
 
 	return entities.map(decode_entity)
 
@@ -88,7 +82,7 @@ export async function transform_target_encoding({ ontology_db, semantic_encoding
 
 		const value = convert_old_values(entity_match[2])
 		const concept = decode_concept_data({ value, category, raw_feature_codes }).concept
-		const target = convert_old_values(entity_match[3]) || ''
+		const target = entity_match[3] || ''
 
 		return {
 			category,

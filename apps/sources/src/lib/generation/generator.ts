@@ -9,7 +9,7 @@ export type GeneratorBinding = {
 	fetch(input: string, init?: object): Promise<object>
 }
 
-export async function generate_verse_text({ generator, source, book, chapter, verse, encoding, previous_encoding, audience }: {
+export async function generate_verse_text({ generator, source, book, chapter, verse, encoding, previous_encoding, audience, segment }: {
 	generator: GeneratorBinding
 	source: number
 	book: number
@@ -18,11 +18,12 @@ export async function generate_verse_text({ generator, source, book, chapter, ve
 	encoding: string
 	previous_encoding: string
 	audience: number
+	segment?: 'complex_concept_insertion' | 'last'
 }) {
 	const response = await generator.fetch(`${GENERATOR_URL}/generate`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ source, book, chapter, verse, encoding, previous_encoding, audience }),
+		body: JSON.stringify({ source, book, chapter, verse, encoding, previous_encoding, audience, segment }),
 	}) as Response
 	if (generator_not_running(response)) return { status: 503, body: { error: GENERATOR_NOT_RUNNING } }
 	return { status: response.status, body: await response.json() as { text?: string, error?: string } }

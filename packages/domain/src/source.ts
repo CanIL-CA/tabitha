@@ -46,6 +46,15 @@ export const SOURCE_TEXT_NAMES: Record<SourceText, string> = {
 	'CommunityDevelopmentTexts': 'Community Development Texts',
 }
 
+export function source_text_index(type: string): number {
+	const text = find_source_text(type)
+	return text ? SOURCE_TEXTS_BY_NAME[text as SourceText] : -1
+}
+
+export function source_text_name(index: number): string | undefined {
+	return SOURCE_TEXTS_BY_INDEX[index]
+}
+
 type SourcePrimaryIds = Record<number, string>
 
 /**
