@@ -2,15 +2,24 @@
 	import type { PageProps } from './$types'
 	import { format_datetime, format_reference } from '@tabitha/domain/format'
 	import MoreLink from '#lib/MoreLink.svelte'
+	import ChangeLogFilters from '#lib/ChangeLogFilters.svelte'
+	import { filter_change_batches } from '#lib/change_log_filters.js'
 	
 	const CHANGES_VISIBLE_BATCH_SIZE = 12
 
 	let { data }: PageProps = $props()
 
-	let change_batches = $derived(data.batches)
+	// svelte-ignore state_referenced_locally
+	let filters = $state({ ...data.filters })
+	let versions = $derived([...new Set(data.batches.flatMap(({ version }) => version ? [version] : []))])
+	let change_batches = $derived(filter_change_batches({ batches: data.batches, ...filters }))
 
 	let visible_count = $state(CHANGES_VISIBLE_BATCH_SIZE)
 	let visible_changes = $derived(change_batches.slice(0, visible_count))
+
+	function reset_visible_count() {
+		visible_count = CHANGES_VISIBLE_BATCH_SIZE
+	}
 </script>
 
 <div class="pt-2 w-full">
@@ -21,6 +30,8 @@
 	<p class="pb-2">
 		Current version: <span class="font-mono opacity-75">{data.current_version}</span>
 	</p>
+
+	<ChangeLogFilters {versions} bind:filters onchange={reset_visible_count} />
 
 	{#if change_batches.length > 0}
 		<table class="table w-full">
