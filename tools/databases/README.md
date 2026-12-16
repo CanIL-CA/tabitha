@@ -154,7 +154,7 @@ It refuses to write when the rebuild has more than 20% fewer examples than the l
 
 The examples are moving from the Ontology to the Sources databases, each holding its own text's ([#359](https://github.com/CanIL-CA/tabitha/issues/359)). `examples:copy` does it once, after the last TBTA delivery's migration run and before its branch merges, while nothing reads the new Sources databases yet:
 
-1. Apply the Sources migrations to the new databases, which adds the empty table ([apps/sources/migrations/sources/README.md](../../apps/sources/migrations/sources/README.md)).
+1. Apply the Sources migrations to the new databases, which adds the empty table and the `examples_rules_version` column ([apps/sources/migrations/sources/README.md](../../apps/sources/migrations/sources/README.md)).
 2. Copy from an Ontology whose examples were rebuilt from that delivery. The run has already rebuilt the Previews copy:
 
    ```bash
@@ -162,7 +162,7 @@ The examples are moving from the Ontology to the Sources databases, each holding
    bun run examples:copy preview
    ```
 
-It copies one book at a time into the databases that `apps/sources/wrangler.jsonc` names, then checks that every book's totals match. If it fails partway, run it again: books that already match are skipped.
+It copies one book at a time into the databases that `apps/sources/wrangler.jsonc` names, then checks that every book's totals match. Once a text's books all match, it sets `examples_rules_version` on every verse to the Ontology's rules version and raises the Sources patch version. If it fails partway, run it again: books that already match are skipped.
 
 #### Ontology Features
 

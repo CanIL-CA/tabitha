@@ -4,6 +4,7 @@ import { strip_jsonc_comments } from '@tabitha/domain/patterns'
 import { SOURCE_TEXTS, type SourceText } from '@tabitha/domain/source'
 import { split_into_chunks } from '../ontology/examples'
 import { execute_file, export_to_sqlite, parse_target, query_remote, read_ontology_database_name, type OntologyTarget } from '../ontology/live'
+import { BUMP_PATCH_SQL } from '../ontology/rules'
 import { create_logger } from '../log'
 
 // One-time: moves the examples out of the Ontology (#359). Delete this file once the release is out.
@@ -13,7 +14,7 @@ const CONFIG_PATH = join(import.meta.dir, '../../../../apps/sources/wrangler.jso
 const LOAD_CHUNK_BYTES = 4_000_000
 
 // Enough to tell whether a book's examples all arrived, without downloading them to compare.
-const BOOK_TOTALS_SQL = `
+export const BOOK_TOTALS_SQL = `
 	SELECT
 		ref_id_primary,
 		COUNT(*) AS examples,
@@ -40,18 +41,20 @@ async function copy_examples(target: OntologyTarget): Promise<void> {
 	log.step(`Exporting ${ontology_name} (${target})...`)
 	await export_to_sqlite({ database_name: ontology_name, sql_path: `${work_path}.sql`, sqlite_path: `${work_path}.sqlite` })
 	const db_ontology = new Database(`${work_path}.sqlite`, { readonly: true })
+	const rules_version = read_rules_version(db_ontology)
 
 	const config_text = await Bun.file(CONFIG_PATH).text()
 	for (const text of SOURCE_TEXTS) {
-		await copy_text({ db_ontology, text, database_name: sources_database_name({ config_text, text }), work_path })
+		await copy_text({ db_ontology, text, database_name: sources_database_name({ config_text, text }), rules_version, work_path })
 	}
 	db_ontology.close(true)
 }
 
-async function copy_text({ db_ontology, text, database_name, work_path }: {
+async function copy_text({ db_ontology, text, database_name, rules_version, work_path }: {
 	db_ontology: Database
 	text: SourceText
 	database_name: string
+	rules_version: number
 	work_path: string
 }): Promise<void> {
 	const expected = read_book_totals({ db_ontology, text })
@@ -76,6 +79,14 @@ async function copy_text({ db_ontology, text, database_name, work_path }: {
 
 	const still_unmatched = await find_unmatched_books()
 	if (still_unmatched.length > 0) throw new Error(`${database_name} doesn't match the Ontology for book(s) ${still_unmatched.join(', ')}. Run this again to copy just those.`)
+
+	const [{ unmarked }] = await query_remote<{ unmarked: number }>({ database_name, query: count_unmarked_verses_sql(rules_version) })
+	if (books.length > 0 || unmarked > 0) {
+		const finish_file = `${work_path}.finish.sql`
+		await Bun.write(finish_file, finish_copy_sql(rules_version))
+		await execute_file({ database_name, file: finish_file })
+	}
+
 	const example_count = expected.reduce((total, { examples }) => total + examples, 0)
 	log.success(`${database_name} has all ${example_count.toLocaleString()} of ${text}'s examples.`)
 }
@@ -96,6 +107,25 @@ export function read_book_totals({ db_ontology, text }: {
 	text: SourceText
 }): BookTotals[] {
 	return db_ontology.query<BookTotals, [string]>(`${BOOK_TOTALS_SQL} WHERE ref_type = ? GROUP BY ref_id_primary`).all(text)
+}
+
+/** The version of the complex concept insertion rules the Ontology's examples were built with. */
+export function read_rules_version(db_ontology: Database): number {
+	const row = db_ontology.query<{ rules_version: number | null }, []>('SELECT ComplexConceptInsertionRulesVersion AS rules_version FROM Properties').get()
+	if (!row?.rules_version) throw new Error("Couldn't read the Ontology's complex concept rules version.")
+	return row.rules_version
+}
+
+export function count_unmarked_verses_sql(rules_version: number): string {
+	return `SELECT COUNT(*) AS unmarked FROM Sources WHERE examples_rules_version IS NOT ${rules_version}`
+}
+
+/**
+ * SQL that marks every verse's examples as up to date, and raises the patch version. The nightly backup
+ * keeps one full snapshot per version, so without a new version it would never include the examples.
+ */
+export function finish_copy_sql(rules_version: number): string {
+	return `UPDATE Sources SET examples_rules_version = ${rules_version};\n${BUMP_PATCH_SQL.trim()}\n`
 }
 
 /** Books whose examples differ, including any that only one side has. */
@@ -123,7 +153,7 @@ export function replace_book_sql({ db_ontology, text, book }: {
 	const inserts = db_ontology.query<{ statement: string }, [string, number]>(`
 		SELECT 'INSERT INTO Exhaustive_Examples VALUES(' || concat_ws(',',
 			quote(concept_stem), quote(concept_sense), quote(concept_part_of_speech),
-			quote(ref_type), ref_id_primary, ref_id_secondary, ref_id_tertiary,
+			ref_id_primary, ref_id_secondary, ref_id_tertiary,
 			quote(context_json)
 		) || ');' AS statement
 		FROM Exhaustive_Examples
