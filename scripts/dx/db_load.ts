@@ -113,7 +113,7 @@ export async function resolve_workerd_hashes({ config, entries }: {
 	return JSON.parse(json_output)
 }
 
-// A database with a `migrations_dir` and no pinned snapshot (DB_Auth) is owned by its D1 migrations
+// A database with a `migrations_dir` and no snapshot (DB_Auth) is owned by its D1 migrations
 // alone: it's emptied and rebuilt by applying them through wrangler, so that its d1_migrations
 // bookkeeping matches production's.
 function build_from_migrations({ app_dir, binding, database_files }: {
@@ -258,7 +258,10 @@ export async function load_database(target_app: string = 'all') {
 
 			const pinned_snapshot = d1.binding ? pinned_snapshots[d1.binding] : undefined
 
-			if (d1.binding && d1.migrations_dir && !pinned_snapshot) {
+			// A dated name (Sources_Bible_2026-12-10) means a migration run built it, so it has a snapshot.
+			const has_snapshot = Boolean(pinned_snapshot || parse_dated_name(db_name))
+
+			if (d1.binding && d1.migrations_dir && !has_snapshot) {
 				const migrations_dir = join(config.app_dir, d1.migrations_dir)
 				console.log(`   🧱 Building from ${describe_migrations({ files: list_migration_files({ migrations_dir }) })}`)
 				try {

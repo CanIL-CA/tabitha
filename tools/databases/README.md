@@ -150,6 +150,20 @@ A migration run rebuilds the Previews copy itself, and prints the production com
 
 It refuses to write when the rebuild has more than 20% fewer examples than the live table, which usually means Sources failed to load. The load goes in batches of about 4 MB, because D1 handles one batch at a time and a single 96 MB import made most reads fail. It takes a few minutes, and a few reads may still fail with transient errors, so run it against production at a quiet time.
 
+#### Moving the Examples to Sources (One Time)
+
+The examples are moving from the Ontology to the Sources databases, each holding its own text's ([#359](https://github.com/CanIL-CA/tabitha/issues/359)). `examples:copy` does it once, after the last TBTA delivery's migration run and before its branch merges, while nothing reads the new Sources databases yet:
+
+1. Apply the Sources migrations to the new databases, which adds the empty table and the `examples_rules_version` column ([apps/sources/migrations/sources/README.md](../../apps/sources/migrations/sources/README.md)).
+2. Copy from an Ontology whose examples were rebuilt from that delivery. The run has already rebuilt the Previews copy:
+
+   ```bash
+   cd tools/databases
+   bun run examples:copy preview
+   ```
+
+It copies one book at a time into the databases that `apps/sources/wrangler.jsonc` names, then checks that every book's totals match. Once a text's books all match, it sets `examples_rules_version` on every verse to the Ontology's rules version and raises the Sources patch version. If it fails partway, run it again: books that already match are skipped.
+
 #### Ontology Features
 
 The Ontology's `Features` table holds the global feature definitions ([ADR 0029](../../docs/decisions/0029-feature-definitions-in-the-ontology.md)). `0002_add_features.sql` created it. When TBTA's embedded JSON changes, `features:ontology` generates a new D1 migration that replaces every row and bumps the Ontology's patch version. It reads only the `Original*` columns, records the TBTA commit the file came from, and refuses a file with uncommitted changes. Pass the JSON from a TBTA checkout and the next migration file to write:

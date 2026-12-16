@@ -476,9 +476,13 @@ The live `DB_Ontology` is the single source of truth and is never replaced ([ADR
 
 To get newer Ontology data locally and in CI, move the pin: the nightly backup uploads `snapshots/Ontology_<version>.tabitha.sqlite.sql` to R2. Run `bun run fixture:ontology <version>` from `tools/databases` to derive the smaller fixture (a sample of the examples) and `bun run r2:push snapshots` to upload it, then a PR points `pinned_snapshots.DB_Ontology` at it and lists it in `manifest.json`'s `snapshots`. The pin is a test fixture, so it only moves when a test needs newer data.
 
-#### Sources/Targets
+#### Sources
 
-At this point, there are two options for locally testing a schema change to these databases:
+New schema changes are D1 migrations in `apps/sources/migrations/sources/`, applied to each source text's database. Locally, `bun run db:load:sources` loads the snapshots and then applies them. The steps are in that folder's [README](apps/sources/migrations/sources/README.md), including what to do after a migration run replaces the databases.
+
+#### Targets
+
+There are two options for locally testing a schema change to these databases:
 
 1. Alter the tables in the existing db in .wrangler using 'DB Browser for Sqlite' or another similar program.
 2. Locally re-run the whole migration after making the sql changes in the migration scripts. See [`tools/databases/README.md`](tools/databases/README.md) for more details.

@@ -56,21 +56,25 @@
 	"d1_databases": [
 		// One D1 database per source text (docs/decisions/0028-per-text-sources-databases.md). Binding
 		// names must match SOURCE_TEXTS in @tabitha/domain/source. Each migration run mints a fresh dated
-		// "Sources_<text>_<date>" database and repoints its binding here and under "previews".
+		// "Sources_<text>_<date>" database and repoints its binding here and under "previews". They share
+		// one set of migrations, applied to each (migrations/sources/README.md).
 		{
 			"binding": "DB_Sources_Bible",
 			"database_name": "Sources_Bible_2026-12-10",
-			"database_id": "2c92f322-3d44-495c-ad8f-89d43f6d89ef"
+			"database_id": "2c92f322-3d44-495c-ad8f-89d43f6d89ef",
+			"migrations_dir": "migrations/sources"
 		},
 		{
 			"binding": "DB_Sources_GrammarIntroduction",
 			"database_name": "Sources_GrammarIntroduction_2026-12-10",
-			"database_id": "858fc9dc-f2dd-4f7c-9d3f-4ca11ccb78eb"
+			"database_id": "858fc9dc-f2dd-4f7c-9d3f-4ca11ccb78eb",
+			"migrations_dir": "migrations/sources"
 		},
 		{
 			"binding": "DB_Sources_CommunityDevelopmentTexts",
 			"database_name": "Sources_CommunityDevelopmentTexts_2026-12-10",
-			"database_id": "69bd9189-1bb5-4cbd-931a-6d6575626ed4"
+			"database_id": "69bd9189-1bb5-4cbd-931a-6d6575626ed4",
+			"migrations_dir": "migrations/sources"
 		},
 		{
 			"binding": "DB_Auth",
