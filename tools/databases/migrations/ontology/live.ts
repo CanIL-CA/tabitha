@@ -16,11 +16,23 @@ const BINDING = 'DB_Ontology'
 const CONFIG_PATH = join(import.meta.dir, '../../../../apps/ontology/wrangler.jsonc')
 
 type D1Entry = { binding: string, database_name: string }
-type OntologyConfig = { d1_databases?: D1Entry[], previews?: { d1_databases?: D1Entry[] } }
+type WranglerConfig = { d1_databases?: D1Entry[], previews?: { d1_databases?: D1Entry[] } }
 
-const ENTRIES_BY_TARGET: Record<OntologyTarget, (config: OntologyConfig) => D1Entry[] | undefined> = {
+const ENTRIES_BY_TARGET: Record<OntologyTarget, (config: WranglerConfig) => D1Entry[] | undefined> = {
 	production: config => config.d1_databases,
 	preview: config => config.previews?.d1_databases,
+}
+
+/** The D1 database name `target` binds as `binding` in an app's wrangler.jsonc. */
+export function bound_database_name({ config_text, binding, target }: {
+	config_text: string
+	binding: string
+	target: OntologyTarget
+}): string {
+	const config = JSON.parse(strip_jsonc_comments(config_text)) as WranglerConfig
+	const name = ENTRIES_BY_TARGET[target](config)?.find(entry => entry.binding === binding)?.database_name
+	if (!name) throw new Error(`No ${target} d1_databases entry with binding "${binding}" in the wrangler config.`)
+	return name
 }
 
 /** The D1 database name `target` binds as DB_Ontology in apps/ontology/wrangler.jsonc. */
@@ -28,10 +40,7 @@ export function ontology_database_name({ config_text, target }: {
 	config_text: string
 	target: OntologyTarget
 }): string {
-	const config = JSON.parse(strip_jsonc_comments(config_text)) as OntologyConfig
-	const name = ENTRIES_BY_TARGET[target](config)?.find(entry => entry.binding === BINDING)?.database_name
-	if (!name) throw new Error(`No ${target} d1_databases entry with binding "${BINDING}" in the ontology wrangler config.`)
-	return name
+	return bound_database_name({ config_text, binding: BINDING, target })
 }
 
 export function parse_target(arg: string | undefined): OntologyTarget {

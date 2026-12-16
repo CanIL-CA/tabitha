@@ -141,7 +141,7 @@
 			}
 		],
 		// DB_Ontology is a Previews-only copy of production's, because suggest/approve write to it;
-		// `bun run refresh:preview` in tools/databases resets it to production's data. DB_Auth stays
+		// `bun run refresh:preview ontology` in tools/databases resets it to production's data. DB_Auth stays
 		// shared with production: Previews read its permissions, and a Preview sign-in writes its
 		// Better Auth user and session rows there.
 		"d1_databases": [

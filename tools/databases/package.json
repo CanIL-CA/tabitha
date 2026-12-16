@@ -15,7 +15,7 @@
     "examples:copy": "bun migrations/sources/copy_examples.ts",
     "fixture:ontology": "bun migrations/ontology/fixture.ts",
     "features:ontology": "bun migrations/ontology/features.ts",
-    "refresh:preview": "bun migrations/ontology/refresh_preview.ts",
+    "refresh:preview": "bun migrations/refresh_preview.ts",
     "rules:import": "bun migrations/ontology/rules.ts",
     "migrate:sources": "bun migrations/sources/migrate.ts",
     "migrate:targets": "bun migrations/targets/migrate.ts",
