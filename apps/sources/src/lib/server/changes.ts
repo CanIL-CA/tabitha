@@ -391,7 +391,7 @@ async function get_ontology_version(ontology_db: D1DatabaseSession): Promise<str
 	return version
 }
 
-async function get_next_version(db: D1DatabaseSession): Promise<string> {
+export async function get_next_version(db: D1DatabaseSession): Promise<string> {
 	const current_version = await get_version(db)
 
 	// Any data update only ever bumps the patch version number.

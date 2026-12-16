@@ -1,4 +1,4 @@
-import type { D1DatabaseSession } from '@cloudflare/workers-types'
+import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
 import { primary_id_index } from '@tabitha/domain/source'
 import { generate_verse_text, type GeneratorBinding } from '#lib/generation/generator.ts'
 import { verse_generation } from '#lib/generation/verse_generation.ts'
@@ -6,23 +6,26 @@ import { format_reference } from '@tabitha/domain/format'
 import { find_word_context, encoding_warnings, type ContextArgumentEntry } from './example_context'
 import { load_source_feature_map } from '#lib/encoding/features.ts'
 import { transform_semantic_encoding, transform_target_encoding } from '#lib/encoding/semantic_encoding.ts'
-import { get_source_data } from '#lib/data/read.ts'
 import { format_concept_key, format_concept_sense, parse_concept_key } from '@tabitha/domain/ontology'
 import type { FeatureMap } from '#lib/types.js'
 import type { ConceptKey, Reference, EncodingEntity } from '@tabitha/types'
 
-type ConceptCount = ConceptKey & { occurrences: number }
-
 type GenerateComplexEncoding = (options: { reference: Reference, semantic_encoding: string }) => Promise<string>
+
+export type VerseToRecord = Reference & { semantic_encoding: string }
+
+// Each batch is a single subrequest, so the examples of many verses are written together. They are still
+// written as they are found, so a failure part way through a run only loses the verses since the last write.
+const MAX_STATEMENTS_PER_BATCH = 500
 
 /**
  * @param generator runs each verse through generation until right after the Complex Concept Insertion rules
  * @returns warnings about malformed encodings found in the verses
  */
-export async function record_occurrences({ db_ontology, db_source, references, generator }: {
+export async function record_occurrences({ db_ontology, db_source, verses, generator }: {
 	db_ontology: D1DatabaseSession
 	db_source: D1DatabaseSession
-	references: Reference[]
+	verses: VerseToRecord[]
 	generator: GeneratorBinding
 }): Promise<string[]> {
 	const generate_complex_encoding: GenerateComplexEncoding = async ({ reference, semantic_encoding }) => {
@@ -36,11 +39,25 @@ export async function record_occurrences({ db_ontology, db_source, references, g
 
 	const feature_map = await load_source_feature_map(db_ontology)
 	const complex_concepts = await load_complex_concepts(db_ontology)
+	const is_complex = (concept: ConceptKey) => complex_concepts.has(format_concept_key(concept))
 
 	const warnings: string[] = []
-	for (const reference of references) {
-		warnings.push(...await record_occurrence({ db_ontology, db_source, reference, generate_complex_encoding, feature_map, complex_concepts }))
+	let pending_statements: D1PreparedStatement[] = []
+	for (const verse of verses) {
+		const { base_entities, complex_entities } = await load_verse_entities({ verse, generate_complex_encoding, feature_map })
+		const contexts = find_verse_contexts({ base_entities, complex_entities, is_complex })
+		const verse_statements = create_example_statements({ db_source, reference: verse, contexts })
+		warnings.push(...take_encoding_warnings(verse))
+
+		// A verse's statements are never split across batches, so a verse that doesn't fit goes in the next one
+		const would_exceed_max = pending_statements.length + verse_statements.length > MAX_STATEMENTS_PER_BATCH
+		if (would_exceed_max && pending_statements.length > 0) {
+			await db_source.batch(pending_statements)
+			pending_statements = []
+		}
+		pending_statements.push(...verse_statements)
 	}
+	if (pending_statements.length > 0) await db_source.batch(pending_statements)
 	return warnings
 }
 
@@ -53,32 +70,20 @@ async function load_complex_concepts(db_ontology: D1DatabaseSession): Promise<Se
 	return new Set(results.map(format_concept_key))
 }
 
-async function record_occurrence({ db_ontology, db_source, reference, generate_complex_encoding, feature_map, complex_concepts }: {
-	db_ontology: D1DatabaseSession
-	db_source: D1DatabaseSession
-	reference: Reference
-	generate_complex_encoding: GenerateComplexEncoding
-	feature_map: FeatureMap
-	complex_concepts: Set<string>
-}): Promise<string[]> {
-	const { base_entities, complex_entities } = await load_verse_entities({ db_source, reference, generate_complex_encoding, feature_map })
-	const contexts = find_verse_contexts({ base_entities, complex_entities, complex_concepts })
-	await save_examples({ db_ontology, reference, contexts })
-
+function take_encoding_warnings(reference: Reference): string[] {
 	const warnings = encoding_warnings.map(message => `${format_reference(reference)}: ${message}`)
 	encoding_warnings.length = 0
 	return warnings
 }
 
-/** Reads the verse's encoding, generates its complex version, and decodes both. */
-async function load_verse_entities({ db_source, reference, generate_complex_encoding, feature_map }: {
-	db_source: D1DatabaseSession
-	reference: Reference
+/** Generates the verse's complex version, and decodes it and the verse's own encoding. */
+async function load_verse_entities({ verse, generate_complex_encoding, feature_map }: {
+	verse: VerseToRecord
 	generate_complex_encoding: GenerateComplexEncoding
 	feature_map: FeatureMap
 }): Promise<{ base_entities: EncodingEntity[], complex_entities: EncodingEntity[] }> {
-	const base_encoding = (await get_source_data({ db: db_source, ...reference }))?.semantic_encoding ?? ''
-	const complex_encoding = base_encoding ? await generate_complex_encoding({ reference, semantic_encoding: base_encoding }) : ''
+	const { semantic_encoding: base_encoding } = verse
+	const complex_encoding = base_encoding ? await generate_complex_encoding({ reference: verse, semantic_encoding: base_encoding }) : ''
 
 	return {
 		base_entities: await transform_semantic_encoding({ semantic_encoding: base_encoding, feature_map }),
@@ -87,12 +92,11 @@ async function load_verse_entities({ db_source, reference, generate_complex_enco
 }
 
 /** The contexts to record for a verse: every base occurrence, plus the occurrences that only exist after complex concepts are explicated. */
-function find_verse_contexts({ base_entities, complex_entities, complex_concepts }: {
+function find_verse_contexts({ base_entities, complex_entities, is_complex }: {
 	base_entities: EncodingEntity[]
 	complex_entities: EncodingEntity[]
-	complex_concepts: Set<string>
+	is_complex: (c: ConceptKey) => boolean
 }): ContextArgumentEntry[] {
-	const is_complex = (concept: ConceptKey) => complex_concepts.has(format_concept_key(concept))
 	const find_contexts = (source_entities: EncodingEntity[]) => source_entities
 		.flatMap((_, entity_index) => find_word_context({ entity_index, source_entities, is_complex }))
 
@@ -103,58 +107,30 @@ function find_verse_contexts({ base_entities, complex_entities, complex_concepts
 	})
 }
 
-/** Replaces the verse's examples and adjusts each affected concept's occurrences, in a single transaction. */
-export async function save_examples({ db_ontology, reference, contexts }: {
-	db_ontology: D1DatabaseSession
+/** The statements that replace the verse's examples. They must run in the same batch, so the verse is never left half replaced. */
+export function create_example_statements({ db_source, reference, contexts }: {
+	db_source: D1DatabaseSession
 	reference: Reference
 	contexts: ContextArgumentEntry[]
-}): Promise<void> {
+}): D1PreparedStatement[] {
 	const ref_id_primary = primary_id_index(reference)
 	if (ref_id_primary === -1) throw new Error(`${reference.type} ${reference.id_primary} has no id in SOURCE_PRIMARY_IDS_BY_INDEX`)
 
-	const { type, id_secondary, id_tertiary } = reference
-	const previous_counts = await db_ontology.prepare(`
-		SELECT concept_stem AS stem, concept_sense AS sense, concept_part_of_speech AS part_of_speech, COUNT(*) AS occurrences
-		FROM Exhaustive_Examples
-		WHERE ref_type = ? AND ref_id_primary = ? AND ref_id_secondary = ? AND ref_id_tertiary = ?
-		GROUP BY concept_stem, concept_sense, concept_part_of_speech
-	`).bind(type, ref_id_primary, id_secondary, id_tertiary).all<ConceptCount>()
+	const { id_secondary, id_tertiary } = reference
 
-	const delete_previous = db_ontology.prepare(`
+	const delete_previous = db_source.prepare(`
 		DELETE FROM Exhaustive_Examples
-		WHERE ref_type = ? AND ref_id_primary = ? AND ref_id_secondary = ? AND ref_id_tertiary = ?
-	`).bind(type, ref_id_primary, id_secondary, id_tertiary)
+		WHERE ref_id_primary = ? AND ref_id_secondary = ? AND ref_id_tertiary = ?
+	`).bind(ref_id_primary, id_secondary, id_tertiary)
 
-	const insert_example = db_ontology.prepare(`
-		INSERT INTO Exhaustive_Examples (concept_stem, concept_sense, concept_part_of_speech, ref_type, ref_id_primary, ref_id_secondary, ref_id_tertiary, context_json)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	const insert_example = db_source.prepare(`
+		INSERT INTO Exhaustive_Examples (concept_stem, concept_sense, concept_part_of_speech, ref_id_primary, ref_id_secondary, ref_id_tertiary, context_json)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
 	`)
 	const insert_examples = contexts.map(([{ stem, sense, part_of_speech }, context]) =>
-		insert_example.bind(stem, sense, part_of_speech, type, ref_id_primary, id_secondary, id_tertiary, JSON.stringify(context)))
+		insert_example.bind(stem, sense, part_of_speech, ref_id_primary, id_secondary, id_tertiary, JSON.stringify(context)))
 
-	const update_occurrence = db_ontology.prepare(`
-		UPDATE Concepts SET occurrences = occurrences + ?
-		WHERE stem = ? AND sense = ? AND part_of_speech = ?
-	`)
-	const update_occurrences = calculate_occurrence_changes({ previous: previous_counts.results, contexts })
-		.map(({ stem, sense, part_of_speech, occurrences }) => update_occurrence.bind(occurrences, stem, sense, part_of_speech))
-
-	// D1 runs a batch as a single transaction
-	await db_ontology.batch([delete_previous, ...insert_examples, ...update_occurrences])
-}
-
-/** The change in each concept's occurrence count from replacing the previous examples with the new contexts. Unchanged counts are omitted. */
-export function calculate_occurrence_changes({ previous, contexts }: { previous: ConceptCount[], contexts: ContextArgumentEntry[] }): ConceptCount[] {
-	const removed = previous.map(({ occurrences, ...concept }) => ({ concept, change: -occurrences }))
-	const added = contexts.map(([concept]) => ({ concept, change: 1 }))
-
-	const changes_by_concept = Map.groupBy([...removed, ...added], ({ concept }) => format_concept_key(concept))
-	return [...changes_by_concept.values()]
-		.map(changes => {
-			const { stem, sense, part_of_speech } = changes[0].concept
-			return { stem, sense, part_of_speech, occurrences: changes.reduce((total, { change }) => total + change, 0) }
-		})
-		.filter(({ occurrences }) => occurrences !== 0)
+	return [delete_previous, ...insert_examples]
 }
 
 export function merge_base_and_complex_contexts({ base, complex, is_complex }: { base: ContextArgumentEntry[], complex: ContextArgumentEntry[], is_complex: (c: ConceptKey) => boolean }) {
