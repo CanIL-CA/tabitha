@@ -2,9 +2,24 @@
 	import type { PageProps } from './$types'
 	import { page } from '$app/state'
 	import { Header, Footer } from '#lib/index.js'
+	import ChangeDiff from '#lib/ChangeDiff.svelte'
+	import { load_change_diff, type ChangeDiffResult } from '#lib/data/change_diff.js'
+	import type { Reference } from '@tabitha/types'
 	import { format_reference, format_datetime } from '@tabitha/domain/format'
 
 	let { data }: PageProps = $props()
+
+	let open_diff = $state<{ batch_name: string, reference: Reference, result: ChangeDiffResult | null } | null>(null)
+
+	function close_diff() {
+		open_diff = null
+	}
+
+	async function show_diff({ reference, batch }: { reference: Reference, batch: { id: number, name: string } }) {
+		open_diff = { batch_name: batch.name, reference, result: null }
+		const result = await load_change_diff({ reference, batch_id: batch.id })
+		open_diff = { batch_name: batch.name, reference, result }
+	}
 </script>
 
 <Header />
@@ -39,10 +54,14 @@
 					</td>
 					<td>
 						<div class="flex flex-wrap gap-x-2">
-							{#each batch.references as { type, id_primary, id_secondary, id_tertiary } (`${id_primary}/${id_secondary}/${id_tertiary}`)}
-								<a href="/{type}/{id_primary}/{id_secondary}/{id_tertiary}" target="_blank" class="link link-hover">
-									{format_reference({ type, id_primary, id_secondary, id_tertiary })}
-								</a>
+							{#each batch.references as reference (format_reference(reference))}
+								<button
+									type="button"
+									onclick={() => show_diff({ reference, batch })}
+									class="link link-hover"
+								>
+									{format_reference(reference)}
+								</button>
 							{/each}
 						</div>
 					</td>
@@ -79,5 +98,9 @@
 		No changes to show.
 	{/if}
 </main>
+
+{#if open_diff}
+	<ChangeDiff batch_name={open_diff.batch_name} reference={open_diff.reference} result={open_diff.result} onclose={close_diff} />
+{/if}
 
 <Footer />
