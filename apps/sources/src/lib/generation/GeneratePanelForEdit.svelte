@@ -22,7 +22,7 @@
 		encoding: encode_source_entities(edit_history().current.source_entities),
 	}))
 
-	let waiting_for_engine = $derived(browser_engine.status !== 'ready')
+	let waiting_for_engine = $derived(browser_engine.status === 'loading')
 	let generating = $state(false)
 	let error_message = $state('')
 
@@ -30,9 +30,6 @@
 	let results = $state<GenerationResultDisplay[]>([])
 
 	onMount(() => {
-		// start loading the engine immediately so it's ready before the user needs it
-		browser_engine.load()
-
 		const setting_json = localStorage.getItem('source_generate_settings')
 		if (setting_json) {
 			generate_settings = JSON.parse(setting_json)
@@ -54,9 +51,7 @@
 	}
 
 	async function generate() {
-		if (generating || waiting_for_engine) {
-			return
-		}
+		if (generating) return
 
 		results = []
 
@@ -79,6 +74,7 @@
 		}
 
 		generating = true
+		browser_engine.load()
 		const started = performance.now()
 		for (const audience of generate_settings.audiences) {
 			const result = await browser_engine.generate({ job: generation_data.job, audience })
@@ -87,6 +83,7 @@
 				text: result.text ?? '',
 				error: result.text ? '' : result.error ?? 'The engine produced no text.',
 			})
+			if (browser_engine.status === 'failed') break
 		}
 		console.info(`generation ran in ${Math.round(performance.now() - started)} ms`)
 		generating = false
@@ -163,7 +160,7 @@
 			{#if browser_engine.status === 'loading'}
 				<span class="loading loading-spinner loading-xs"></span>
 				Downloading the engine (about 2.7 MB) and starting it in this browser…
-			{:else if browser_engine.status === 'ready'}
+			{:else if browser_engine.status === 'idle' || browser_engine.status === 'ready'}
 				<Icon icon="mdi:info-outline" class="inline h-4 w-4" />
 				Ontology version: {ONTOLOGY_VERSION}; {LANGUAGE} project: {EXPORT_DATE}
 			{:else if browser_engine.status === 'failed'}
