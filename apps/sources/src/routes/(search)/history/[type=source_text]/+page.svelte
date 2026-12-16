@@ -15,8 +15,12 @@
 
 <div class="pt-2 w-full">
 	<div class="prose">
-		<h3>{data.source} - Changes</h3>
+		<h3>Changes - {data.source}</h3>
 	</div>
+
+	<p class="pb-2">
+		Current version: <span class="font-mono opacity-75">{data.current_version}</span>
+	</p>
 
 	{#if change_batches.length > 0}
 		<table class="table w-full">
