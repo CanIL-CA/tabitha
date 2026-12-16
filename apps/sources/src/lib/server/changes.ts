@@ -234,7 +234,7 @@ async function apply_batch({ db, type, batch }: { db: D1DatabaseSession, type: s
 
 		const change_statement = db.prepare(`
 			UPDATE Sources
-			SET phase_1_encoding = ?, semantic_encoding = ?, notes = ?
+			SET phase_1_encoding = ?, semantic_encoding = ?, notes = ?, examples_rules_version = NULL
 			WHERE id_primary = ? AND id_secondary = ? AND id_tertiary = ?
 		`)
 		for (const { reference, phase_1_encoding, semantic_encoding, notes } of changes) {
