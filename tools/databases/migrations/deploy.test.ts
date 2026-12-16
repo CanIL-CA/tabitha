@@ -30,12 +30,25 @@ const CONFIG_TEXT = `{
 const NEW_DATABASE = { name: 'Sources_2026-09-29', uuid: 'new-sources-id' }
 
 describe('repoint_d1_binding', () => {
-	it('repoints the binding at top level and in the previews block', () => {
+	it("repoints the previews entry too when Previews share production's database", () => {
 		const result = repoint_d1_binding({ config_text: CONFIG_TEXT, binding: 'DB_Sources', database: NEW_DATABASE })
 
 		expect(result.match(/"Sources_2026-09-29"/g)).toHaveLength(2)
 		expect(result.match(/"new-sources-id"/g)).toHaveLength(2)
 		expect(result).not.toContain('Sources_2026-06-25')
+		expect(result).not.toContain('old-sources-id')
+	})
+
+	it('leaves a previews entry that names its own copy where it is', () => {
+		const preview_entry = `"database_name": "Sources_preview_2026-06-25",
+				"database_id": "preview-sources-id"`
+		const config_text = CONFIG_TEXT.replace(`"database_name": "Sources_2026-06-25",
+				"database_id": "old-sources-id"`, preview_entry)
+
+		const result = repoint_d1_binding({ config_text, binding: 'DB_Sources', database: NEW_DATABASE })
+
+		expect(result).toContain(preview_entry)
+		expect(result.match(/"new-sources-id"/g)).toHaveLength(1)
 		expect(result).not.toContain('old-sources-id')
 	})
 

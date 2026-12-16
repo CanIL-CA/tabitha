@@ -14,6 +14,6 @@ There is no baseline: numbering starts from the schema `tools/databases` builds 
    bunx wrangler d1 migrations apply DB_Sources_CommunityDevelopmentTexts --remote
    ```
 
-Previews share production's Sources databases, so applying a migration changes both.
+4. Bring the Previews copies level with production: `bun run refresh:preview sources` (from `tools/databases`).
 
-**After a migration run:** until Sources is the source of truth, a TBTA delivery replaces these databases with new ones that have none of these migrations. Apply them again, as in step 3, as soon as the run has pointed `wrangler.jsonc` at the new databases.
+**After a migration run:** until Sources is the source of truth, a TBTA delivery replaces these databases with new ones that have none of these migrations. Apply them again, as in steps 3 and 4, as soon as the run has pointed `wrangler.jsonc` at the new databases.

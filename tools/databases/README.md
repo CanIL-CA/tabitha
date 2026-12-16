@@ -93,7 +93,7 @@ The orchestrator only reprocesses what actually changed: staging skips restaging
 
 Before the long steps, the run checks two things. If a database is about to be rebuilt with no new export in the delivery (after a schema change, say), it lists the earlier exports it would use and asks before going on, so a newer export that never made it into the delivery isn't silently skipped. And each run's outputs are named for it, never reused: a second run on a date that already has one in D1, `manifest.json`, `raw/` or `snapshots/` is named `<date>-2` (then `-3`, and so on), so it writes `Targets_Tagalog_2026-12-04-2.tabitha.sqlite` and deploys D1 `Targets_Tagalog_2026-12-04-2`. Code that reads these names parses them with `parse_dated_name` and sorts them with `sort_by_run` (`@tabitha/domain/patterns`), since an alphabetical sort puts `2026-12-04-2` before `2026-12-04`. Listing D1 for that check also catches a missing Cloudflare token before any work is done, and a run that rebuilds `Sources_Bible` stops early when `KANBOARD_TOKEN` isn't set.
 
-Each rebuilt output that passes validation is then deployed: the orchestrator creates a new D1 database named for the run (e.g. `Sources_Bible_2026-09-29`), loads its snapshot, and repoints the owning app's `wrangler.jsonc` binding (top-level and `previews`) at it. A new Sources or Targets database also gets D1 read replication turned on, since a new database starts with it off (`READ_REPLICATED_FAMILIES` in `migrations/deploy.ts`). Production keeps reading the old database until that `wrangler.jsonc` change is merged and deployed. This needs `wrangler login` (or `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`) with D1 write access. Afterwards, run `bun run r2:push` and commit the updated `manifest.json` alongside the `wrangler.jsonc` change.
+Each rebuilt output that passes validation is then deployed: the orchestrator creates a new D1 database named for the run (e.g. `Sources_Bible_2026-09-29`), loads its snapshot, and repoints the owning app's `wrangler.jsonc` binding at it. Targets' `previews` entries share production's databases, so they move too; Sources' name their own copies, which stay as they are until you refresh them (see "Previews Copies" below). A new Sources or Targets database also gets D1 read replication turned on, since a new database starts with it off (`READ_REPLICATED_FAMILIES` in `migrations/deploy.ts`). Production keeps reading the old database until that `wrangler.jsonc` change is merged and deployed. This needs `wrangler login` (or `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`) with D1 write access. Afterwards, run `bun run r2:push` and commit the updated `manifest.json` alongside the `wrangler.jsonc` change.
 
 When Sources changed, the run also generates its Sources_Complex, rebuilds the Ontology's examples in the Previews copy of `DB_Ontology`, and prints the command for production. Run that command once the branch merges, when the new Sources database goes live (see "Ontology Examples" below).
 
@@ -131,7 +131,7 @@ The tables are `STRICT`, with chapter and verse as `INTEGER` and a `UNIQUE` refe
 
 Verse status covers only the Bible, so only `Sources_Bible` gets it, read from Kanboard as the run builds it (see "Verse Status" below). The other texts get an empty `ChapterStatus` table, which the app's status lookups still read. A run fails validation when a text's `Sources` table comes out empty.
 
-To add a source text: add it to `SOURCE_TEXTS`, add its `DB_Sources_<text>` binding to `apps/sources/wrangler.jsonc` (top level and `previews`, with a placeholder `database_name` and `database_id`), and stage its TBTA export. The next migration run builds it, creates its D1 database and repoints the binding.
+To add a source text: add it to `SOURCE_TEXTS`, add its `DB_Sources_<text>` binding to `apps/sources/wrangler.jsonc` (top level and `previews`, with a placeholder `database_name` and `database_id`), and stage its TBTA export. The next migration run builds it, creates its D1 database and repoints both entries at it. Then give Previews their own copy, since the app writes to it: create `Sources_<text>_preview_<date>` (`bunx wrangler d1 create`), put its name and id in `previews`, and run `refresh:preview sources`.
 
 #### Ontology Examples
 
@@ -162,7 +162,7 @@ The examples are moving from the Ontology to the Sources databases, each holding
    bun run examples:copy preview
    ```
 
-It copies one book at a time into the databases that `apps/sources/wrangler.jsonc` names, then checks that every book's totals match. Once a text's books all match, it sets `examples_rules_version` on every verse to the Ontology's rules version and raises the Sources patch version. If it fails partway, run it again: books that already match are skipped.
+It copies one book at a time into the databases that `apps/sources/wrangler.jsonc` names, then checks that every book's totals match. Once a text's books all match, it sets `examples_rules_version` on every verse to the Ontology's rules version and raises the Sources patch version. Afterwards, `bun run refresh:preview sources` brings the new texts and their examples to Previews. If it fails partway, run it again: books that already match are skipped.
 
 #### Ontology Features
 
@@ -189,14 +189,16 @@ When a delivery holds an Ontology with newer rules, `migrate` imports them into 
 
 A delivery should include an Ontology only when TBTA has new rules, copied into it from the English project under a new rules version. Nothing else in a delivered Ontology is read: `tbta_utils` uses the live backup that matches English, and its concepts are ignored. If the rules changed but their version didn't, `migrate` skips them, so ask for a delivery with the version bumped rather than importing by hand.
 
-#### Previews Ontology Copy
+#### Previews Copies
 
-Ontology's per-PR Previews write to their own copy of `DB_Ontology`. `refresh:preview` resets it to production's data, keeping its name and id. Run it after applying a migration to production, or before testing a write-heavy PR; it discards anything written on Previews since the last refresh:
+Ontology's and Sources' per-PR Previews write to their own copies of `DB_Ontology` and the `DB_Sources_<text>` databases, shared by every open PR. `refresh:preview` resets an app's copies to the data in the databases its `wrangler.jsonc` binds for production, keeping their names and ids. Run it after applying a migration to production, or before testing a write-heavy PR; it discards anything written on Previews since the last refresh:
 
 ```bash
 cd tools/databases
-bun run refresh:preview
+bun run refresh:preview <ontology|sources>
 ```
+
+Each production database can't answer queries while it's exported: about a minute for the Ontology, and a few seconds for Sources until its examples move in.
 
 #### Auth
 

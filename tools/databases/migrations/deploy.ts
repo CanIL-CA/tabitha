@@ -2,6 +2,7 @@ import { $ } from 'bun'
 import { basename, join } from 'path'
 import type { PlannedTask, TaskFamily } from './plan'
 import { create_logger } from './log'
+import { bound_database_name } from './ontology/live'
 
 const log = create_logger('Deploy')
 
@@ -111,16 +112,20 @@ type RepointOptions = {
 }
 
 /**
- * Points every d1_databases entry for `binding` at a new database, the `previews` block's included:
- * Previews of a read-only app share production's databases. Rewrites the raw text rather than
- * parsing, so wrangler.jsonc's comments survive.
+ * Points production's d1_databases entry for `binding` at a new database, along with the `previews`
+ * entry when Previews share production's database. A `previews` entry that names its own copy stays.
+ * Rewrites the raw text, so wrangler.jsonc's comments survive.
  */
 export function repoint_d1_binding({ config_text, binding, database }: RepointOptions): string {
-	const binding_entry = new RegExp(`("binding":\\s*"${binding}",\\s*"database_name":\\s*)"[^"]*"(,\\s*"database_id":\\s*)"[^"]*"`, 'g')
+	const binding_entry = new RegExp(`("binding":\\s*"${binding}",\\s*"database_name":\\s*)"([^"]*)"(,\\s*"database_id":\\s*)"[^"]*"`, 'g')
 
 	if (!config_text.match(binding_entry)) {
 		throw new Error(`No d1_databases entry with binding "${binding}" (followed by database_name, database_id) found in wrangler config.`)
 	}
 
-	return config_text.replace(binding_entry, (_match, name_prefix: string, id_prefix: string) => `${name_prefix}"${database.name}"${id_prefix}"${database.uuid}"`)
+	const production_name = bound_database_name({ config_text, binding, target: 'production' })
+	return config_text.replace(binding_entry, (entry, name_prefix: string, name: string, id_prefix: string) => {
+		if (name !== production_name) return entry
+		return `${name_prefix}"${database.name}"${id_prefix}"${database.uuid}"`
+	})
 }
