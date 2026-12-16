@@ -2,6 +2,7 @@
 	import '#lib/app.css'
 	import { onMount, type Snippet } from 'svelte'
 	import { onNavigate } from '$app/navigation'
+	import { page } from '$app/state'
 	import { theme_state } from '@tabitha/ui'
 	import { report_active_theme } from '@tabitha/usage/client'
 
@@ -21,6 +22,10 @@
 		})
 	})
 </script>
+
+<svelte:head>
+	<title>{page.data.title ? `${page.data.title} - ` : ''}TaBiThA Sources</title>
+</svelte:head>
 
 <!-- layout not handled by daisyUI, https://daisyui.com/docs/layout-and-typography -->
 

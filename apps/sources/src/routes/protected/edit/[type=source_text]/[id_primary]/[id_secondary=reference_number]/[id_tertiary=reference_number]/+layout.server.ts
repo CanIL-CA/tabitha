@@ -1,5 +1,6 @@
 import { get_nav_data } from '#lib/data/navigation.js'
 import { error } from '@sveltejs/kit'
+import { format_reference } from '@tabitha/domain/format'
 import type { Reference } from '@tabitha/types'
 import type { LayoutServerLoadEvent } from './$types'
 
@@ -9,5 +10,5 @@ export async function load({ locals: { db }, params: { type, id_primary, id_seco
 	if (!nav_data) {
 		error(404, 'Unknown source reference.')
 	}
-	return { nav_data }
+	return { nav_data, title: `Edit ${format_reference(nav_data.current)}` }
 }

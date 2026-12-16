@@ -9,10 +9,6 @@
 	let is_truncated = $derived(results.total_count > results.hits.length)
 </script>
 
-<svelte:head>
-	<title>{data.q} - Phase 1 search - TaBiThA Sources</title>
-</svelte:head>
-
 <section class="prose max-w-none mb-5">
 	<h2>Phase 1 search</h2>
 	<p>
