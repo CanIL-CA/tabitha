@@ -32,7 +32,7 @@ export async function record_occurrences({ db_ontology, db_source, verses, gener
 		const generation = verse_generation({ reference, encoding: semantic_encoding })
 		if ('error' in generation) throw new Error(`Cannot generate ${format_reference(reference)}: ${generation.error}`)
 
-		const { status, body } = await generate_verse_text({ generator, ...generation.job, audience: 1, segment: 'complex_concept_insertion' })
+		const { status, body } = await generate_verse_text({ generator, ...generation.job, audience: 2, segment: 'complex_concept_insertion' })
 		if (body.text === undefined) throw new Error(`Generating ${format_reference(reference)} failed (${status}): ${body.error}`)
 		return body.text
 	}
