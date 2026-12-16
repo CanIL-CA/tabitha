@@ -43,5 +43,9 @@
 			<input type="checkbox" bind:checked={view_settings.show_feature_codes} onchange={store_settings} />
 			Show feature codes
 		</label>
+		<label>
+			<input type="checkbox" bind:checked={view_settings.show_brief_gloss} onchange={store_settings} />
+			Show brief gloss
+		</label>
 	</div>
 </details>

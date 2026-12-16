@@ -8,6 +8,7 @@ export type ViewSettings = {
 	show_hover_popups: boolean
 	show_boundary_labels: boolean
 	show_feature_codes: boolean
+	show_brief_gloss: boolean
 }
 
 export type GenerateSettings = {
