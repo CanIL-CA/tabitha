@@ -12,6 +12,7 @@
     "test:unit": "LOG_LEVEL=quiet bun test migrations",
     "migrate": "bun migrations/orchestrator.ts",
     "examples:rebuild": "bun migrations/ontology/examples.ts",
+    "examples:copy": "bun migrations/sources/copy_examples.ts",
     "fixture:ontology": "bun migrations/ontology/fixture.ts",
     "features:ontology": "bun migrations/ontology/features.ts",
     "refresh:preview": "bun migrations/ontology/refresh_preview.ts",
@@ -22,6 +23,7 @@
     "r2:pull": "bun migrations/r2_sync.ts pull",
     "r2:push": "bun migrations/r2_sync.ts push",
     "r2:prune": "bun migrations/r2_sync.ts prune",
+    "r2:delete": "bun migrations/r2_sync.ts delete",
     "cleanup:d1": "bun migrations/cleanup_unused_d1.ts"
   },
   "dependencies": {
@@ -34,7 +36,7 @@
     "@tabitha/tsconfig": "workspace:*",
     "@types/bun": "^1.4.5",
     "@types/node": "^26.6.12",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "typescript": "^6.0.3",
     "wrangler": "^4.173.1"
   }

@@ -3,7 +3,7 @@ import { Database } from 'bun:sqlite'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { backup_url, read_ontology_version } from './live_ontology_backup'
+import { read_ontology_version } from './live_ontology_backup'
 
 const temp_dirs: string[] = []
 afterEach(() => {
@@ -20,12 +20,6 @@ function make_language_db({ version }: { version?: string }): string {
 	db.close(true)
 	return db_path
 }
-
-describe('backup_url', () => {
-	it("names the backup the way TBTA's updater downloads it", () => {
-		expect(backup_url({ version: '3.0.9606' })).toBe('https://db-backups.tabitha.bible/Ontology_3-0-9606.tabitha.sqlite')
-	})
-})
 
 describe('read_ontology_version', () => {
 	it('reads the Ontology version a language database is mapped to', () => {

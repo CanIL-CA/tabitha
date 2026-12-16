@@ -38,6 +38,7 @@
 	<div class="divider w-full divider-accent"></div>
 	<a href="/lookup/status/Bible" class="link link-hover">Bible encoding status</a>
 	<a href="/lookup/features" class="link link-hover">Source features list</a>
+	<a href="/downloads" class="link link-hover">Sources downloads</a>
 	{#if user?.permissions.has_protected_access}
 		<a href="/protected/edit/Bible/Genesis/1/1" class="link link-hover">Source editor</a>
 	{/if}

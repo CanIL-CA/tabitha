@@ -1,5 +1,6 @@
 // A source text's database schema. Bump SOURCES_SCHEMA_VERSION with any change here: the plan fully
 // rebuilds a text whose prior output has a different MAJOR.MINOR (see ../schema_version.ts).
+// New tables and columns go in apps/sources/migrations/sources instead, applied on top of this schema.
 export const SOURCES_SCHEMA_VERSION = '1.3'
 
 // The shared Version table (../schema_version.ts) plus the Ontology version the encodings need, for

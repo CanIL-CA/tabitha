@@ -191,15 +191,15 @@ bun run db:grant your.email@example.com
 
 Grants every Ontology and Sources permission to that email in your local Auth D1 only — production is untouched. Add `--app=ontology` or `--app=sources` to grant only one app's. Every app shares one local Auth D1, as in production ([ADR 0027](docs/decisions/0027-shared-auth-db-via-tabitha-auth.md)), so signing in to one local app signs you in to all of them. Re-run after any `bun run db:load`/`db:load:<app>` that loads Ontology or Sources, since it rebuilds the local Auth D1, which resets local grants and signs you out: local Better Auth users and sessions live in the same Auth D1.
 
-### 5. Local R2 Objects (e.g. Ontology's `/downloads` page)
+### 5. Local R2 Objects (Ontology's and Sources' `/downloads` pages)
 
-Wrangler's local Miniflare R2 emulation starts out empty, so any UI backed by an `r2_buckets` binding (e.g. Ontology's `/downloads` page, backed by `R2_db_backups`) has nothing to list locally by default. `bun run setup` seeds it automatically, but `bun run db:load`/`db:load:<app>` does not (it only reloads D1) — re-seed manually afterward:
+Wrangler's local Miniflare R2 emulation starts out empty, so any UI backed by an `r2_buckets` binding (Ontology's and Sources' `/downloads` pages, backed by `R2_db_backups`) has nothing to list locally by default. `bun run setup` seeds it automatically, but `bun run db:load`/`db:load:<app>` does not (it only reloads D1) — re-seed manually afterward:
 
 ```bash
 bun run r2:load
 ```
 
-The loader copies the local D1 sqlite file into local R2 as a backup object, so it needs that D1 database already loaded (`bun run db:load:ontology`) first.
+The loader copies each local D1 sqlite file into local R2 as a backup object, so it needs those D1 databases already loaded (`bun run db:load`) first. Pass an app to seed only its files: `bun run r2:load sources`.
 
 ---
 
@@ -476,9 +476,13 @@ The live `DB_Ontology` is the single source of truth and is never replaced ([ADR
 
 To get newer Ontology data locally and in CI, move the pin: the nightly backup uploads `snapshots/Ontology_<version>.tabitha.sqlite.sql` to R2. Run `bun run fixture:ontology <version>` from `tools/databases` to derive the smaller fixture (a sample of the examples) and `bun run r2:push snapshots` to upload it, then a PR points `pinned_snapshots.DB_Ontology` at it and lists it in `manifest.json`'s `snapshots`. The pin is a test fixture, so it only moves when a test needs newer data.
 
-#### Sources/Targets
+#### Sources
 
-At this point, there are two options for locally testing a schema change to these databases:
+New schema changes are D1 migrations in `apps/sources/migrations/sources/`, applied to each source text's database. Locally, `bun run db:load:sources` loads the snapshots and then applies them. The steps are in that folder's [README](apps/sources/migrations/sources/README.md), including what to do after a migration run replaces the databases.
+
+#### Targets
+
+There are two options for locally testing a schema change to these databases:
 
 1. Alter the tables in the existing db in .wrangler using 'DB Browser for Sqlite' or another similar program.
 2. Locally re-run the whole migration after making the sql changes in the migration scripts. See [`tools/databases/README.md`](tools/databases/README.md) for more details.

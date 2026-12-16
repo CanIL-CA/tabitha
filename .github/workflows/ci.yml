@@ -104,7 +104,9 @@ jobs:
     # Preview calls production sibling apps; a PR that changes an app-to-app contract is tested
     # locally instead. preview_cleanup.yml deletes the Previews when the PR closes. See
     # docs/decisions/0020-per-pr-worker-previews.md.
-    if: github.event_name == 'pull_request' && needs.plan.outputs.run_build == 'true'
+    # Skipped when Dependabot triggers the run, since GitHub withholds Actions secrets (the Cloudflare
+    # token) from it. To preview a Dependabot PR, push an empty commit to its branch.
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' && needs.plan.outputs.run_build == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

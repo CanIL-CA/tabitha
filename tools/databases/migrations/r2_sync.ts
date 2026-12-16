@@ -6,7 +6,7 @@
 //
 // Reads are anonymous HTTPS GETs against the bucket's public r2.dev URL (no Cloudflare credentials
 // needed, since the bucket and its contents are already effectively public via this public monorepo's
-// prior Git LFS tracking). Writes (`push`, `prune`) shell out to `wrangler`, authenticated the same
+// prior Git LFS tracking). Writes (`push`, `delete`) shell out to `wrangler`, authenticated the same
 // way as migrations/backup/index.ts (CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID).
 
 import { $, Glob } from 'bun'
@@ -24,8 +24,10 @@ const DIRS = ['raw', 'snapshots'] as const
 type Dir = typeof DIRS[number]
 
 const MANIFEST_PATH = join(import.meta.dir, '../manifest.json')
+const MANIFEST_REPO_PATH = 'tools/databases/manifest.json'
 // pinned_snapshots (read by scripts/dx/db_load.ts) rides along untouched.
 type Manifest = Record<Dir, string[]> & { pinned_snapshots?: Record<string, string> }
+type ListedFile = { dir: Dir, filename: string }
 
 function read_manifest(): Manifest {
 	if (!existsSync(MANIFEST_PATH)) return { raw: [], snapshots: [] }
@@ -86,7 +88,7 @@ async function push({ dirs, confirmed }: {
 		return
 	}
 
-	log.step(`Local file(s) not yet in R2:\n${new_files.map(({ dir, filename }) => `  ${dir}/${filename}`).join('\n')}`)
+	log.step(`Local file(s) not yet in R2:\n${file_list(new_files)}`)
 	if (!confirmed) {
 		if (!process.stdin.isTTY) throw new Error('Pass --yes to upload these without asking.')
 		if (!await ask_yes_no({ question: `Upload these ${new_files.length} file(s) to the public ${BUCKET} bucket? Delete any that shouldn't go from raw/ or snapshots/ first.` })) {
@@ -105,34 +107,110 @@ async function push({ dirs, confirmed }: {
 	log.success(`Uploaded ${new_files.length} new file(s) to R2 and updated manifest.json.`)
 }
 
-/** Deletes stale dated versions from R2, keeping the latest `keep` per {prefix, extension} family. Undated files are never pruned. */
-async function prune({ dirs, keep }: {
+/**
+ * Drops stale dated versions from manifest.json, keeping the latest `keep` per {family, extension}.
+ * R2 is untouched: CI and `db:load` fetch every snapshot the manifest lists, so a file can only be
+ * deleted once the trimmed manifest is on main (see `delete_dropped`).
+ */
+function prune({ dirs, keep }: {
 	dirs: Dir[]
 	keep: number
 }) {
 	const manifest = read_manifest()
+	const stale = dirs.flatMap(dir => stale_files({ filenames: manifest[dir], keep }).map(filename => ({ dir, filename })))
 
-	for (const dir of dirs) {
-		const families = new Map<string, string[]>()
-		for (const filename of manifest[dir]) {
-			const parsed = parse_dated_name(filename)
-			if (!parsed) continue // undated -- never pruned
+	if (stale.length === 0) {
+		log.success(`Nothing to prune; manifest.json lists at most ${keep} of each.`)
+		return
+	}
 
-			const key = `${parsed.family}.${parsed.extension}`
-			families.set(key, [...families.get(key) ?? [], filename])
-		}
+	for (const { dir, filename } of stale) manifest[dir] = manifest[dir].filter(listed => listed !== filename)
+	write_manifest(manifest)
 
-		for (const versions of families.values()) {
-			for (const filename of sort_by_run(versions).reverse().slice(keep)) {
-				log.step(`Deleting stale ${dir}/${filename} from R2 (keeping latest ${keep})...`)
-				await $`wrangler r2 object delete ${BUCKET}/${dir}/${filename} --remote`.quiet()
-				manifest[dir] = manifest[dir].filter(f => f !== filename)
-			}
+	log.step(`Dropped from manifest.json (keeping the latest ${keep} of each):\n${file_list(stale)}`)
+	log.success(`Dropped ${stale.length} file(s). They're still in R2: once this manifest.json is on main, run "bun run r2:delete".`)
+}
+
+/** The dated files older than the latest `keep` runs of their {family, extension}. Undated files are never stale. */
+export function stale_files({ filenames, keep }: {
+	filenames: string[]
+	keep: number
+}): string[] {
+	const families = new Map<string, string[]>()
+	for (const filename of filenames) {
+		const parsed = parse_dated_name(filename)
+		if (!parsed) continue
+
+		const key = `${parsed.family}.${parsed.extension}`
+		families.set(key, [...families.get(key) ?? [], filename])
+	}
+
+	return [...families.values()].flatMap(versions => sort_by_run(versions).reverse().slice(keep))
+}
+
+/**
+ * Deletes from R2 every file that main's manifest.json used to list and no longer does. A file that
+ * was never listed there (a full Ontology snapshot, an upload on an unmerged branch) is left alone.
+ */
+async function delete_dropped({ confirmed }: {
+	confirmed: boolean
+}) {
+	const [current, ...previous] = await read_manifests_on_main()
+	const dropped = await keep_existing(dropped_files({ current, previous }))
+
+	if (dropped.length === 0) {
+		log.success("Nothing to delete; R2 has no file that main's manifest.json stopped listing.")
+		return
+	}
+
+	log.step(`In R2, but no longer in main's manifest.json:\n${file_list(dropped)}`)
+	if (!confirmed) {
+		if (!process.stdin.isTTY) throw new Error('Pass --yes to delete these without asking.')
+		if (!await ask_yes_no({ question: `Permanently delete these ${dropped.length} file(s) from the ${BUCKET} bucket?` })) {
+			log.warn('Nothing deleted.')
+			return
 		}
 	}
 
-	write_manifest(manifest)
-	log.summary()
+	for (const { dir, filename } of dropped) {
+		log.step(`Deleting ${dir}/${filename} from R2...`)
+		await $`wrangler r2 object delete ${BUCKET}/${dir}/${filename} --remote`.quiet()
+	}
+	log.success(`Deleted ${dropped.length} file(s) from R2.`)
+}
+
+/** Every file a previous manifest listed that the current one doesn't. */
+export function dropped_files({ current, previous }: {
+	current: Manifest
+	previous: Manifest[]
+}): ListedFile[] {
+	return DIRS.flatMap(dir => {
+		const once_listed = new Set(previous.flatMap(manifest => manifest[dir]))
+		return [...once_listed].filter(filename => !current[dir].includes(filename)).sort().map(filename => ({ dir, filename }))
+	})
+}
+
+/** manifest.json at each commit on main that changed it, newest first. */
+async function read_manifests_on_main(): Promise<Manifest[]> {
+	await $`git fetch --quiet origin main`
+	const commits = (await $`git log --format=%H origin/main -- ${MANIFEST_PATH}`.text()).split('\n').filter(Boolean)
+	if (commits.length === 0) throw new Error("Found no manifest.json in origin/main's history.")
+
+	return Promise.all(commits.map(commit => $`git show ${commit}:${MANIFEST_REPO_PATH}`.json()))
+}
+
+async function keep_existing(files: ListedFile[]): Promise<ListedFile[]> {
+	const existing: ListedFile[] = []
+	for (const { dir, filename } of files) {
+		const { ok, status } = await fetch(`${PUBLIC_BASE_URL}/${dir}/${filename}`, { method: 'HEAD' })
+		if (!ok && status !== 404) throw new Error(`Couldn't check ${dir}/${filename}: ${status}`)
+		if (ok) existing.push({ dir, filename })
+	}
+	return existing
+}
+
+function file_list(files: ListedFile[]): string {
+	return files.map(({ dir, filename }) => `  ${dir}/${filename}`).join('\n')
 }
 
 function parse_dirs(arg: string | undefined): Dir[] {
@@ -143,10 +221,11 @@ function parse_dirs(arg: string | undefined): Dir[] {
 
 if (import.meta.main) {
 	const [command, arg, keep_count] = Bun.argv.slice(2).filter(argument => !argument.startsWith('--'))
-	const USAGE = 'Usage: bun migrations/r2_sync.ts <pull|push|prune> [raw|snapshots|all] [keep_count] [--yes]'
+	const USAGE = 'Usage: bun migrations/r2_sync.ts <pull|push|prune|delete> [raw|snapshots|all] [keep_count] [--yes]'
 
 	if (command === 'pull') await pull(parse_dirs(arg))
 	else if (command === 'push') await push({ dirs: parse_dirs(arg), confirmed: Bun.argv.includes('--yes') })
-	else if (command === 'prune') await prune({ dirs: parse_dirs(arg), keep: Number(keep_count) || 2 })
+	else if (command === 'prune') prune({ dirs: parse_dirs(arg), keep: Number(keep_count) || 2 })
+	else if (command === 'delete') await delete_dropped({ confirmed: Bun.argv.includes('--yes') })
 	else throw new Error(USAGE)
 }
