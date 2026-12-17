@@ -11,7 +11,7 @@ function entity({ concept = null, pairing_concept = null }: { concept?: ConceptK
 }
 
 function concept({ stem, sense = 'A', part_of_speech = 'Noun', status = 'in ontology', gloss = '' }: Partial<OntologyResult> & { stem: string }) {
-	return { stem, sense, part_of_speech, level: 1, gloss, categorization: '', categories: [], status, how_to_hints: [] }
+	return { stem, sense, part_of_speech, level: 1, gloss, brief_gloss: '', categorization: '', categories: [], status, how_to_hints: [] }
 }
 
 function respond_with(results: object[]) {
@@ -34,6 +34,7 @@ describe('create_fallback_ontology_data', () => {
 			part_of_speech: 'Verb',
 			level: LEVEL_NOT_IN_ONTOLOGY,
 			gloss: '',
+			brief_gloss: '',
 			categorization: '',
 			categories: [],
 			status: 'in ontology',

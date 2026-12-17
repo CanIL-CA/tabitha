@@ -48,7 +48,7 @@ function parse_terms(body: unknown): string[] | BodyProblem {
 }
 
 function make_lite(concept: Concept): OntologyResult {
-	const { id, stem, sense, part_of_speech, level, gloss, categorization, categories, status, how_to_hints } = concept
+	const { id, stem, sense, part_of_speech, level, gloss, brief_gloss, categorization, categories, status, how_to_hints } = concept
 
 	return {
 		id,
@@ -57,6 +57,7 @@ function make_lite(concept: Concept): OntologyResult {
 		part_of_speech: part_of_speech as PartOfSpeech,	// this is safe because we don't draw on the function words for this search API
 		level,
 		gloss,
+		brief_gloss,
 		categorization,
 		categories,
 		status,

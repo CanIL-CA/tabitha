@@ -38,7 +38,7 @@ const structured = (entities: PageSourceEntity[]): PageSourceEntity[] => {
 const concept = ({ stem, part_of_speech = 'Noun' }: { stem: string; part_of_speech?: ConceptKey['part_of_speech'] }): ConceptKey => ({ stem, sense: 'A', part_of_speech })
 
 const sense = ({ concept, level = 0, categories = [] }: { concept: ConceptKey; level?: number; categories?: string[] }): OntologyResult => ({
-	...concept, level, gloss: '', categorization: '', categories, status: 'in ontology', how_to_hints: [],
+	...concept, level, gloss: '', brief_gloss: '', categorization: '', categories, status: 'in ontology', how_to_hints: [],
 })
 
 const clause_with = (features: Features): PageSourceEntity[] => [open_clause(features), close_clause()]

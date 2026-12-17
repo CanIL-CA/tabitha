@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte'
 	import { audience_name, audience_number, AUDIENCES_BY_PROJECT } from '@tabitha/domain/target'
 	import { EXPORT_DATE, LANGUAGE, ONTOLOGY_VERSION } from '@tabitha/generator/engine_source'
+	import { keyboard_shortcut_handler } from '#lib/keyboard_shortcuts.js'
 	import type { GenerateSettings } from '#lib/types.ts'
 	import { verse_generation } from './verse_generation'
 	import type { Reference } from '@tabitha/types'
@@ -22,7 +23,7 @@
 		encoding: encode_source_entities(edit_history().current.source_entities),
 	}))
 
-	let waiting_for_engine = $derived(browser_engine.status !== 'ready')
+	let waiting_for_engine = $derived(browser_engine.status === 'loading')
 	let generating = $state(false)
 	let error_message = $state('')
 
@@ -30,9 +31,6 @@
 	let results = $state<GenerationResultDisplay[]>([])
 
 	onMount(() => {
-		// start loading the engine immediately so it's ready before the user needs it
-		browser_engine.load()
-
 		const setting_json = localStorage.getItem('source_generate_settings')
 		if (setting_json) {
 			generate_settings = JSON.parse(setting_json)
@@ -54,9 +52,7 @@
 	}
 
 	async function generate() {
-		if (generating || waiting_for_engine) {
-			return
-		}
+		if (generating) return
 
 		results = []
 
@@ -79,6 +75,7 @@
 		}
 
 		generating = true
+		browser_engine.load()
 		const started = performance.now()
 		for (const audience of generate_settings.audiences) {
 			const result = await browser_engine.generate({ job: generation_data.job, audience })
@@ -87,23 +84,14 @@
 				text: result.text ?? '',
 				error: result.text ? '' : result.error ?? 'The engine produced no text.',
 			})
+			if (browser_engine.status === 'failed') break
 		}
 		console.info(`generation ran in ${Math.round(performance.now() - started)} ms`)
 		generating = false
 	}
-
-	function handle_keyboard_shortcut(event: KeyboardEvent) {
-		if (!event.ctrlKey && !event.metaKey) return
-		if (event.shiftKey) return
-
-		if (event.key.toLowerCase() === 'g') {
-			event.preventDefault()
-			generate()
-		}
-	}
 </script>
 
-<svelte:window onkeydown={handle_keyboard_shortcut} />
+<svelte:window onkeydown={keyboard_shortcut_handler({ shortcuts: { 'ctrl+g': generate } })} />
 
 <div class="card card-dash border-warning bg-warning/10">
 	<div class="pointer-events-none absolute inset-0 overflow-hidden rounded-box" aria-hidden="true">
@@ -163,7 +151,7 @@
 			{#if browser_engine.status === 'loading'}
 				<span class="loading loading-spinner loading-xs"></span>
 				Downloading the engine (about 2.7 MB) and starting it in this browser…
-			{:else if browser_engine.status === 'ready'}
+			{:else if browser_engine.status === 'idle' || browser_engine.status === 'ready'}
 				<Icon icon="mdi:info-outline" class="inline h-4 w-4" />
 				Ontology version: {ONTOLOGY_VERSION}; {LANGUAGE} project: {EXPORT_DATE}
 			{:else if browser_engine.status === 'failed'}

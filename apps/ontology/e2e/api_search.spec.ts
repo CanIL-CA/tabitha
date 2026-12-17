@@ -15,6 +15,7 @@ test('check API contract, e.g., /search?q=love', async ({ request }) => {
 		part_of_speech: expect.any(String),
 		level: expect.any(Number),
 		gloss: expect.any(String),
+		brief_gloss: expect.any(String),
 		categorization: expect.any(String),
 		categories: expect.any(Array),
 		status: expect.any(String),

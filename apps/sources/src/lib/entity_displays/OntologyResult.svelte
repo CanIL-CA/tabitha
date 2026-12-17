@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { get_ontology_senses } from '#lib/data/ontology_senses_context.svelte.js'
+	import { view_settings } from '#lib/settings/settings.svelte.js'
 	import HoverPopup from './HoverPopup.svelte'
 	import type { ConceptKey } from '@tabitha/types'
 	import { Level } from '@tabitha/ui'
@@ -17,6 +18,9 @@
 			{data.stem}
 		{:else}
 			{data.stem}-{data.sense}
+		{/if}
+		{#if view_settings.show_brief_gloss && ontology_data.brief_gloss}
+			<span class="italic opacity-70">({ontology_data.brief_gloss})</span>
 		{/if}
 	{/snippet}
 	{#snippet dropdown_content()}

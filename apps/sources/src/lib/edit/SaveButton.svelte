@@ -2,6 +2,7 @@
 	import Icon from '@iconify/svelte'
 	import { Toast } from '@tabitha/ui'
 	import { page } from '$app/state'
+	import { keyboard_shortcut_handler } from '#lib/keyboard_shortcuts.js'
 	import { get_edit_history } from '#lib/edit/history.svelte.js'
 	import { encode_source_entities } from '#lib/encoding/semantic_encoding.ts'
 	import { save_source, type SaveResult } from './save'
@@ -81,19 +82,9 @@
 	function dismiss_save_toast() {
 		save_result = null
 	}
-
-	function handle_keyboard_shortcut(event: KeyboardEvent) {
-		if (!event.ctrlKey && !event.metaKey) return
-		if (event.shiftKey) return
-
-		if (event.key.toLowerCase() === 's') {
-			event.preventDefault()
-			trigger_save()
-		}
-	}
 </script>
 
-<svelte:window onkeydown={handle_keyboard_shortcut} />
+<svelte:window onkeydown={keyboard_shortcut_handler({ shortcuts: { 'ctrl+s': trigger_save } })} />
 
 <button
 	onclick={trigger_save}

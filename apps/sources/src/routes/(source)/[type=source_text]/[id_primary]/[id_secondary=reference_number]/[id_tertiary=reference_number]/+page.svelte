@@ -35,24 +35,26 @@
 	</ContextBridge>
 {/snippet}
 
-{#if source.status !== 'Ready to Translate' && source.parsed_semantic_encoding.length > 0}
-	{@const time_note = source.status === 'Final Review in Progress' ? 'almost' : 'not yet'}
-	<div role="alert" class="alert alert-warning">
-		<Icon icon="mdi:alert-outline" class="h-6 w-6" />
-		<span>Source data for this verse is still being reviewed, and is {time_note} ready for translation.</span>
-	</div>
-{:else if source.status === 'Not Started'}
-	<div class="flex justify-center">
-		<div class="prose max-w-full">
-			<p>No source data yet for this verse.</p>
+{#if source.type === 'Bible'}
+	{#if source.status !== 'Ready to Translate' && source.parsed_semantic_encoding.length > 0}
+		{@const time_note = source.status === 'Final Review in Progress' ? 'almost' : 'not yet'}
+		<div role="alert" class="alert alert-warning">
+			<Icon icon="mdi:alert-outline" class="h-6 w-6" />
+			<span>Source data for this verse is still being reviewed, and is {time_note} ready for translation.</span>
 		</div>
-	</div>
-{:else if source.status !== 'Ready to Translate'}
-	<div class="flex justify-center">
-		<div class="prose max-w-full">
-			<p>Source data for this verse is currently being developed.</p>
+	{:else if source.status === 'Not Started'}
+		<div class="flex justify-center">
+			<div class="prose max-w-full">
+				<p>No source data yet for this verse.</p>
+			</div>
 		</div>
-	</div>
+	{:else if source.status !== 'Ready to Translate'}
+		<div class="flex justify-center">
+			<div class="prose max-w-full">
+				<p>Source data for this verse is currently being developed.</p>
+			</div>
+		</div>
+	{/if}
 {/if}
 
 {#if source.phase_1_encoding.length > 0}
