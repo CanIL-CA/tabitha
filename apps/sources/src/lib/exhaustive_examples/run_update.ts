@@ -106,7 +106,7 @@ async function mark_verses_updated({ db_source, references, rules_version }: { d
 	await db_source.batch(references.map(({ id_primary, id_secondary, id_tertiary }) => mark_verse.bind(rules_version, id_primary, id_secondary, id_tertiary)))
 }
 
-// The nightly backup keeps one full snapshot per version, so without a new version it would never include the examples.
+// TBTA only offers a newer version, so without one, someone who already has this text wouldn't get the new examples.
 async function bump_patch_version(db_source: D1DatabaseSession): Promise<void> {
 	const version = await get_next_version(db_source)
 	await db_source.prepare('UPDATE Version SET version = ?').bind(version).run()
