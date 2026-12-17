@@ -16,6 +16,8 @@ export type DesiredBucket = {
 	access: BucketAccess
 	/** Why this bucket exists and why its `access` is set the way it is. */
 	reason: string
+	/** Deletes each object this many days after it was last written. Left out, objects are kept. */
+	expire_after_days?: number
 	/** Which apps' `wrangler.jsonc` bind this bucket for Worker runtime access, or `null` if it's
 	 * only ever touched by CLI/ops scripts outside any deployed Worker -- a `wrangler.jsonc`
 	 * binding only makes sense for a bucket a Worker actually reads/writes at request time. This
@@ -31,6 +33,14 @@ export const desired_buckets: DesiredBucket[] = [
 		reason:
 			"Serves ontology's and sources' public /downloads pages, which list nightly D1 backups (written by tools/databases/migrations/backup/index.ts) and link directly to this bucket's objects rather than proxying them through the Worker. Public via a dedicated custom domain rather than the shared r2.dev subdomain so the download links are stable and branded; /downloads is intentionally outside each app's session-auth gate (see hooks.server.ts) since these backups are meant to be publicly downloadable.",
 		bound_in: { apps: ['ontology', 'sources'], binding: 'R2_db_backups' },
+	},
+	{
+		name: 'db-backups-private',
+		access: { type: 'none' },
+		reason:
+			"Complete copies of the Ontology and Sources databases, with every table, for our own backup and for building the Ontology test fixture (tools/databases's fixture:ontology). Written nightly beside the public downloads in db-backups by tools/databases/migrations/backup/index.ts. Private because the change tables hold comments and unapproved edits that the websites keep private. Copies expire because each one also has the changes from before it, and db-backups keeps every version of the rest.",
+		expire_after_days: 90,
+		bound_in: null,
 	},
 	{
 		name: 'db-migration-data',

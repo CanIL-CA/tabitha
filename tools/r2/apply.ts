@@ -20,6 +20,7 @@ export type BucketPlan = {
 	name: string
 	bucket_created: boolean
 	access_change: AccessChange | null
+	expiration_added: number | null
 }
 
 // eslint-disable-next-line no-control-regex -- the control character is the ANSI escape byte being stripped, not a mistake.
@@ -42,6 +43,19 @@ async function get_custom_domains(name: string): Promise<string[]> {
 	return [...text.matchAll(/^domain:\s+(\S+)$/gm)].map(match => match[1])
 }
 
+function expiration_rule_name(days: number): string {
+	return `expire-after-${days}-days`
+}
+
+async function has_expiration_rule({ bucket_name, days }: {
+	bucket_name: string
+	days: number
+}): Promise<boolean> {
+	const result = await $`bun ${WRANGLER} r2 bucket lifecycle list ${bucket_name}`.quiet()
+	const text = strip_ansi(result.stdout.toString())
+	return [...text.matchAll(/^name:\s+(\S.*)$/gm)].some(match => match[1].trim() === expiration_rule_name(days))
+}
+
 function describe_access(access: BucketAccess): string {
 	if (access.type === 'none') return 'private'
 	if (access.type === 'r2_dev') return 'r2.dev enabled'
@@ -49,10 +63,11 @@ function describe_access(access: BucketAccess): string {
 }
 
 /** Idempotently reconciles every bucket in `desired_buckets` (or `buckets`, for tests). Creates a
- * bucket if it doesn't exist yet, and enables/connects the access method declared in `config.ts`
- * if it isn't already in place. Never disables an existing r2.dev toggle or removes an existing
- * custom domain that isn't declared -- like `tools/dns`/`tools/workers`, this tool only ever adds
- * what it's told to, never tears down access another bucket already depends on based on a guess.
+ * bucket if it doesn't exist yet, and enables/connects the access method and adds the expiration
+ * rule declared in `config.ts` if they aren't already in place. Never disables an existing r2.dev
+ * toggle or removes an existing custom domain or lifecycle rule that isn't declared -- like
+ * `tools/dns`/`tools/workers`, this tool only ever adds what it's told to, never tears down access
+ * another bucket already depends on based on a guess.
  * When `apply` is false, computes the same plan without writing anything. */
 export async function reconcile_r2({ apply, buckets = desired_buckets }: {
 	apply: boolean
@@ -66,7 +81,9 @@ export async function reconcile_r2({ apply, buckets = desired_buckets }: {
 
 		const access_change = await reconcile_access({ bucket, bucket_exists_already: exists, apply })
 
-		plans.push({ name: bucket.name, bucket_created: !exists, access_change })
+		const expiration_added = await reconcile_expiration({ bucket, bucket_exists_already: exists, apply })
+
+		plans.push({ name: bucket.name, bucket_created: !exists, access_change, expiration_added })
 	}
 
 	return plans
@@ -98,6 +115,20 @@ async function reconcile_access({ bucket, bucket_exists_already, apply }: {
 	return null
 }
 
+/** The number of days a new expiration rule is set to, or null if there's nothing to add. */
+async function reconcile_expiration({ bucket, bucket_exists_already, apply }: {
+	bucket: DesiredBucket
+	bucket_exists_already: boolean
+	apply: boolean
+}): Promise<number | null> {
+	const days = bucket.expire_after_days
+	if (days === undefined) return null
+	if (bucket_exists_already && await has_expiration_rule({ bucket_name: bucket.name, days })) return null
+
+	if (apply) await $`bun ${WRANGLER} r2 bucket lifecycle add ${bucket.name} ${expiration_rule_name(days)} --expire-days ${days} --force`.quiet()
+	return days
+}
+
 if (import.meta.main) {
 	require_env('CLOUDFLARE_API_TOKEN')
 	require_env('CLOUDFLARE_ACCOUNT_ID')
@@ -110,6 +141,7 @@ if (import.meta.main) {
 		const changes: string[] = []
 		if (plan.bucket_created) changes.push(apply ? 'created bucket' : 'would create bucket')
 		if (plan.access_change) changes.push(`${apply ? '' : 'would '}grant access: ${plan.access_change.from} -> ${plan.access_change.to}`)
+		if (plan.expiration_added) changes.push(`${apply ? 'added' : 'would add'} rule: delete objects after ${plan.expiration_added} days`)
 
 		if (changes.length === 0) console.log(`${plan.name}: unchanged`)
 		else {

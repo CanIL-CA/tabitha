@@ -121,8 +121,8 @@ export function count_unmarked_verses_sql(rules_version: number): string {
 }
 
 /**
- * SQL that marks every verse's examples as up to date, and raises the patch version. The nightly backup
- * keeps one full snapshot per version, so without a new version it would never include the examples.
+ * SQL that marks every verse's examples as up to date, and raises the patch version, so that TBTA
+ * offers the examples to someone who already has this text.
  */
 export function finish_copy_sql(rules_version: number): string {
 	return `UPDATE Sources SET examples_rules_version = ${rules_version};\n${BUMP_PATCH_SQL.trim()}\n`

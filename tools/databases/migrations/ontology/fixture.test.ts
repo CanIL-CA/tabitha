@@ -1,5 +1,6 @@
+import { Database } from 'bun:sqlite'
 import { describe, expect, test } from 'bun:test'
-import { fixture_filename, trim_examples } from './fixture'
+import { empty_tables, fixture_filename, trim_examples } from './fixture'
 
 function example_insert({ stem, sense = 'A', part_of_speech = 'Noun', source = 'Bible', reference }: {
 	stem: string
@@ -18,6 +19,45 @@ function examples_of({ sql, stem }: {
 }): string[] {
 	return sql.split('\n').filter(line => line.includes(`VALUES('${stem}',`))
 }
+
+describe('empty_tables', () => {
+	// As D1 exports them: a note's newlines and quotes are escaped, so each row stays on one line
+	const EXPORT = [
+		'CREATE TABLE Concepts (id INTEGER PRIMARY KEY, stem TEXT);',
+		`INSERT INTO "Concepts" ("id","stem") VALUES(1,'love');`,
+		'CREATE TABLE Changes (id INTEGER PRIMARY KEY, data TEXT);',
+		`INSERT INTO "Changes" ("id","data") VALUES(1,'{"gloss":"new"}');`,
+		'CREATE TABLE Change_Events (id INTEGER PRIMARY KEY, change_id INTEGER, note TEXT);',
+		`INSERT INTO "Change_Events" ("id","change_id","note") VALUES(1,1,replace('It''s already covered;\\nsee John 3:16','\\n',char(10)));`,
+		'CREATE INDEX idx_change_events_change ON Change_Events (change_id);',
+	].join('\n')
+
+	function load(sql: string): Database {
+		const db = new Database(':memory:')
+		db.run(sql)
+		return db
+	}
+
+	test('empties only the given tables, and keeps them in the database', () => {
+		const db = load(empty_tables({ sql: EXPORT, tables: ['Changes', 'Change_Events'] }))
+
+		expect(db.query('SELECT * FROM Changes').all()).toEqual([])
+		expect(db.query('SELECT * FROM Change_Events').all()).toEqual([])
+		expect(db.query('SELECT * FROM Concepts').all()).toEqual([{ id: 1, stem: 'love' }])
+	})
+
+	test('leaves a table that was not given as it is', () => {
+		const db = load(empty_tables({ sql: EXPORT, tables: ['Changes'] }))
+
+		expect(db.query('SELECT note FROM Change_Events').all()).toEqual([{ note: "It's already covered;\nsee John 3:16" }])
+	})
+
+	test('stops when a given table is missing, rather than leaving its rows in under a new name', () => {
+		const renamed = EXPORT.replaceAll('Change_Events', 'Change_Steps')
+
+		expect(() => empty_tables({ sql: renamed, tables: ['Changes', 'Change_Events'] })).toThrow(/Change_Events/)
+	})
+})
 
 describe('trim_examples', () => {
 	test('keeps the first rows of each concept and source, in file order', () => {

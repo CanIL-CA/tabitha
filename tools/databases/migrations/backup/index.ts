@@ -2,8 +2,7 @@ import { $ } from 'bun'
 import { join } from 'node:path'
 import { backup_filename } from '@tabitha/domain/patterns'
 import { create_logger } from '../log'
-import { BUCKET, PUBLIC_BASE_URL } from '../r2_sync'
-import { BACKUP_DATABASES, type BackupDatabase } from './databases'
+import { BACKUP_DATABASES, FULL_COPIES_BUCKET, full_copy_key, type BackupDatabase } from './databases'
 import { select_backup_database, type ListedDatabase } from './select_database'
 import { build_public_download } from './public_download'
 
@@ -36,7 +35,6 @@ async function back_up({ app, binding, name, download_filename, private_tables }
 	const dump_path = `${d1_name}.tabitha.sql`
 	await $`wrangler d1 export ${d1_name} --output ${dump_path} --remote`
 
-	// The snapshot below keeps every table: local dev and CI load the Ontology's.
 	log.step(`Creating ${name}'s public download from its dump, without ${private_tables.join(', ')}...`)
 	const download_path = `${d1_name}.tabitha.sqlite`
 	const version = await build_public_download({ dump_path, download_path, private_tables })
@@ -49,22 +47,17 @@ async function back_up({ app, binding, name, download_filename, private_tables }
 	// apps' /downloads pages are cross-origin, so this header controls the saved filename).
 	await $`wrangler r2 object put db-backups/${backup_name} --file ${download_path} --content-disposition ${`attachment; filename="${download_filename}"`} --remote`
 
-	await upload_snapshot({ dump_path, backup_name })
+	await upload_full_copy({ dump_path, key: full_copy_key({ database: name, version }) })
 }
 
-// Local dev and CI load a pinned version of the Ontology's dump (manifest.json's pinned_snapshots). A
-// version's snapshot is written once, like every other snapshot, so a pin always means the same data.
-async function upload_snapshot({ dump_path, backup_name }: {
+// Overwritten every night, so it also has the comments and suggestions added since the version came out.
+// Gzipped because wrangler can't upload a file over 300 MiB.
+async function upload_full_copy({ dump_path, key }: {
 	dump_path: string
-	backup_name: string
+	key: string
 }) {
-	const snapshot_name = `${backup_name}.sql`
-	const existing = await fetch(`${PUBLIC_BASE_URL}/snapshots/${snapshot_name}`, { method: 'HEAD' })
-	if (existing.ok) {
-		log.step(`Snapshot ${snapshot_name} already exists; leaving it as is.`)
-		return
-	}
-
-	log.step(`Uploading snapshot ${snapshot_name} to ${BUCKET}...`)
-	await $`wrangler r2 object put ${BUCKET}/snapshots/${snapshot_name} --file ${dump_path} --remote`
+	log.step(`Uploading ${key} to ${FULL_COPIES_BUCKET}...`)
+	const gzip_path = `${dump_path}.gz`
+	await Bun.write(gzip_path, Bun.gzipSync(await Bun.file(dump_path).bytes()))
+	await $`wrangler r2 object put ${FULL_COPIES_BUCKET}/${key} --file ${gzip_path} --remote`
 }
