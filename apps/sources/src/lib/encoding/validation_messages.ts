@@ -1,4 +1,4 @@
-import type { AlternateIssue, BracketIssue, CaseFrameIssue, ConceptLevelIssue, NounListIssue, PhraseStructureIssue, ValidationIssue } from './validation'
+import type { AlternateIssue, BracketIssue, CaseFrameIssue, ConceptLevelIssue, NounListIssue, PhraseStructureIssue, ValidationIssue } from './validation/issues'
 import type { PageSourceEntity } from '#lib/types.js'
 import { format_concept_sense } from '@tabitha/domain/ontology'
 

@@ -1,4 +1,4 @@
-import type { ValidationIssue } from './validation'
+import type { ValidationIssue } from './validation/issues'
 import type { PageSourceEntity } from '#lib/types.js'
 import type { Reference } from '@tabitha/types'
 import { curated_example_url } from '@tabitha/domain/urls'

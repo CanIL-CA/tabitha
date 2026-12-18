@@ -23,18 +23,12 @@ export function create_editor_client(options: EditorClientOptions) {
 	const http = create_http_client(options)
 
 	return {
-		/**
-		 * Check, analyze, and generate backtranslation tokens for a given source text.
-		 */
 		async check_text({ text, auto_fix }: { text: string, auto_fix?: boolean }): Promise<EditorCheckResult | null> {
 			return http.get<EditorCheckResult>('/check', {
 				params: { text: sanitize_input_whitespace(text), auto_fix: auto_fix ? 'on' : undefined },
 			})
 		},
 
-		/**
-		 * Parse input text into sentences and extract source entities and features.
-		 */
 		async analyze_text(text: string): Promise<EditorAnalyzeResult | null> {
 			return http.get<EditorAnalyzeResult>('/analyze', { params: { text: sanitize_input_whitespace(text) } })
 		},

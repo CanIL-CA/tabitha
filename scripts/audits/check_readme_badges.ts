@@ -81,7 +81,6 @@ export const audit_and_sync_badge_content = ({
 	const findings: BadgeFinding[] = []
 	let updated_content = content
 
-	// 1. Bun badge check
 	const bun_badge_regex = /<a href="https:\/\/bun\.com"><img src="https:\/\/img\.shields\.io\/badge\/Bun-([^-?]+)-000000[^"]*" alt="Bun" \/><\/a>/
 	const bun_match = updated_content.match(bun_badge_regex)
 	if (bun_match) {
@@ -105,7 +104,6 @@ export const audit_and_sync_badge_content = ({
 		})
 	}
 
-	// 2. Svelte badge check
 	const svelte_badge_regex = /<a href="https:\/\/svelte\.dev"><img src="https:\/\/img\.shields\.io\/badge\/Svelte-([^-?]+)-FF3E00[^"]*" alt="Svelte [^"]*" \/><\/a>/
 	const svelte_match = updated_content.match(svelte_badge_regex)
 	if (svelte_match) {
@@ -129,7 +127,6 @@ export const audit_and_sync_badge_content = ({
 		})
 	}
 
-	// 3. Tailwind CSS badge check
 	const tailwind_badge_regex = /<a href="https:\/\/tailwindcss\.com"><img src="https:\/\/img\.shields\.io\/badge\/Tailwind_CSS-([^-?]+)-06B6D4[^"]*" alt="Tailwind CSS [^"]*" \/><\/a>/
 	const tailwind_match = updated_content.match(tailwind_badge_regex)
 	if (tailwind_match) {
@@ -153,7 +150,6 @@ export const audit_and_sync_badge_content = ({
 		})
 	}
 
-	// 4. daisyUI badge check
 	const daisyui_badge_regex = /<a href="https:\/\/daisyui\.com"><img src="https:\/\/img\.shields\.io\/badge\/daisyUI-([^-?]+)-570DF8[^"]*" alt="daisyUI [^"]*" \/><\/a>/
 	const daisyui_match = updated_content.match(daisyui_badge_regex)
 	if (daisyui_match) {
@@ -177,7 +173,6 @@ export const audit_and_sync_badge_content = ({
 		})
 	}
 
-	// 5. Cloudflare badge check (Workers • D1 • R2)
 	const expected_cloudflare_badge = '<a href="https://workers.cloudflare.com"><img src="https://img.shields.io/badge/Cloudflare-Workers_%E2%80%A2_D1_%E2%80%A2_R2-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Workers • D1 • R2" /></a>'
 	const cloudflare_badge_regex = /<a href="https:\/\/workers\.cloudflare\.com"><img src="https:\/\/img\.shields\.io\/badge\/Cloudflare-[^"]*" alt="[^"]*" \/><\/a>/
 	const cloudflare_match = updated_content.match(cloudflare_badge_regex)

@@ -1,13 +1,3 @@
-// useful references:
-//
-// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions
-// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Regular_expressions
-// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/RegExp
-//
-// playground:  https://regexr.com
-// visualizer:  https://jex.im/regulex
-
-// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Regular_expressions/Character_class_escape#s
 const ANY_WHITESPACE = /\s/
 const OPENING_BRACKET = /\[/
 const OPENING_PAREN = /\(/
@@ -25,7 +15,6 @@ const EXTRACT_LOOKUP_TERM = /^(.+?)(?:'s|')?(?:-([A-Z]))?$/
 const HAS_POSSESSIVE = /^(.+?)('s|')(-[A-Z])?$/
 const HAS_SENSE = /^(.+?)(-[A-Z])$/
 
-// https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Regular_expressions/Character_class
 const SENTENCE_ENDING_PUNCTUATION = /^[.?!]/
 const CLAUSE_ENDING_PUNCTUATION = /[\]"]/
 

@@ -1,13 +1,9 @@
-// https://playwright.dev/docs/writing-tests#first-test
-// @ts-check
 import { expect, test } from '@tabitha/vite-config/playwright'
 
-// https://playwright.dev/docs/test-fixtures#built-in-fixtures
 test('check API contract, e.g., /simplification_hints?complex_term=disciple', async ({ request }) => {
 	const response = await request.get('/simplification_hints?complex_term=disciple')
 	const matches = await response.json()
 
-	// https://playwright.dev/docs/api/class-genericassertions#generic-assertions-to-contain-equal
 	expect(matches).toContainEqual({
 		stem: 'disciple',
 		sense: expect.any(String),

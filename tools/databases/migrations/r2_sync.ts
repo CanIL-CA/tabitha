@@ -1,13 +1,13 @@
-// Syncs tools/databases/raw/ and tools/databases/snapshots/ with the db-migration-data R2 bucket,
-// replacing the Git LFS tracking those directories used to have. manifest.json (committed to git,
-// alongside this script) is the source of truth for which dated files currently exist -- R2's public
-// r2.dev URL serves objects by exact key but has no public list-objects endpoint, so `pull` needs
-// something to enumerate against without an authenticated `wrangler r2 object list` call.
+// Syncs tools/databases/raw/ and tools/databases/snapshots/ with the db-migration-data R2 bucket.
+// manifest.json (committed to git, alongside this script) is the source of truth for which dated
+// files currently exist -- R2's public r2.dev URL serves objects by exact key but has no public
+// list-objects endpoint, so `pull` needs something to enumerate against without an authenticated
+// `wrangler r2 object list` call.
 //
 // Reads are anonymous HTTPS GETs against the bucket's public r2.dev URL (no Cloudflare credentials
-// needed, since the bucket and its contents are already effectively public via this public monorepo's
-// prior Git LFS tracking). Writes (`push`, `delete`) shell out to `wrangler`, authenticated the same
-// way as migrations/backup/index.ts (CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID).
+// needed: these files were already public in this repo's Git LFS history). Writes (`push`, `delete`)
+// shell out to `wrangler`, authenticated the same way as migrations/backup/index.ts
+// (CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID).
 
 import { $, Glob } from 'bun'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'

@@ -63,7 +63,6 @@ export async function GET({ params: { book, chapter }, url: { searchParams }, lo
 
 					try {
 						while (next_to_send < total_verses && verse_results[next_to_send] !== undefined) {
-							// Collect contiguous ready untranslated verses
 							const batch = []
 							while (next_to_send < total_verses && verse_results[next_to_send] !== undefined) {
 								batch.push(verse_results[next_to_send])
@@ -75,7 +74,6 @@ export async function GET({ params: { book, chapter }, url: { searchParams }, lo
 								? await translate_json({ obj: batch, ai })
 								: batch
 
-							// Enqueue translated verses
 							for (const result of translated_batch) {
 								controller.enqueue(`${JSON.stringify(result)}\n`)
 							}
@@ -97,7 +95,6 @@ export async function GET({ params: { book, chapter }, url: { searchParams }, lo
 					}
 				}
 
-				// Launch workers up to concurrency_limit
 				const workers = []
 				for (let i = 0; i < Math.min(concurrency_limit, total_verses); i++) {
 					workers.push(worker())

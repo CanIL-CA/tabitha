@@ -25,9 +25,6 @@ export function create_ontology_client(options: OntologyClientOptions) {
 	const http = create_http_client(options)
 
 	return {
-		/**
-		 * Search ontology concepts by text query, part-of-speech category, or scope.
-		 */
 		async search_concepts(filter: Partial<ConceptSearchFilter>): Promise<OntologyResult[]> {
 			const { q, category, scope } = filter
 			return await http.get<OntologyResult[]>('/search', {
@@ -43,17 +40,11 @@ export function create_ontology_client(options: OntologyClientOptions) {
 			return await http.post<Record<string, OntologyResult[]>>('/search', { terms }) ?? {}
 		},
 
-		/**
-		 * Look up a single concept by its stem, sense, and optional part of speech.
-		 */
 		async get_concept({ stem, sense, part_of_speech }: ConceptKey): Promise<OntologyResult | null> {
 			const results = await this.search_concepts({ q: format_concept_sense({ stem, sense }), category: part_of_speech })
 			return results.find(r => r.stem === stem && r.sense === sense) ?? null
 		},
 
-		/**
-		 * Retrieve all ontology concepts belonging to a part-of-speech category.
-		 */
 		async get_all_for_category(part_of_speech: string): Promise<OntologyResult[]> {
 			return this.search_concepts({ q: '*', category: part_of_speech })
 		},

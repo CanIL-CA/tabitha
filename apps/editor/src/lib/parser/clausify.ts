@@ -44,7 +44,6 @@ export function clausify(tokens: Token[]): Sentence[] {
 	}
 
 	if (!sentence_is_ending && !is_only_notes()) {
-		// add a 'missing period' error
 		add_token_to_clause(create_added_token({ token: '.', message: { ...MESSAGE_TYPE.ERROR, message: ERRORS.MISSING_PERIOD, rule_id: 'clause:syntax' } }))
 	}
 

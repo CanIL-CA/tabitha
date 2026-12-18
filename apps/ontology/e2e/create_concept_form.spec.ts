@@ -1,4 +1,3 @@
-// @ts-check
 import type { Page } from '@playwright/test'
 import { expect, test, wait_for_hydration } from '@tabitha/vite-config/playwright'
 

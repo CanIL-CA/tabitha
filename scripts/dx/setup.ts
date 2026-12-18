@@ -64,16 +64,13 @@ async function setup_workspace() {
 ============================================================
 `)
 
-	// 1. Setup local environment files
 	await setup_env()
 
-	// 2. Verify SQLite3 CLI prerequisite
 	const sqlite_ready = await check_sqlite_prerequisite()
 	if (!sqlite_ready) {
 		console.warn('⚠️  Skipping database bootstrapping until SQLite3 CLI is installed.\n')
 	}
 
-	// 3. Configure Git pre-commit security hook & commit template
 	try {
 		await $`git config core.hooksPath .githooks`.quiet()
 		await $`git config commit.template .gitmessage`.quiet()
@@ -82,7 +79,6 @@ async function setup_workspace() {
 		// Non-git environment
 	}
 
-	// 4. Load latest SQLite / D1 databases, then seed local R2 buckets from them
 	if (sqlite_ready) {
 		console.log('📦 Fetching database snapshots from R2...')
 		await $`bun --filter @tabitha/databases r2:pull -- snapshots`
@@ -92,7 +88,6 @@ async function setup_workspace() {
 		await load_r2('all')
 	}
 
-	// 5. Install Playwright browsers for local e2e testing
 	console.log('🎭 Installing Playwright Chromium browser...')
 	try {
 		await $`bun run test:e2e:install`
@@ -101,10 +96,8 @@ async function setup_workspace() {
 		console.warn('⚠️  Playwright browser install encountered an issue:', err instanceof Error ? err.message : err, '\n')
 	}
 
-	// 6. Install the Claude Code plugins the tracked .claude/settings.json enables
 	await install_claude_plugins()
 
-	// 7. Run workspace verification
 	console.log('🔍 Running initial workspace verification check...')
 	try {
 		await $`bun run check`

@@ -23,7 +23,6 @@ export function check_classes_at_end({ file_path, content }: {
 		const class_pos = class_match.index
 		const rest_of_attrs = attrs_string.slice(class_pos)
 
-		// Check if functional attributes appear after class attribute
 		const functional_attr_match = rest_of_attrs.match(/\b(onclick|onchange|onsubmit|onkeydown|type|disabled|href|value)=/)
 		if (functional_attr_match) {
 			const line_number = content.substring(0, match.index).split('\n').length

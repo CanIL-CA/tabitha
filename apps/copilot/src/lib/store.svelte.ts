@@ -5,7 +5,6 @@ export function persisted<T extends object>({ key, defaultValue }: { key: string
 
 	// Use $effect.root for side effects outside a component's lifecycle
 	$effect.root(() => {
-		// Only access localStorage in the browser
 		if (browser) {
 			const storedValue = localStorage.getItem(key)
 			if (storedValue) {

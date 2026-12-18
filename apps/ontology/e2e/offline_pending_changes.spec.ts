@@ -1,4 +1,3 @@
-// @ts-check
 import { expect, test } from '@tabitha/vite-config/playwright'
 
 test('reopening the update page shows a queued, unsynced edit overlaid on the form', async ({ page }) => {

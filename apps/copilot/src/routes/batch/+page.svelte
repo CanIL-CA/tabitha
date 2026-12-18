@@ -176,7 +176,6 @@
 
 			const blob = new Blob([sfm_text], { type: 'text/plain;charset=utf-8' })
 			
-			// Create link and trigger download
 			const url = window.URL.createObjectURL(blob)
 			const a = document.createElement('a')
 			a.href = url
@@ -188,7 +187,6 @@
 			document.body.appendChild(a)
 			a.click()
 			
-			// Cleanup
 			window.URL.revokeObjectURL(url)
 			a.remove()
 		} catch (error) {
