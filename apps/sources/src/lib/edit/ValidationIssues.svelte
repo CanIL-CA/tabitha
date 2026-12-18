@@ -6,7 +6,7 @@
 	import { get_edit_history } from '#lib/edit/history.svelte.js'
 	import type { Validation } from '#lib/edit/validation.svelte.js'
 	import { build_curated_example_link } from '#lib/encoding/curated_example_link.js'
-	import type { ValidationIssue } from '#lib/encoding/validation.js'
+	import type { ValidationIssue } from '#lib/encoding/validation/issues.js'
 	import type { DescribedIssue } from '#lib/encoding/validation_messages.js'
 	import type { Reference } from '@tabitha/types'
 
