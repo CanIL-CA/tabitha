@@ -16,6 +16,7 @@
 		get_action_range,
 		get_hover_range,
 		get_range_length,
+		is_drop_slot_unmoved,
 		is_entity_in_range,
 		is_hover_target_in_range,
 		is_slot_in_range,
@@ -188,8 +189,7 @@
 	function drop_entities({ dragged_id, slot }: { dragged_id: number, slot: number }) {
 		const range = get_action_range({ entities: source_entities, id: dragged_id })
 
-		// a slot on either side of the dragged range is a no-op
-		if (!range || slot >= range[0] && slot <= range[1] + 1) return
+		if (!range || is_drop_slot_unmoved({ slot, range })) return
 
 		const range_length = get_range_length(range)
 

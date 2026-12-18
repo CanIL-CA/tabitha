@@ -137,8 +137,9 @@ Active Endpoints:`)
 				if (error) {
 					console.error(`${prefix} Unexpected error:`, error.message)
 				}
-				// If an app crashes unexpectedly, kill the rest to avoid orphaned services
-				if (!terminating && exit_code !== 0 && exit_code !== null) {
+				const crashed = exit_code !== 0 && exit_code !== null
+				// Stop the other apps too, so none is left running on its own
+				if (crashed && !terminating) {
 					app_processes.delete(app.id)
 					console.error(`${prefix} crashed with exit code ${exit_code}. Shutting down all apps...`)
 					await terminate_apps()
