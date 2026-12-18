@@ -2,7 +2,7 @@ import type { ContextArgumentName } from '@tabitha/types'
 
 type Descriptions = Record<ContextArgumentName, string>
 
-// How each context argument is derived lives in tools/databases/migrations/ontology/exhaustive_examples/example_context.ts.
+// How each context argument is derived lives in apps/sources/src/lib/exhaustive_examples/example_context.ts.
 // The same name can mean different things on different parts of speech (Verb, Agent, Degree), so descriptions are per part of speech.
 
 const COMPLEX_AND_PAIRING: Descriptions = {

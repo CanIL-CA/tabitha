@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import Database from 'bun:sqlite'
 import { join } from 'path'
-import { BOOK_TOTALS_SQL, count_unmarked_verses_sql, finish_copy_sql, read_book_totals, read_rules_version, replace_book_sql, sources_database_name, unmatched_books, type BookTotals } from './copy_examples'
+import { BOOK_TOTALS_SQL, count_unmarked_verses_sql, finish_copy_sql, read_book_totals, read_rules_version, replace_book_sql, sources_database_name, split_into_chunks, unmatched_books, type BookTotals } from './copy_examples'
 import { CREATE_SOURCES_TABLE, CREATE_SOURCES_VERSION_TABLE } from './schema'
 
 const MIGRATION_SQL = await Bun.file(join(import.meta.dir, '../../../../apps/sources/migrations/sources/0001_add_exhaustive_examples.sql')).text()
@@ -194,5 +194,27 @@ describe('sources_database_name', () => {
 
 	it('stops when the text has no database', () => {
 		expect(() => sources_database_name({ config_text, text: 'GrammarIntroduction' })).toThrow('DB_Sources_GrammarIntroduction')
+	})
+})
+
+describe('split_into_chunks', () => {
+	const INSERT = (value: string) => `INSERT INTO T VALUES('${value}');`
+	const SQL = ['DELETE FROM T;', ...['a', 'b', 'c', 'd'].map(INSERT)].join('\n')
+
+	it('keeps small SQL in one piece', () => {
+		expect(split_into_chunks({ sql: SQL, max_bytes: 10_000 })).toEqual([SQL])
+	})
+
+	it('joins back into the original SQL, however small the pieces', () => {
+		const chunks = split_into_chunks({ sql: SQL, max_bytes: 1 })
+
+		expect(chunks.join('\n')).toBe(SQL)
+	})
+
+	it('only cuts before an INSERT, so the DELETE stays with the first piece and each piece is whole statements', () => {
+		const chunks = split_into_chunks({ sql: SQL, max_bytes: 1 })
+
+		expect(chunks[0]).toContain('DELETE FROM T')
+		for (const chunk of chunks.slice(1)) expect(chunk.startsWith('INSERT INTO ')).toBe(true)
 	})
 })

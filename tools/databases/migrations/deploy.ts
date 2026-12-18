@@ -1,24 +1,12 @@
 import { $ } from 'bun'
 import { basename, join } from 'path'
-import type { PlannedTask, TaskFamily } from './plan'
+import type { PlannedTask } from './plan'
 import { create_logger } from './log'
 import { bound_database_name } from './ontology/live'
 
 const log = create_logger('Deploy')
 
-const APP_BY_FAMILY: Record<TaskFamily, string> = {
-	Sources: 'sources',
-	Targets: 'targets',
-}
-
-/**
- * Families whose apps only read, so D1 read replicas near each visitor can't show anyone a stale
- * view of their own write. By family rather than binding, so a new target language is covered
- * without being listed here. A new database starts with replication disabled, so every deploy has
- * to turn it on.
- * https://developers.cloudflare.com/d1/best-practices/read-replication/
- */
-const READ_REPLICATED_FAMILIES = new Set<TaskFamily>(['Sources', 'Targets'])
+const CONFIG_PATH = join(import.meta.dir, '../../../apps/targets/wrangler.jsonc')
 
 type D1Database = {
 	readonly uuid: string
@@ -36,19 +24,19 @@ type DeployOptions = {
  * that wrangler.jsonc change is merged and deployed, so a run from a branch never touches it.
  */
 export async function deploy_to_d1({ task, dump_file }: DeployOptions): Promise<void> {
-	const database_name = basename(task.output_file, '.tabitha.sqlite') // => Sources_Bible_2025-10-22
+	const database_name = basename(task.output_file, '.tabitha.sqlite') // => Targets_English_2025-10-22
 	const binding = `DB_${task.id}`
 
 	const database = await create_and_load({ database_name, dump_file })
 
-	if (READ_REPLICATED_FAMILIES.has(task.family)) {
-		await enable_read_replication(database)
-	}
+	// The Targets app only reads, so D1 read replicas near each visitor can't show anyone a stale
+	// view of their own write. A new database starts with replication disabled, so every deploy has
+	// to turn it on. https://developers.cloudflare.com/d1/best-practices/read-replication/
+	await enable_read_replication(database)
 
-	const config_path = join(import.meta.dir, '../../../apps', APP_BY_FAMILY[task.family], 'wrangler.jsonc')
-	log.step(`Repointing ${binding} in ${config_path} at ${database_name}...`)
-	const config_text = await Bun.file(config_path).text()
-	await Bun.write(config_path, repoint_d1_binding({ config_text, binding, database }))
+	log.step(`Repointing ${binding} in ${CONFIG_PATH} at ${database_name}...`)
+	const config_text = await Bun.file(CONFIG_PATH).text()
+	await Bun.write(CONFIG_PATH, repoint_d1_binding({ config_text, binding, database }))
 }
 
 async function create_and_load({ database_name, dump_file }: {

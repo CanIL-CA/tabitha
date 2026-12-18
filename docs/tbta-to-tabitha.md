@@ -344,7 +344,7 @@ Who owns hosting the 227-table databases, and where do they live? The critical p
 
 ### Adopting D1's migration process
 
-Decided for the Ontology in [ADR 0025](decisions/0025-ontology-d1-single-source-of-truth.md): the live Ontology D1 is the source of truth, and its schema changes are D1 migrations applied in place, no longer a migration into a newly-named database. The download path is unchanged, since it already serves from R2 independently of how the schema evolves. Sources and Targets still go through dated migrations; whether they follow is open.
+Decided for the Ontology in [ADR 0025](decisions/0025-ontology-d1-single-source-of-truth.md): the live Ontology D1 is the source of truth, and its schema changes are D1 migrations applied in place, no longer a migration into a newly-named database. The download path is unchanged, since it already serves from R2 independently of how the schema evolves. Sources follows at the release ([ADR 0030](decisions/0030-sources-d1-source-of-truth.md)): its live D1 databases become the source of truth, edited on the website. Targets still go through dated migrations; whether they follow is open.
 
 ### Where rule editing lands, and who designs it
 

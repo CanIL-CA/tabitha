@@ -478,7 +478,7 @@ To get newer Ontology data locally and in CI, move the pin: the nightly backup u
 
 #### Sources
 
-New schema changes are D1 migrations in `apps/sources/migrations/sources/`, applied to each source text's database. Locally, `bun run db:load:sources` loads the snapshots and then applies them. The steps are in that folder's [README](apps/sources/migrations/sources/README.md), including what to do after a migration run replaces the databases.
+The live Sources databases are the source of truth, changed in place ([ADR 0030](docs/decisions/0030-sources-d1-source-of-truth.md)). Schema changes are D1 migrations in `apps/sources/migrations/sources/`, applied to each source text's database. Locally, `bun run db:load:sources` loads the last migration run's snapshots and then applies them. The steps are in that folder's [README](apps/sources/migrations/sources/README.md).
 
 #### Targets
 

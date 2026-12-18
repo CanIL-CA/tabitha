@@ -1,6 +1,5 @@
 import AdmZip from 'adm-zip'
 import { $ } from 'bun'
-import { Database } from 'bun:sqlite'
 import { createHash } from 'crypto'
 import { existsSync } from 'fs'
 import { mkdir, rm } from 'fs/promises'
@@ -99,20 +98,4 @@ export function is_newer_release({ candidate, pinned }: { candidate: string, pin
 		if (difference !== 0) return difference > 0
 	}
 	return false
-}
-
-/**
- * Writes bulk-generate's output (a Verses table with verse_text) as a Sources_Complex database: the
- * Sources table and semantic_encoding column that the Ontology examples rebuild reads.
- */
-export function to_sources_complex({ bulk_generated, sources_complex }: { bulk_generated: string, sources_complex: string }): void {
-	const db = new Database(sources_complex, { create: true })
-	try {
-		db.run('ATTACH DATABASE ? AS generated', [bulk_generated])
-		db.run('CREATE TABLE Sources (type, id_primary, id_secondary, id_tertiary, phase_1_encoding, semantic_encoding, notes)')
-		db.run("INSERT INTO Sources SELECT type, id_primary, id_secondary, id_tertiary, '', verse_text, '' FROM generated.Verses")
-		db.run('DETACH DATABASE generated')
-	} finally {
-		db.close()
-	}
 }

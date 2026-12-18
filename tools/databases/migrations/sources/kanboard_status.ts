@@ -73,8 +73,8 @@ export async function load_verse_statuses(): Promise<VerseStatusRecord[]> {
 	return verse_statuses
 }
 
-/** Throws before any long work starts when the Kanboard token isn't set. */
-export function kanboard_config(): KanboardConfig {
+/** Throws before reading Kanboard when the token isn't set. */
+function kanboard_config(): KanboardConfig {
 	const { KANBOARD_URL, KANBOARD_PROJECT_ID, KANBOARD_USERNAME, KANBOARD_TOKEN } = process.env
 
 	if (!KANBOARD_URL || !KANBOARD_PROJECT_ID || !KANBOARD_USERNAME) {

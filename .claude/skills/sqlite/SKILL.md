@@ -47,4 +47,4 @@ Read the real schema before writing a query or migration: the app's `migrations`
   ```sql
   VACUUM INTO 'backup.sqlite';
   ```
-- **Running `sqlite3` from scripts**: call it through Bun's `$` with arguments (as `tools/databases/migrations/ontology/examples.ts` does), not a shell pipe, which `cmd.exe` can't parse (AGENTS.md, "Writing Cross-Platform Scripts & Tools").
+- **Running `sqlite3` from scripts**: call it through Bun's `$` with arguments (as `tools/databases/migrations/sqlite_for_d1.ts` does), not a shell pipe, which `cmd.exe` can't parse (AGENTS.md, "Writing Cross-Platform Scripts & Tools").
