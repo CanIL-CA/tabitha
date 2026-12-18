@@ -44,6 +44,20 @@ In every request and response, `id_secondary` and `id_tertiary` (chapter and ver
   - **Returns:** one result per reference, in the order they were sent — `[{ reference, has_encoding }]`.
   - This is a separate endpoint from `/lookup/status`, not an extra field on it, because the two are populated by independent migrations that never consult each other: `semantic_encoding` comes from the TBTA export, `status` from the encoding team's Kanboard board, which tracks their own workflow phases. A verse's status is not a stand-in for whether its encoding exists.
 
+### 6. Scheduled Examples Update
+
+The [`scheduler`](../scheduler/README.md) Worker's cron calls `POST /scheduled/examples` every 15 minutes through a service binding ([ADR 0018](../../docs/decisions/0018-scheduled-work-via-scheduler-worker.md)). The endpoint only accepts the shared `SCHEDULER_TOKEN`. Production gets the token at the release (#360), after `examples:copy` has marked every verse; until then the endpoint refuses every call. Previews must never have it: their `ONTOLOGY` binding reaches the production Ontology, which would then take counts from a Preview's databases.
+
+- **What a run does** (`src/lib/exhaustive_examples/run_update.ts`): it rebuilds the `Exhaustive_Examples` of up to 750 verses whose `examples_rules_version` is NULL (edited since) or differs from the Ontology's `ComplexConceptInsertionRulesVersion` (new rules). It generates each verse's complex version through the generator's `/generate/batch`, 50 verses a call. If the generator applies other rules than the Ontology names, the run fails before writing anything.
+- **A verse at a time:** its examples and its new `examples_rules_version` are written in one D1 batch, and the mark only applies while the verse still has the encoding the examples were built from. A verse edited during the run stays out of date for the next run.
+- **A verse the generator can't run** gets examples from its own encoding, without the explicated complex concepts, and is marked current. Each is logged with `console.error`, so Workers Issues alerts. A failure of the generator itself fails the run instead.
+- **Versions:** the run that rebuilds a text's last out-of-date verse raises that text's patch version, so a full rebuild is one new download. Once no text has any left, it sends each concept's count across all three texts to the Ontology's `POST /scheduled/occurrences`, which replaces `Concepts.occurrences`.
+- **Testing locally:** set the same `SCHEDULER_TOKEN` in `apps/sources/.env.local` and `apps/ontology/.env.local`, run the generator, ontology and sources (`bun run dev`), then:
+
+  ```bash
+  curl -X POST -H "Authorization: Bearer $SCHEDULER_TOKEN" -H "Content-Type: application/json" http://localhost:1947/scheduled/examples
+  ```
+
 ---
 
 ## 💻 Local Development

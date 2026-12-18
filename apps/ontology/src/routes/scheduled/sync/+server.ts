@@ -1,7 +1,8 @@
 import { SCHEDULER_TOKEN } from '$app/env/private'
 import { error } from '@sveltejs/kit'
 import { env } from 'cloudflare:workers'
-import { is_scheduler_authorized, run_scheduled_sync } from '#lib/server/scheduled_sync.js'
+import { is_scheduler_authorized } from '@tabitha/auth'
+import { run_scheduled_sync } from '#lib/server/scheduled_sync.js'
 import type { RequestHandler } from './$types'
 
 /**

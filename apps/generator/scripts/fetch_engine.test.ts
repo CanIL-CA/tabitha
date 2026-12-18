@@ -90,6 +90,17 @@ describe('fetch_engine', () => {
 		await expect(fetch_engine({ source })).rejects.toThrow('The engine archive has no BrowserTest.js')
 	})
 
+	// Sources compares this version with the live Ontology's before it records examples, so the build can't go without it.
+	it('refuses an Ontology without a complex concept insertion rules version', async () => {
+		const source = source_serving({ files: {
+			'/engine.tar.gz': await archive_of({ names: ['BrowserTest.js', 'BrowserTest.wasm'] }),
+			'/data/Ontology.sqlite': ontology_db({ version: ONTOLOGY_VERSION }),
+			[`/data/${LANGUAGE_FILE}`]: language_db({ mapped_to: ONTOLOGY_VERSION }),
+		} })
+
+		await expect(fetch_engine({ source })).rejects.toThrow('Ontology.sqlite has no ComplexConceptInsertionRulesVersion')
+	})
+
 	it('says which download is missing', async () => {
 		const source = source_serving({ files: {
 			'/engine.tar.gz': await archive_of({ names: ['BrowserTest.js', 'BrowserTest.wasm'] }),

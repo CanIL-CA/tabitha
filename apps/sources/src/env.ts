@@ -1,5 +1,9 @@
 import { defineEnvVars } from '@sveltejs/kit/env'
 
+// Read when the app starts. Unset is allowed and reads as '', so a missing secret fails the one
+// feature that needs it rather than the whole app.
+const optional = (value: string | undefined) => value ?? ''
+
 export const variables = defineEnvVars({
 	PUBLIC_CORS_ALLOW_LOCALHOST: { public: true, static: true },
 	PUBLIC_EDITOR_API_HOST: { public: true, static: true },
@@ -12,4 +16,5 @@ export const variables = defineEnvVars({
 	GOOGLE_OAUTH_CLIENT_SECRET: { static: true },
 	OAUTH_REDIRECT_PROXY_URL: { static: true },
 	AUTH_COOKIE_DOMAIN: { static: true },
+	SCHEDULER_TOKEN: { schema: optional },
 })

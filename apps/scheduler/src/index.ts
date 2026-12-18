@@ -2,6 +2,7 @@ import type { Fetcher, ScheduledController } from '@cloudflare/workers-types'
 
 export type SchedulerEnv = {
 	readonly ONTOLOGY: Fetcher
+	readonly SOURCES: Fetcher
 	readonly SCHEDULER_TOKEN: string
 }
 
@@ -25,6 +26,12 @@ export const JOBS_BY_CRON: Record<string, Job> = {
 		token: env.SCHEDULER_TOKEN,
 	}),
 	'*/15 * * * *': () => check_health(),
+	// Each run rebuilds a capped number of verses, so a full rebuild after new rules spans many runs.
+	'5,20,35,50 * * * *': env => call_app_endpoint({
+		app: env.SOURCES,
+		url: 'https://sources.tabitha.bible/scheduled/examples',
+		token: env.SCHEDULER_TOKEN,
+	}),
 }
 
 /** Every production app with a custom domain. The probe fetches the public URL, so DNS and routing are covered too. */

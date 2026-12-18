@@ -5,6 +5,7 @@ A cron-only Cloudflare Worker. It has no UI, no public URL, and no app logic of 
 | Cron | Job |
 | --- | --- |
 | `0 */12 * * *` (00:00 and 12:00 UTC) | `ontology`'s `POST /scheduled/sync`: concept embeddings for semantic search |
+| `5,20,35,50 * * * *` (every 15 minutes, between health checks) | `sources`' `POST /scheduled/examples`: rebuilds the exhaustive examples of up to 750 out-of-date verses, then recounts the Ontology's occurrences once none are left ([apps/sources/README.md](../sources/README.md), section 6) |
 | `*/15 * * * *` | Health check: fetches each production app's public URL and fails the run on a non-2xx answer or a 10-second timeout. Workers Issues alerts on the failure. `HEALTH_CHECK_URLS` in `src/index.ts` must match the apps' `wrangler.jsonc` custom domains, which a test enforces |
 
 ## Adding a job
@@ -20,6 +21,12 @@ A cron-only Cloudflare Worker. It has no UI, no public URL, and no app logic of 
 
    ```bash
    TOKEN=$(openssl rand -hex 32) && echo "$TOKEN" | bunx wrangler secret put SCHEDULER_TOKEN --name ontology && echo "$TOKEN" | bunx wrangler secret put SCHEDULER_TOKEN --name scheduler && echo "$TOKEN"
+   ```
+
+3. `sources` takes the same token, from your password manager, but only at the release (#360), after `examples:copy` has marked every verse. Until then its `/scheduled/examples` refuses the cron's calls, so nothing rebuilds examples early; each refused run shows as a failed cron. Never set it on Sources Previews (`wrangler preview base-config`): their `ONTOLOGY` binding reaches the production Ontology.
+
+   ```bash
+   bunx wrangler secret put SCHEDULER_TOKEN --name sources
    ```
 
 ## Running a job by hand

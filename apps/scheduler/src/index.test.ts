@@ -2,26 +2,29 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { strip_jsonc_comments } from '@tabitha/domain/patterns'
-import scheduler, { HEALTH_CHECK_URLS, type SchedulerEnv } from './index'
+import scheduler, { HEALTH_CHECK_URLS, JOBS_BY_CRON, type SchedulerEnv } from './index'
 import type { Fetcher, ScheduledController } from '@cloudflare/workers-types'
 
 function create_env(response: Response): SchedulerEnv & { ONTOLOGY: { fetch: ReturnType<typeof vi.fn> } } {
 	return {
 		ONTOLOGY: { fetch: vi.fn(async () => response) } as unknown as Fetcher & { fetch: ReturnType<typeof vi.fn> },
+		SOURCES: NO_APP,
 		SCHEDULER_TOKEN: 's3cret',
 	}
 }
 
+// For a binding the cron under test shouldn't call
+const NO_APP = { fetch: async () => new Response('Not found', { status: 404 }) } as unknown as Fetcher
+
 /**
- * Stands in for the deployed ontology app. It copies SvelteKit 3's CSRF guard (`is_csrf_forbidden`,
- * not exported by the package): a POST with no content-type, or a form one, from another origin is
- * refused before the route runs. It also copies Better Auth's dynamic base URL, which every request
- * passes through: a bound request arrives with only the headers its caller set, and without an
- * allowed Host the session lookup throws.
+ * Stands in for a deployed SvelteKit app (ontology, sources). It copies SvelteKit 3's CSRF guard
+ * (`is_csrf_forbidden`, not exported by the package): a POST with no content-type, or a form one, from
+ * another origin is refused before the route runs. It also copies Better Auth's dynamic base URL, which
+ * every request passes through: a bound request arrives with only the headers its caller set, and
+ * without an allowed Host the session lookup throws.
  */
-function create_ontology_app(): { app: Fetcher, synced_runs: string[] } {
+function create_app({ self_origin, endpoint }: { self_origin: string, endpoint: string }): { app: Fetcher, synced_runs: string[] } {
 	const synced_runs: string[] = []
-	const self_origin = 'https://ontology.tabitha.bible'
 	const form_content_types = ['application/x-www-form-urlencoded', 'multipart/form-data', 'text/plain']
 
 	const fetch = async (...fetch_args: ConstructorParameters<typeof Request>) => {
@@ -36,7 +39,7 @@ function create_ontology_app(): { app: Fetcher, synced_runs: string[] } {
 			return new Response('Dynamic baseURL could not be resolved for this direct auth.api call', { status: 500 })
 		}
 
-		if (new URL(request.url).pathname !== '/scheduled/sync') return new Response('Not found', { status: 404 })
+		if (new URL(request.url).pathname !== endpoint) return new Response('Not found', { status: 404 })
 		if (request.headers.get('authorization') !== 'Bearer s3cret') return new Response('Unauthorized', { status: 401 })
 
 		synced_runs.push(request.method)
@@ -57,11 +60,25 @@ describe('scheduler', () => {
 	})
 
 	it("runs ontology's scheduled sync every 12 hours, past SvelteKit's CSRF guard and Better Auth's host check", async () => {
-		const { app, synced_runs } = create_ontology_app()
+		const { app, synced_runs } = create_app({ self_origin: 'https://ontology.tabitha.bible', endpoint: '/scheduled/sync' })
 
-		await run_cron({ cron: '0 */12 * * *', env: { ONTOLOGY: app, SCHEDULER_TOKEN: 's3cret' } })
+		await run_cron({ cron: '0 */12 * * *', env: { ONTOLOGY: app, SOURCES: NO_APP, SCHEDULER_TOKEN: 's3cret' } })
 
 		expect(synced_runs).toEqual(['POST'])
+	})
+
+	it("runs sources' exhaustive examples update every 15 minutes, between health checks", async () => {
+		const { app, synced_runs } = create_app({ self_origin: 'https://sources.tabitha.bible', endpoint: '/scheduled/examples' })
+
+		await run_cron({ cron: '5,20,35,50 * * * *', env: { ONTOLOGY: NO_APP, SOURCES: app, SCHEDULER_TOKEN: 's3cret' } })
+
+		expect(synced_runs).toEqual(['POST'])
+	})
+
+	it('has a job for every cron wrangler.jsonc schedules', () => {
+		const config = JSON.parse(strip_jsonc_comments(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'))) as { triggers: { crons: string[] } }
+
+		expect(config.triggers.crons.toSorted()).toEqual(Object.keys(JOBS_BY_CRON).toSorted())
 	})
 
 	it('fails the cron run when the app answers with an error', async () => {
