@@ -147,7 +147,7 @@ const GRAMMAR_INTRODUCTION_PRIMARY_IDS: SourcePrimaryIds = {
 	7: 'Noun Phrases',
 	8: 'Clauses',
 	9: 'Discourse',
-	10: 'Theta Grid',
+	10: 'Theta Grids',
 }
 
 /**
