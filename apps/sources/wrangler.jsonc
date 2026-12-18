@@ -55,9 +55,10 @@
 	],
 	"d1_databases": [
 		// One D1 database per source text (docs/decisions/0028-per-text-sources-databases.md). Binding
-		// names must match SOURCE_TEXTS in @tabitha/domain/source. Each migration run mints a fresh dated
-		// "Sources_<text>_<date>" database and repoints its binding here. They share
-		// one set of migrations, applied to each (migrations/sources/README.md).
+		// names must match SOURCE_TEXTS in @tabitha/domain/source. They're the source of truth, changed in
+		// place (docs/decisions/0030-sources-d1-source-of-truth.md); the dates in their names are from the
+		// last migration runs that built them. They share one set of migrations, applied to each
+		// (migrations/sources/README.md).
 		{
 			"binding": "DB_Sources_Bible",
 			"database_name": "Sources_Bible_2026-12-10",

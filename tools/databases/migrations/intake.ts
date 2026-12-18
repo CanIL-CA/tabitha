@@ -2,8 +2,9 @@ import AdmZip from 'adm-zip'
 import { Glob } from 'bun'
 import { cp, mkdir, mkdtemp, readdir, rm } from 'fs/promises'
 import { tmpdir } from 'os'
-import { extname, join } from 'path'
+import { basename, extname, join } from 'path'
 import { parse_dated_name } from '@tabitha/domain/patterns'
+import { SOURCE_TEXTS } from '@tabitha/domain/source'
 import { create_logger } from './log'
 
 const log = create_logger('Intake')
@@ -42,6 +43,21 @@ export async function intake(source: string): Promise<IntakeResult> {
 		await cleanup()
 		throw error
 	}
+}
+
+// Migration runs no longer build any source text (docs/decisions/0030-sources-d1-source-of-truth.md).
+const SOURCE_TEXT_EXPORTS = SOURCE_TEXTS.map(text => text.toLowerCase())
+
+/** The files in an intake's working directory that are source text exports, as `.sqlite` or TBTA's `.new`. */
+export async function delivered_source_texts({ working_dir }: { working_dir: string }): Promise<string[]> {
+	return find_source_text_exports({ file_names: await readdir(working_dir) })
+}
+
+export function find_source_text_exports({ file_names }: { file_names: string[] }): string[] {
+	return file_names.filter(file_name => {
+		const extension = extname(file_name).toLowerCase()
+		return (extension === '.sqlite' || extension === '.new') && SOURCE_TEXT_EXPORTS.includes(basename(file_name, extname(file_name)).toLowerCase())
+	})
 }
 
 /** `English_2026-11-19.tbta.sqlite` (or `_2026-11-19-2`) -> `English.sqlite`; any other filename is returned unchanged. */

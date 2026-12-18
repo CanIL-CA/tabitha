@@ -1,47 +1,53 @@
-import { $ } from 'bun'
 import Database from 'bun:sqlite'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { strip_jsonc_comments } from '@tabitha/domain/patterns'
 import { migrate_source_status } from './migrate_source_status'
 import { load_verse_statuses, type VerseStatusRecord } from './kanboard_status'
+import { CREATE_CHAPTER_STATUS_TABLE, CREATE_SOURCES_TABLE } from './schema'
 import { bun_sqlite_runner, collecting_sql_runner, render_sql_file } from './sql_runner'
-import { execute_file, to_d1_importable } from '../ontology/live'
-import { BUCKET, PUBLIC_BASE_URL } from '../r2_sync'
+import { execute_file, query_remote } from '../ontology/live'
 import { create_logger } from '../log'
-import { run_sqlite3_for_d1 } from '../sqlite_for_d1'
 
 const log = create_logger('Status update')
 
 const TOOLS_DIR = join(import.meta.dir, '../..')
 const SOURCES_CONFIG = join(TOOLS_DIR, '../../apps/sources/wrangler.jsonc')
-const MANIFEST = join(TOOLS_DIR, 'manifest.json')
+
+type VerseStatusRow = {
+	type: string
+	id_primary: string
+	id_secondary: number
+	id_tertiary: number
+	status: string
+}
+
+type ChapterStatusRow = {
+	type: string
+	id_primary: string
+	id_secondary: number
+	status: string
+}
+
+export type CurrentStatuses = {
+	verses: VerseStatusRow[]
+	chapters: ChapterStatusRow[]
+}
 
 /**
- * Brings a live Sources_Bible D1 database up to date with Kanboard, along with its raw database
- * and snapshot in R2, which TBTA reads and which have to match D1. With no argument it updates
- * the database production binds.
+ * Brings a live Sources_Bible D1 database up to date with Kanboard. The live database is the source
+ * of truth (docs/decisions/0030-sources-d1-source-of-truth.md), so only it is read and written. With
+ * no argument it updates the database production binds.
  *
  * usage: bun run migrate:status [d1_database_name]
  */
 async function update_status(d1_database_name: string): Promise<void> {
 	const verse_statuses = await load_verse_statuses()
 
-	const raw_name = `${d1_database_name}.tabitha.sqlite`
-	const raw_path = join(TOOLS_DIR, 'raw', raw_name)
-	const snapshot_name = `${raw_name}.sql`
-	const snapshot_path = join(TOOLS_DIR, 'snapshots', snapshot_name)
-	const in_r2 = (JSON.parse(readFileSync(MANIFEST, 'utf8')) as { raw: string[] }).raw.includes(raw_name)
+	log.step(`Reading the current statuses in ${d1_database_name}...`)
+	const current = await read_current_statuses(d1_database_name)
 
-	// R2's copy is the one that matches D1, so start from it rather than from a local copy that an
-	// earlier, interrupted update may already have changed.
-	if (in_r2) {
-		await download_raw({ raw_name, raw_path })
-	} else if (!existsSync(raw_path)) {
-		throw new Error(`${raw_name} is neither in manifest.json nor in raw/. Is "${d1_database_name}" a Sources_Bible database?`)
-	}
-
-	const { changed_verses, changed_chapters } = await apply_to_local_copy({ raw_path, verse_statuses })
+	const { changed_verses, changed_chapters } = await count_status_changes({ current, verse_statuses })
 	if (changed_verses === 0 && changed_chapters === 0) {
 		log.success(`${d1_database_name} already matches Kanboard; nothing to update.`)
 		return
@@ -56,39 +62,36 @@ async function update_status(d1_database_name: string): Promise<void> {
 	await execute_file({ database_name: d1_database_name, file: sql_file })
 	rmSync(sql_file)
 
-	log.step(`Writing ${snapshot_name}...`)
-	const snapshot = to_d1_importable(await run_sqlite3_for_d1([raw_path, '.dump']))
-	await Bun.write(snapshot_path, snapshot)
-
-	if (in_r2) {
-		for (const [key, file] of [[`raw/${raw_name}`, raw_path], [`snapshots/${snapshot_name}`, snapshot_path]]) {
-			log.step(`Replacing ${key} in R2...`)
-			await $`wrangler r2 object put ${BUCKET}/${key} --file ${file} --remote`.quiet()
-		}
-	} else {
-		log.warn(`${raw_name} isn't in R2 yet, so only D1 and the local copies were updated. "bun run r2:push" uploads them.`)
-	}
-
 	log.summary()
 }
 
-async function download_raw({ raw_name, raw_path }: { raw_name: string, raw_path: string }): Promise<void> {
-	log.step(`Downloading raw/${raw_name} from R2...`)
-	const response = await fetch(`${PUBLIC_BASE_URL}/raw/${raw_name}`)
-	if (!response.ok) throw new Error(`Failed to download raw/${raw_name}: HTTP ${response.status}`)
-
-	// A leftover write-ahead log from an earlier open would be replayed into the fresh copy
-	for (const sidecar of ['-wal', '-shm']) rmSync(`${raw_path}${sidecar}`, { force: true })
-	await Bun.write(raw_path, await response.arrayBuffer())
+async function read_current_statuses(database_name: string): Promise<CurrentStatuses> {
+	const [verses, chapters] = await Promise.all([
+		query_remote<VerseStatusRow>({ database_name, query: 'SELECT type, id_primary, id_secondary, id_tertiary, status FROM Sources' }),
+		query_remote<ChapterStatusRow>({ database_name, query: 'SELECT type, id_primary, id_secondary, status FROM ChapterStatus' }),
+	])
+	return { verses, chapters }
 }
 
-/** Applies the statuses to the raw database and counts what that changed. */
-async function apply_to_local_copy({ raw_path, verse_statuses }: {
-	raw_path: string
+/**
+ * How many verse and chapter statuses Kanboard would change. Applies the statuses to an in-memory
+ * copy of the current ones, the same statements that then go to D1, and compares.
+ */
+export async function count_status_changes({ current, verse_statuses }: {
+	current: CurrentStatuses
 	verse_statuses: VerseStatusRecord[]
 }): Promise<{ changed_verses: number, changed_chapters: number }> {
-	const db = new Database(raw_path)
+	const db = new Database(':memory:')
 	try {
+		db.run(CREATE_SOURCES_TABLE)
+		db.run(CREATE_CHAPTER_STATUS_TABLE)
+		const insert_verse = db.prepare("INSERT INTO Sources VALUES (?, ?, ?, ?, '', '', ?, '')")
+		const insert_chapter = db.prepare('INSERT INTO ChapterStatus VALUES (?, ?, ?, ?)')
+		db.transaction(() => {
+			for (const { type, id_primary, id_secondary, id_tertiary, status } of current.verses) insert_verse.run(type, id_primary, id_secondary, id_tertiary, status)
+			for (const { type, id_primary, id_secondary, status } of current.chapters) insert_chapter.run(type, id_primary, id_secondary, status)
+		})()
+
 		db.run('CREATE TEMP TABLE previous_verses AS SELECT rowid AS source_rowid, status FROM Sources')
 		db.run('CREATE TEMP TABLE previous_chapters AS SELECT * FROM ChapterStatus')
 
@@ -108,7 +111,6 @@ async function apply_to_local_copy({ raw_path, verse_statuses }: {
 				AS changed_chapters
 		`).get()!
 
-		db.run('PRAGMA wal_checkpoint(TRUNCATE)')
 		return { changed_verses, changed_chapters }
 	} finally {
 		db.close(true)

@@ -2,7 +2,6 @@ import Database from 'bun:sqlite'
 import { join } from 'path'
 import { strip_jsonc_comments } from '@tabitha/domain/patterns'
 import { SOURCE_TEXTS, type SourceText } from '@tabitha/domain/source'
-import { split_into_chunks } from '../ontology/examples'
 import { execute_file, export_to_sqlite, parse_target, query_remote, read_ontology_database_name, type OntologyTarget } from '../ontology/live'
 import { BUMP_PATCH_SQL } from '../ontology/rules'
 import { create_logger } from '../log'
@@ -162,6 +161,32 @@ export function replace_book_sql({ db_ontology, text, book }: {
 	`).all(text, book)
 
 	return [`DELETE FROM Exhaustive_Examples WHERE ref_id_primary = ${book};`, ...inserts.map(({ statement }) => statement)].join('\n')
+}
+
+/**
+ * Cuts SQL into pieces of about `max_bytes`, only ever between INSERT statements so every piece is
+ * valid SQL on its own. D1 runs one batch at a time per database, so short batches let the app's
+ * queries in between.
+ */
+export function split_into_chunks({ sql, max_bytes }: {
+	sql: string
+	max_bytes: number
+}): string[] {
+	const chunks: string[] = []
+	let current: string[] = []
+	let current_bytes = 0
+
+	for (const line of sql.split('\n')) {
+		if (current_bytes >= max_bytes && line.startsWith('INSERT INTO ')) {
+			chunks.push(current.join('\n'))
+			current = []
+			current_bytes = 0
+		}
+		current.push(line)
+		current_bytes += line.length + 1
+	}
+	chunks.push(current.join('\n'))
+	return chunks
 }
 
 if (import.meta.main) {

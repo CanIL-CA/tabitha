@@ -4,7 +4,25 @@ import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { Glob } from 'bun'
-import { intake, plain_name } from './intake'
+import { find_source_text_exports, intake, plain_name } from './intake'
+
+describe('find_source_text_exports', () => {
+	it('finds each source text, as a TBTA .sqlite or .new, whatever its case', () => {
+		const file_names = ['Bible.sqlite', 'GrammarIntroduction.new', 'communitydevelopmenttexts.SQLITE', 'English.sqlite']
+
+		expect(find_source_text_exports({ file_names }).sort()).toEqual(['Bible.sqlite', 'GrammarIntroduction.new', 'communitydevelopmenttexts.SQLITE'])
+	})
+
+	it('lets through what runs still read or skip: target languages, Ontology, Sources_Complex and Sample', () => {
+		const file_names = ['English.sqlite', 'Indonesian.new', 'Ontology.sqlite', 'Sources_Complex.sqlite', 'Sample.sqlite', 'lexical_forms_nouns.win.txt']
+
+		expect(find_source_text_exports({ file_names })).toEqual([])
+	})
+
+	it('matches the whole name, not a prefix', () => {
+		expect(find_source_text_exports({ file_names: ['BibleNotes.sqlite', 'Bible.sqlite.bak'] })).toEqual([])
+	})
+})
 
 describe('plain_name', () => {
 	it('drops the date and .tbta from a dated TBTA export', () => {
