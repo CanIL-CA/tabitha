@@ -3,6 +3,26 @@ import { BRIEF_HEADINGS_ENGLISH, lwc_info } from './lookups'
 import type { CopilotBriefHeadingsResult, CopilotBriefResult, CopilotBriefSection, CopilotDiscernResult, CopilotNote, CopilotResult, VerseReference } from '@tabitha/types'
 import type { CopilotMode } from '#lib/types.js'
 
+// Which brief sections one downloaded file holds, and whether it repeats the verse text.
+export type BriefFile = {
+	key: string
+	sections: CopilotBriefSection[]
+	verse_text: boolean
+}
+
+const SINGLE_BRIEF_FILE: BriefFile = {
+	key: 'all',
+	sections: ['semantic_notes', 'tnn_notes', 'cultural_background', 'image_keywords', 'consultant_decisions'],
+	verse_text: true,
+}
+
+// One file per Paratext window, so each window opens on its own kind of advice.
+export const BRIEF_SECTION_FILES: BriefFile[] = [
+	{ key: 'tabitha', sections: ['semantic_notes', 'image_keywords', 'consultant_decisions'], verse_text: true },
+	{ key: 'tnn', sections: ['tnn_notes'], verse_text: false },
+	{ key: 'culture', sections: ['cultural_background'], verse_text: false },
+]
+
 type UsfmDocumentOptions = {
 	book: string
 	book_code: string
@@ -10,26 +30,39 @@ type UsfmDocumentOptions = {
 	results: CopilotResult[]
 	lwc: string
 	headings?: CopilotBriefHeadingsResult
+	file?: BriefFile
 }
 
-export function convert_to_usfm_document({ book, book_code, mode, results, lwc, headings }: UsfmDocumentOptions): string {
+export function convert_to_usfm_document({ book, book_code, mode, results, lwc, headings, file }: UsfmDocumentOptions): string {
 	const verse_lines = results.flatMap((result, i) => {
 		const is_new_chapter = result.verse.chapter !== results[i - 1]?.verse.chapter
 		const separator = is_new_chapter ? `\\c ${result.verse.chapter}` : '\\b'
-		return [separator, convert_to_usfm({ result, lwc, headings })]
+		return [separator, convert_to_usfm({ result, lwc, headings, file })]
 	})
 	const range = format_range({ book, verses: results.map(result => result.verse) })
+	const file_title = file ? (headings ?? BRIEF_HEADINGS_ENGLISH)[file.sections[0]] : undefined
 	return [
-		`\\id ${book_code} TaBiThA ${mode} notes - ${lwc} - ${range}`,
+		`\\id ${book_code} TaBiThA ${mode} notes${file_title ? ` - ${file_title}` : ''} - ${lwc} - ${range}`,
 		'\\ide UTF-8',
 		`\\h ${book}`,
 		`\\toc1 TaBiThA Notes on ${book}`,
 		`\\toc2 ${book}`,
 		`\\toc3 ${book_code.toLowerCase().replace(/[a-z]/, letter => letter.toUpperCase())}`,
-		'\\mt2 TaBiThA Translation Notes',
+		`\\mt2 ${file_title ?? 'TaBiThA Translation Notes'}`,
 		`\\mt1 ${book}`,
 		...verse_lines,
 	].join('\n')
+}
+
+type UsfmSectionFilesOptions = Omit<UsfmDocumentOptions, 'file'> & {
+	lwc_code: string
+}
+
+export function convert_to_usfm_section_files({ lwc_code, ...document_options }: UsfmSectionFilesOptions): { filename: string, usfm: string }[] {
+	return BRIEF_SECTION_FILES.map((file, i) => ({
+		filename: `TB_${document_options.book_code}_section${i + 1}_${file.key}_${lwc_code}.usfm`,
+		usfm: convert_to_usfm_document({ ...document_options, file }),
+	}))
 }
 
 function format_range({ book, verses }: { book: string, verses: VerseReference[] }): string {
@@ -41,35 +74,57 @@ function format_range({ book, verses }: { book: string, verses: VerseReference[]
 	return `${book} ${first.chapter}:${first.verse}`
 }
 
-export function convert_to_usfm({ result, lwc, headings }: { result: CopilotResult, lwc: string, headings?: CopilotBriefHeadingsResult }): string {
+type UsfmVerseOptions = {
+	result: CopilotResult
+	lwc: string
+	headings?: CopilotBriefHeadingsResult
+	file?: BriefFile
+}
+
+export function convert_to_usfm({ result, lwc, headings, file }: UsfmVerseOptions): string {
 	if (result.type === 'error') {
 		return `\\p \\v ${result.verse.verse} Unexpected issue getting notes for this verse: ${result.error}`
 	} else if (result.type === 'discern') {
 		return convert_to_usfm_for_discern({ result, lwc, headings: headings ?? BRIEF_HEADINGS_ENGLISH })
 	} else {
-		return convert_to_usfm_for_brief({ result, lwc, headings: headings ?? BRIEF_HEADINGS_ENGLISH })
+		return convert_to_usfm_for_brief({ result, lwc, headings: headings ?? BRIEF_HEADINGS_ENGLISH, file: file ?? SINGLE_BRIEF_FILE })
 	}
 }
 
-function convert_to_usfm_for_brief({ result, lwc, headings }: { result: CopilotBriefResult, lwc: string, headings: CopilotBriefHeadingsResult }): string {
-	function create_section<T extends CopilotBriefSection>({ section, transformer }: { section: T, transformer: (item: CopilotBriefResult[T][number]) => string }): string[] {
-		const items = result[section]
-		if (!items.length) return []
-		return [`\\s3 ${headings[section]}`, ...items.map(item => `\\li1 ${transformer(item)}`)]
+type BriefSectionItem<S extends CopilotBriefSection> = CopilotBriefResult[S][number]
+
+const BRIEF_SECTION_FORMATTERS: { [S in CopilotBriefSection]: (item: BriefSectionItem<S>) => string } = {
+	semantic_notes: format_semantic_note,
+	tnn_notes: format_tnn_note,
+	cultural_background: ({ term, summary }) => `\\bd ${term}\\bd* — ${summary}`,
+	image_keywords: keyword => keyword,
+	consultant_decisions: ({ status, text }) => `\\bd ${status}\\bd* — ${split_decision_lines(text).join(' ')}`,
+}
+
+function format_brief_section<S extends CopilotBriefSection>({ result, section }: { result: CopilotBriefResult, section: S }): string[] {
+	const items: BriefSectionItem<S>[] = result[section]
+	return items.map(item => `\\li1 ${BRIEF_SECTION_FORMATTERS[section](item)}`)
+}
+
+function convert_to_usfm_for_brief({ result, lwc, headings, file }: { result: CopilotBriefResult, lwc: string, headings: CopilotBriefHeadingsResult, file: BriefFile }): string {
+	// A file holding one section is titled by that section, so its verses need no heading of their own.
+	const show_headings = file.sections.length > 1
+	const note_lines = file.sections.flatMap(section => {
+		const lines = format_brief_section({ result, section })
+		if (!lines.length) return []
+		return show_headings ? [`\\s3 ${headings[section]}`, ...lines] : lines
+	})
+
+	if (!file.verse_text) {
+		const empty_marker = note_lines.length ? '' : ' —'
+		return [`\\p \\v ${result.verse.verse}${empty_marker}`, ...note_lines].join('\n')
 	}
 
 	const { title, body } = split_title({ text: result.lwc_text, lwc })
 	return [
 		...title ? [`\\s1 ${title}`] : [],
 		`\\p \\v ${result.verse.verse} ${mark_implicit_text(body)}`,
-		...create_section({ section: 'semantic_notes', transformer: format_semantic_note }),
-		...create_section({ section: 'tnn_notes', transformer: format_tnn_note }),
-		...create_section({ section: 'cultural_background', transformer: ({ term, summary }) => `\\bd ${term}\\bd* — ${summary}` }),
-		...create_section({ section: 'image_keywords', transformer: keyword => keyword }),
-		...create_section({
-			section: 'consultant_decisions',
-			transformer: ({ status, text }) => `\\bd ${status}\\bd* — ${split_decision_lines(text).join(' ')}`,
-		}),
+		...note_lines,
 	].join('\n')
 }
 

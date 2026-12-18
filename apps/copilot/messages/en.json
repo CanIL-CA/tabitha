@@ -43,6 +43,7 @@
 	"range_single_chapter": "Single chapter",
 	"range_multiple_chapters": "Multiple chapters",
 	"download_usfm": "Download notes (USFM)",
+	"split_brief_files": "One file per section (zip)",
 	"generating_notes_failed": "Generating notes failed: {error}",
 	"download_failed": "Download failed: {error}",
 	"loading_brief_progress": "Loading brief: {completed} / {total} verses completed...",

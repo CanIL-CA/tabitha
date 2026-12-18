@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { convert_to_usfm, convert_to_usfm_document } from './usfm'
+import { convert_to_usfm, convert_to_usfm_document, convert_to_usfm_section_files } from './usfm'
 import { BRIEF_HEADINGS_ENGLISH } from './lookups'
 import type { CopilotBriefResult, CopilotDiscernResult, CopilotErrorResult, CopilotResult, VerseReference } from '@tabitha/types'
 
@@ -206,5 +206,80 @@ describe('convert_to_usfm_document', () => {
 			'\\c 2',
 			'\\p \\v 1 Unexpected issue getting notes for this verse: An error occurred',
 		])
+	})
+})
+
+describe('convert_to_usfm_section_files', () => {
+	const document_options = { book: 'Titus', book_code: 'TIT', mode: 'brief', lwc: 'English', lwc_code: 'ENG' } as const
+	const titus = (verse: number): VerseReference => ({ book: 'Titus', chapter: 2, verse })
+	const full_result = brief_result({
+		verse: titus(7),
+		lwc_text: 'Title: Be an example. Show them how to do good works.',
+		semantic_notes: [{ meaning: 'Meaning one.', check: 'Check one.', quoted_text: '', trigger: { name: 'Imperative', node_id: '1', flags: [], weight: 1 } }],
+		tnn_notes: ['a model: A pattern to copy.'],
+		cultural_background: [{ term: 'elders', summary: 'Respected leaders.' }],
+		image_keywords: ['teacher'],
+		consultant_decisions: [{ status: 'CONFLICT', text: 'decision one' }],
+	})
+
+	function verse_lines(usfm: string): string[] {
+		return usfm.split('\n').slice(9)
+	}
+
+	test('names one file per section, numbered, with the book and LWC codes', () => {
+		const files = convert_to_usfm_section_files({ ...document_options, results: [full_result] })
+
+		expect(files.map(file => file.filename)).toEqual([
+			'TB_TIT_section1_tabitha_ENG.usfm',
+			'TB_TIT_section2_tnn_ENG.usfm',
+			'TB_TIT_section3_culture_ENG.usfm',
+		])
+	})
+
+	test('titles each file by its section', () => {
+		const files = convert_to_usfm_section_files({ ...document_options, results: [full_result] })
+
+		const titles = files.map(({ usfm }) => usfm.split('\n').find(line => line.startsWith('\\mt2')))
+		expect(titles).toEqual([
+			`\\mt2 ${BRIEF_HEADINGS_ENGLISH.semantic_notes}`,
+			`\\mt2 ${BRIEF_HEADINGS_ENGLISH.tnn_notes}`,
+			`\\mt2 ${BRIEF_HEADINGS_ENGLISH.cultural_background}`,
+		])
+	})
+
+	test('the TaBiThA file keeps the verse text and its own sections under headings', () => {
+		const [tabitha_file] = convert_to_usfm_section_files({ ...document_options, results: [full_result] })
+
+		expect(verse_lines(tabitha_file.usfm)).toEqual([
+			'\\s1 Be an example',
+			'\\p \\v 7 Show them how to do good works.',
+			`\\s3 ${BRIEF_HEADINGS_ENGLISH.semantic_notes}`,
+			'\\li1 \\it Imperative:\\it* Meaning one. Check one.',
+			`\\s3 ${BRIEF_HEADINGS_ENGLISH.image_keywords}`,
+			'\\li1 teacher',
+			`\\s3 ${BRIEF_HEADINGS_ENGLISH.consultant_decisions}`,
+			'\\li1 \\bd CONFLICT\\bd* — decision one',
+		])
+	})
+
+	test('the TNN and cultural files start each verse with its notes, without verse text or headings', () => {
+		const [, tnn_file, culture_file] = convert_to_usfm_section_files({ ...document_options, results: [full_result] })
+
+		expect(verse_lines(tnn_file.usfm)).toEqual([
+			'\\p \\v 7',
+			'\\li1 \\bd a model\\bd* — A pattern to copy.',
+		])
+		expect(verse_lines(culture_file.usfm)).toEqual([
+			'\\p \\v 7',
+			'\\li1 \\bd elders\\bd* — Respected leaders.',
+		])
+	})
+
+	test('a verse with nothing for a section still gets its verse number, marked with a dash', () => {
+		const results = [full_result, brief_result({ verse: titus(8), lwc_text: 'Speak sound words.' })]
+
+		const [, tnn_file] = convert_to_usfm_section_files({ ...document_options, results })
+
+		expect(verse_lines(tnn_file.usfm).slice(-2)).toEqual(['\\b', '\\p \\v 8 —'])
 	})
 })
