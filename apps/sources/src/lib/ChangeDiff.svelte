@@ -49,7 +49,6 @@
 	const is_unchanged = (segments: DiffSegment[]) => segments.every(({ kind }) => kind === 'same')
 </script>
 
-<!-- https://daisyui.com/components/modal -->
 <dialog bind:this={dialog} {onclose} class="modal">
 	<section class="modal-box max-w-none w-3/4">
 		<form method="dialog">

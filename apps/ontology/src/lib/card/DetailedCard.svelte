@@ -31,7 +31,6 @@
 	let curated_examples = $derived(concept.curated_examples)
 </script>
 
-<!-- https://daisyui.com/components/modal -->
 <dialog bind:this={dialog} onclose={onclose} class="modal">
 	<section class="modal-box max-w-none">
 		<form method="dialog">

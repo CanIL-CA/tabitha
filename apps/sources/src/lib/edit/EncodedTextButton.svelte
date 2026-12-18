@@ -31,7 +31,6 @@
 	<Icon icon="mdi:download" class="h-4 w-4" />
 </button>
 
-<!-- https://daisyui.com/components/modal -->
 <dialog bind:this={dialog} class="modal">
 	<section class="modal-box w-11/12 max-w-3xl">
 		<form method="dialog">

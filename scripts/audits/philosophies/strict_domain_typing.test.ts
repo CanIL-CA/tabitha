@@ -29,10 +29,8 @@ describe('check_strict_domain_typing', () => {
 	})
 
 	it('does not flag ": any" when it is prose inside a multi-line template literal', () => {
-		// Regression test: apps/copilot/src/lib/server/brief/prompts.ts is a real TypeScript
-		// file whose entire body is LLM prompt text, and previously got a false-positive here
-		// because this check scanned every line for the substring regardless of whether it was
-		// inside a template literal.
+		// apps/copilot/src/lib/server/brief/prompts.ts is a real TypeScript file whose entire body is
+		// LLM prompt text: the check must skip what is inside a template literal.
 		const result = check({ file_path: '/apps/test/prompts.ts', content: [
 			'export const prompt = `',
 			'- OUT (not in TNN): any theological claim the supplied TNN does not contain.',

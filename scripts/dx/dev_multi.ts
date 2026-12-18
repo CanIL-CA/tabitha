@@ -223,9 +223,9 @@ Active Endpoints:`)
 		}
 	})
 	// Without this, readline (attached to a TTY) absorbs the first Ctrl+C into its own
-	// 'pause' event instead of letting it reach process's 'SIGINT' -- only the second
-	// Ctrl+C would actually trigger terminate_apps(), which now matters more than before
-	// since the detached children no longer get a free group-wide SIGINT from the terminal.
+	// 'pause' event instead of letting it reach process's 'SIGINT', so only the second
+	// Ctrl+C would trigger terminate_apps(). The detached children don't get the terminal's
+	// group-wide SIGINT, so they depend on this.
 	rl.on('SIGINT', () => terminate_apps())
 
 	process.on('SIGINT', terminate_apps)

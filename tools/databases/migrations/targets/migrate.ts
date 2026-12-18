@@ -17,9 +17,9 @@ import { finish_output_journal, write_schema_version } from '../schema_version'
 const log = create_logger('Targets migration')
 
 // usage: `bun targets/migrate.ts raw/<Project>_YYYY-MM-DD.tbta.sqlite raw/Targets_<Project>_YYYY-MM-DD.tabitha.sqlite`
-// The orchestrator invokes this once per target-language project, each into its own dedicated
-// output database (docs/decisions/0012-per-project-targets-databases.md) -- multiple raw inputs
-// are still accepted for direct/manual invocations, but no longer merge into a shared database.
+// The orchestrator invokes this once per target-language project, each into its own
+// output database (docs/decisions/0012-per-project-targets-databases.md). Several raw inputs are
+// accepted for manual runs, but they don't merge into one shared database.
 const args = Bun.argv.slice(2)
 if (args.length < 2) {
 	throw new Error('Usage: bun targets/migrate.ts <Project_db_path> [Additional_Project_db_paths...] <Targets_db_path>')
@@ -67,9 +67,8 @@ for (const tbta_db_name of tbta_db_names) {
 
 	await migrate_ideal_text_table({ project, targets_db, dir: join(import.meta.dir, '../../data/ideal_texts') })
 
-	// Each project's database now holds only that project's own data, so this run's own output is
-	// the only thing that needs verifying -- there's no longer a shared file where another
-	// project's rows could mask this one silently producing nothing.
+	// Each project's database holds only that project's own data, so this run's output is all that
+	// needs verifying: no other project's rows can hide this one producing nothing.
 	const row_count = targets_db.query<{ count: number }, [string]>('SELECT COUNT(*) AS count FROM Text WHERE project = ?').get(project)?.count ?? 0
 	if (row_count === 0) {
 		throw new Error(`${targets_db_name} has no ${project} data in its Text table after migration.`)

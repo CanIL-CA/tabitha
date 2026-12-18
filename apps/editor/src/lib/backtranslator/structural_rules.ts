@@ -409,7 +409,6 @@ const structural_rules_json: BuiltInRule[] = [
 			trigger: create_token_filter({ 'tag': { 'clause_type': 'main_clause' } }),
 			context: create_context_filter({ }),
 			action: ({ tokens, trigger_index, trigger_token }) => {
-				// Check if there is a dynamic|literal pairing anywhere within the sentence
 				if (!has_literal_pairing(trigger_token.sub_tokens)) {
 					return trigger_index + 1
 				}
