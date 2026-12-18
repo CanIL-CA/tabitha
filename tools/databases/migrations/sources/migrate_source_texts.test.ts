@@ -58,7 +58,7 @@ describe('migrate_source_texts', () => {
 		migrate_source_texts({ tabitha_sources_db: db, tbta_sources_from_input: [path] })
 
 		expect(read_sources_rows(db).map(source_row => format_reference(source_row)).toSorted()).toEqual([
-			'Adjectives 1:26', 'Noun Phrases 1:1', 'Nouns 1:1', 'Theta Grid 1:1',
+			'Adjectives 1:26', 'Noun Phrases 1:1', 'Nouns 1:1', 'Theta Grids 1:1',
 		])
 	})
 
