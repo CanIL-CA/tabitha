@@ -3,7 +3,6 @@
 	import Navigation from '#lib/Navigation.svelte'
 	import SidebarContainer from '#lib/SidebarContainer.svelte'
 	import Icon from '@iconify/svelte'
-	import { format_reference } from '@tabitha/domain/format'
 	import type { LayoutProps } from './$types'
 
 	let { data, children }: LayoutProps = $props()
@@ -11,10 +10,6 @@
 	let nav_data = $derived(data.nav_data)
 	let current = $derived(nav_data.current)
 </script>
-
-<svelte:head>
-	<title>{format_reference(current)} - TaBiThA Sources</title>
-</svelte:head>
 
 <SidebarContainer>
 	<div class="sticky top-0 z-sticky bg-base-100">

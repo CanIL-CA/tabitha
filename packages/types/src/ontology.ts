@@ -25,6 +25,7 @@ export type OntologyResult = ConceptKey & {
 	id?: string
 	level: number
 	gloss: string
+	brief_gloss: string
 	categorization: string
 	categories: string[]
 	status: OntologyStatus

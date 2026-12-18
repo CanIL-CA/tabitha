@@ -29,6 +29,7 @@ export async function load({ locals: { source_db }, url: { searchParams } }: Par
 	record_search({ scope: 'text', result_count: results.total_count })
 
 	return {
+		title: `${q} - Phase 1 search`,
 		q,
 		results,
 	}

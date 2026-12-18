@@ -34,6 +34,7 @@ class BrowserEngine {
 	}
 
 	generate({ job, audience }: { job: GenerationJob, audience: number }) {
+		if (this.status === 'failed') return Promise.resolve<BrowserGeneration>({ error: this.load_error, ms: 0 })
 		const id = this.#next_id++
 		const result = new Promise<BrowserGeneration>(resolve => this.#pending.set(id, resolve))
 		this.#send({ kind: 'generate', id, job, audience })
@@ -65,6 +66,8 @@ class BrowserEngine {
 	#fail({ error }: { error: string }) {
 		this.status = 'failed'
 		this.load_error = error
+		this.#worker?.terminate()
+		this.#worker = undefined
 		for (const resolve of this.#pending.values()) resolve({ error, ms: 0 })
 		this.#pending.clear()
 	}

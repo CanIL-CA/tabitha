@@ -4,7 +4,7 @@ import type { PageSourceEntity } from '#lib/types.js'
 import { find_sense, find_senses, group_senses_by_concept, load_ontology_senses } from './ontology_senses'
 
 function sense({ stem, sense = 'A', part_of_speech = 'Verb', gloss = '', status = 'in ontology' }: Partial<OntologyResult> & { stem: string }): OntologyResult {
-	return { stem, sense, part_of_speech, level: 1, gloss, categorization: '', categories: [], status, how_to_hints: [] }
+	return { stem, sense, part_of_speech, level: 1, gloss, brief_gloss: '', categorization: '', categories: [], status, how_to_hints: [] }
 }
 
 // Only the concept fields matter here; the rest of an entity is parsing detail these functions never read

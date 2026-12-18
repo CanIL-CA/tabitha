@@ -125,7 +125,7 @@ type CleanRow = {
 const PREFERRED_PRIMARY_NAMES: Record<string, Record<string, string>> = {
 	GrammarIntroduction: {
 		'NounPhrases': 'Noun Phrases',
-		'Theta Grid Adjustments': 'Theta Grid',
+		'Theta Grid Adjustments': 'Theta Grids',
 		'Adjective': 'Adjectives',
 	},
 }

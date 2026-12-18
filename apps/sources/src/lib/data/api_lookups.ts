@@ -13,6 +13,7 @@ export function create_fallback_ontology_data(concept: ConceptKey): OntologyResu
 		...concept,
 		level: LEVEL_NOT_IN_ONTOLOGY,
 		gloss: '',
+		brief_gloss: '',
 		categorization: '',
 		categories: [],
 		status: 'in ontology',
