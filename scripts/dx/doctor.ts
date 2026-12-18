@@ -56,7 +56,7 @@ const APPS: { name: string, port: number, db_check?: DbCheck }[] = [
 async function check_runtimes(): Promise<DiagnosticResult[]> {
 	const results: DiagnosticResult[] = []
 
-	// 1. Node.js -- only genuinely required on Windows, where db_load.ts shells out to a real
+	// Node.js -- only genuinely required on Windows, where db_load.ts shells out to a real
 	// `node` binary to work around an unresolved Bun-on-Windows stdio bug (see ADR 0011). Every
 	// other platform runs entirely under Bun, so a missing Node.js there is informational, not
 	// blocking.
@@ -91,7 +91,7 @@ async function check_runtimes(): Promise<DiagnosticResult[]> {
 		})
 	}
 
-	// 2. Bun -- compared against .bun-version (the same file CI's setup-bun action reads) as a
+	// Bun -- compared against .bun-version (the same file CI's setup-bun action reads) as a
 	// minimum, not an exact match, so routine Bun patch releases don't trip a false alarm.
 	try {
 		const bun_proc = await $`bun -v`.quiet()
@@ -124,7 +124,7 @@ async function check_runtimes(): Promise<DiagnosticResult[]> {
 		})
 	}
 
-	// 3. SQLite3 CLI
+	// SQLite3 CLI
 	try {
 		const sqlite_proc = await $`sqlite3 --version`.quiet()
 		const sqlite_version = sqlite_proc.text().trim().split(' ')[0]
