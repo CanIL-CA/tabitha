@@ -1,32 +1,28 @@
-import type { D1Database, D1DatabaseSession, Fetcher } from '@cloudflare/workers-types'
+import type { D1Database, D1DatabaseSession } from '@cloudflare/workers-types'
 import { with_timeout } from '@tabitha/d1'
 import { SOURCE_TEXTS, type SourceText } from '@tabitha/domain/source'
 import { format_concept_key } from '@tabitha/domain/ontology'
-import type { ConceptKey, Reference } from '@tabitha/types'
+import type { ConceptKey } from '@tabitha/types'
 import type { GeneratorBinding } from '#lib/generation/generator.ts'
 import { get_next_version } from '#lib/server/changes.ts'
 import { record_occurrences, type VerseToRecord } from './record_occurrences'
 
-// A Worker invocation may make 1000 subrequests (D1 queries and batches, and service binding calls). Until the
-// generator can do a batch of verses, each verse costs one call to it. Everything else a run does, including
-// writing the examples in large batches, adds up to well under another 100.
+// A request can reach only 32 Workers through service bindings, counting the scheduler's call here and
+// this run's call to the Ontology. Each text's share is generated in batches of 50 (GENERATION_BATCH_SIZE),
+// so a run makes at most 750 / 50 = 15 generator calls, plus one per text for a last partial batch.
 const MAX_VERSES_PER_RUN = 750
 
 // Longer than a page request's: D1 lets one query or batch run 30 s and retries failed reads
 const D1_TIMEOUT_MS = 60_000
 
-// A service binding ignores the host, but fetch() needs an absolute URL.
-const ONTOLOGY_URL = 'https://ontology.internal'
-
-type OccurrencesUpdateEnv = {
+type ExamplesUpdateEnv = {
 	readonly DB_Ontology: D1Database
 	readonly GENERATOR: GeneratorBinding
-	readonly ONTOLOGY: Fetcher
-	readonly SCHEDULER_TOKEN: string | undefined
 } & Record<`DB_Sources_${SourceText}`, D1Database>
 
-type OccurrencesUpdateSummary = {
+type ExamplesUpdateSummary = {
 	updated_verses: number
+	failed_verses: number
 	recalculated_ontology_occurrences: boolean
 }
 
@@ -35,26 +31,36 @@ type ConceptOccurrences = ConceptKey & { occurrences: number }
 /**
  * The recurring update of the Exhaustive_Examples, triggered by the `scheduler` Worker's cron (ADR 0018).
  * Each run rebuilds up to MAX_VERSES_PER_RUN verses, across the source texts, whose examples weren't built
- * with the Ontology's current complex concept insertion rules. Once the last of them has been rebuilt,
- * the Ontology recalculates its concepts' occurrences.
- * 
- * TODO wire up the scheduler in the Release PR - nothing currently calls this
+ * with the Ontology's current complex concept insertion rules: a NULL `examples_rules_version` (an edited
+ * verse) or a different one (new rules). A text's patch version goes up on the run that rebuilds its last
+ * out-of-date verse, so a full rebuild is one new version. Once no text has any left, the Ontology
+ * recalculates its concepts' occurrences.
+ * @param ontology_api_host where the Ontology's /scheduled/occurrences is; Sources' global fetch reaches it
+ * through the ONTOLOGY service binding (`use_service_bindings` in hooks.server.ts)
+ * @param scheduler_token the token the Ontology accepts on its scheduled endpoints
  */
-export async function check_and_update_occurrences(env: OccurrencesUpdateEnv): Promise<OccurrencesUpdateSummary> {
+export async function update_examples({ env, ontology_api_host, scheduler_token }: {
+	env: ExamplesUpdateEnv
+	ontology_api_host: string
+	scheduler_token: string
+}): Promise<ExamplesUpdateSummary> {
 	const db_ontology = with_timeout({ db: env.DB_Ontology.withSession(), timeout_ms: D1_TIMEOUT_MS })
 	const rules_version = await read_rules_version(db_ontology)
 
 	let updated_verses = 0
+	let failed_verses = 0
 	let has_waiting_verses = false
 	for (const text of SOURCE_TEXTS) {
 		const db_source = open_sources_db({ env, text })
 
 		const verses = await find_verses_to_update({ db_source, rules_version, limit: MAX_VERSES_PER_RUN - updated_verses })
 		if (verses.length > 0) {
-			const warnings = await record_occurrences({ db_ontology, db_source, verses, generator: env.GENERATOR })
+			const { warnings, failures } = await record_occurrences({ db_ontology, db_source, verses, generator: env.GENERATOR, rules_version })
 			for (const warning of warnings) console.warn(warning)
-			await mark_verses_updated({ db_source, references: verses, rules_version })
+			// console.error so Workers Issues alerts: these verses are marked current without their complex concepts
+			for (const failure of failures) console.error(`Examples built without complex concepts: ${failure}`)
 			updated_verses += verses.length
+			failed_verses += failures.length
 		}
 
 		const is_text_finished = await count_verses_to_update({ db_source, rules_version }) === 0
@@ -64,13 +70,14 @@ export async function check_and_update_occurrences(env: OccurrencesUpdateEnv): P
 
 	const is_everything_updated = updated_verses > 0 && !has_waiting_verses
 	if (is_everything_updated) {
-		await recalculate_ontology_occurrences({ env, occurrences: await count_occurrences(env) })
+		await recalculate_ontology_occurrences({ ontology_api_host, scheduler_token, occurrences: await count_occurrences(env) })
 	}
 
-	return { updated_verses, recalculated_ontology_occurrences: is_everything_updated }
+	console.info(`Exhaustive examples: ${updated_verses} verses rebuilt (${failed_verses} without complex concepts), ${has_waiting_verses ? 'more waiting' : 'none waiting'}`)
+	return { updated_verses, failed_verses, recalculated_ontology_occurrences: is_everything_updated }
 }
 
-function open_sources_db({ env, text }: { env: OccurrencesUpdateEnv, text: SourceText }): D1DatabaseSession {
+function open_sources_db({ env, text }: { env: ExamplesUpdateEnv, text: SourceText }): D1DatabaseSession {
 	return with_timeout({ db: env[`DB_Sources_${text}`].withSession(), timeout_ms: D1_TIMEOUT_MS })
 }
 
@@ -82,6 +89,8 @@ async function read_rules_version(db_ontology: D1DatabaseSession): Promise<numbe
 
 // `IS NOT` rather than `<>` so a verse that was never marked (NULL) counts as waiting
 async function find_verses_to_update({ db_source, rules_version, limit }: { db_source: D1DatabaseSession, rules_version: number, limit: number }): Promise<VerseToRecord[]> {
+	if (limit <= 0) return []
+
 	const { results } = await db_source.prepare(`
 		SELECT type, id_primary, id_secondary, id_tertiary, semantic_encoding
 		FROM Sources
@@ -97,15 +106,6 @@ async function count_verses_to_update({ db_source, rules_version }: { db_source:
 	return waiting ?? 0
 }
 
-async function mark_verses_updated({ db_source, references, rules_version }: { db_source: D1DatabaseSession, references: Reference[], rules_version: number }): Promise<void> {
-	const mark_verse = db_source.prepare(`
-		UPDATE Sources
-		SET examples_rules_version = ?
-		WHERE id_primary = ? AND id_secondary = ? AND id_tertiary = ?
-	`)
-	await db_source.batch(references.map(({ id_primary, id_secondary, id_tertiary }) => mark_verse.bind(rules_version, id_primary, id_secondary, id_tertiary)))
-}
-
 // TBTA only offers a newer version, so without one, someone who already has this text wouldn't get the new examples.
 async function bump_patch_version(db_source: D1DatabaseSession): Promise<void> {
 	const version = await get_next_version(db_source)
@@ -113,7 +113,7 @@ async function bump_patch_version(db_source: D1DatabaseSession): Promise<void> {
 }
 
 /** How often each concept occurs across every source text. The Ontology can't join across the Sources databases. */
-async function count_occurrences(env: OccurrencesUpdateEnv): Promise<ConceptOccurrences[]> {
+async function count_occurrences(env: ExamplesUpdateEnv): Promise<ConceptOccurrences[]> {
 	const counts_by_text = await Promise.all(SOURCE_TEXTS.map(async text => {
 		const { results } = await open_sources_db({ env, text }).prepare(`
 			SELECT concept_stem AS stem, concept_sense AS sense, concept_part_of_speech AS part_of_speech, COUNT(*) AS occurrences
@@ -131,11 +131,15 @@ async function count_occurrences(env: OccurrencesUpdateEnv): Promise<ConceptOccu
 }
 
 /** The Ontology sets the occurrences of every concept it is sent, and resets those it isn't sent to 0. */
-async function recalculate_ontology_occurrences({ env, occurrences }: { env: OccurrencesUpdateEnv, occurrences: ConceptOccurrences[] }): Promise<void> {
-	const response = await env.ONTOLOGY.fetch(`${ONTOLOGY_URL}/scheduled/occurrences`, {
+async function recalculate_ontology_occurrences({ ontology_api_host, scheduler_token, occurrences }: {
+	ontology_api_host: string
+	scheduler_token: string
+	occurrences: ConceptOccurrences[]
+}): Promise<void> {
+	const response = await fetch(`${ontology_api_host}/scheduled/occurrences`, {
 		method: 'POST',
-		headers: { 'authorization': `Bearer ${env.SCHEDULER_TOKEN}`, 'content-type': 'application/json' },
+		headers: { 'authorization': `Bearer ${scheduler_token}`, 'content-type': 'application/json' },
 		body: JSON.stringify({ occurrences }),
 	})
-	if (!response.ok) throw new Error(`The Ontology refused the recalculated occurrences (${response.status}).`)
+	if (!response.ok) throw new Error(`The Ontology refused the recalculated occurrences (${response.status}): ${await response.text()}`)
 }

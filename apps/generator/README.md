@@ -139,6 +139,9 @@ Running against a different Ontology or language therefore needs no rebuild of t
     - `audience` is 1 to 5 (default 1). `AUDIENCES` in `src/engine.ts` names them, in the order of the English database's `Properties.Audiences`; sources' panel shows those names.
     - `segment` is where generation stops: `complex_concept_insertion`, `last_structured` or `last` (default).
   - **Response:** `{ text }`, `400 { error }` for a bad request, or `422 { error, log }` when the engine produced nothing.
+- `POST /generate/batch`: generates up to 100 verses in one call, for callers that need many. A request can reach at most 32 Workers through service bindings, so one call per verse doesn't scale. Sources' scheduled examples update sends 50 at a time.
+  - **Body:** `{ jobs: [...] }`, each job shaped like a `/generate` body. One invalid job fails the whole batch with `400 { error }` naming it.
+  - **Response:** `{ rules_version, results }`. `results` has one `{ text }` or `{ error, log }` per job, in order, so a verse the engine can't generate doesn't fail the others. `rules_version` is `Properties.ComplexConceptInsertionRulesVersion` of the bundled Ontology, which `scripts/fetch_engine.ts` writes to `engine/rules.json`. Sources compares it with the live Ontology's before it records any examples.
 - `POST /warm`: loads the engine without generating anything, returns `{ ready: true }`.
 - `GET /files/<name>`: the engine's files, for browsers that run it themselves: `tbta.js`, `tbta.wasm.gz`, `Ontology.sqlite.gz` and `English.sqlite.gz` (about 2.7 MB in all). Served from `engine/` as static assets, with ETags. Sources passes them on at `/generator/<name>`, and its `lib/generation/engine_worker.ts` runs the engine in a Web Worker.
 
