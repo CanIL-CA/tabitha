@@ -73,7 +73,6 @@ function match_value_internal({ actual, pattern, bindings }: { actual: unknown, 
 		return actual === pattern
 	}
 
-	// strings
 	if (typeof pattern === 'string') {
 		const b_values = pattern.split('|').map(v => v.trim())
 		return b_values.includes(String(actual))
@@ -110,7 +109,6 @@ function match_pattern_internal({ node, pattern, bindings = {}, captures = {}, s
 	const local_bindings = clone(bindings)
 	const local_captures = clone(captures)
 
-	// capture
 	if (pattern.name) {
 		local_captures[pattern.name] = {
 			node,
@@ -118,7 +116,6 @@ function match_pattern_internal({ node, pattern, bindings = {}, captures = {}, s
 		}
 	}
 
-	// check non-children properties
 	for (const key of Object.keys(pattern) as (keyof CopilotEncodingEntity | keyof PatternEntity)[]) {
 		if (key === 'children' || key === 'name' || key === 'optional') {
 			continue
@@ -137,7 +134,6 @@ function match_pattern_internal({ node, pattern, bindings = {}, captures = {}, s
 		Object.assign(local_bindings, result.bindings)
 	}
 
-	// unordered child matching
 	if (pattern.children) {
 		if (!node.children) {
 			return { success: false, bindings, captures }

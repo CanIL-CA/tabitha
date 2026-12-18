@@ -25,9 +25,6 @@ export function create_targets_client(options: TargetsClientOptions) {
 	const http = create_http_client(options)
 
 	return {
-		/**
-		 * Retrieve generated target translation text for a verse reference and audience.
-		 */
 		async get_target_text({ ref, project, preferred_audience }: { ref: Reference, project: string, preferred_audience?: string }): Promise<TargetTextData | null> {
 			const result = await http.get<TargetTextResult>(`/${project}/${ref.id_primary}/${ref.id_secondary}/${ref.id_tertiary}`)
 			if (!result) return null
@@ -36,16 +33,10 @@ export function create_targets_client(options: TargetsClientOptions) {
 					?? null
 		},
 
-		/**
-		 * Retrieve full source and lexical features for a target project.
-		 */
 		async lookup_features({ project, category }: { project: string, category?: string }): Promise<TargetFeatureResult | null> {
 			return http.get<TargetFeatureResult>(`/${project}/lookup/features`, { params: { category: category || undefined } })
 		},
 
-		/**
-		 * Search lexical forms and inflections for a word token in a target language project.
-		 */
 		async lookup_forms({ word, project }: { word: string, project: string }): Promise<TargetFormResult[]> {
 			return await http.get<TargetFormResult[]>(`/${project}/lookup/forms`, { params: { word } }) ?? []
 		},

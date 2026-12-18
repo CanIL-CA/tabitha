@@ -41,16 +41,10 @@ export function create_sources_client(options: SourcesClientOptions) {
 	const http = create_http_client(options)
 
 	return {
-		/**
-		 * Retrieve raw source data for a specific Bible verse.
-		 */
 		async get_source(ref: Reference): Promise<SourceResult | null> {
 			return http.get<SourceResult>(source_url({ base_url: '', reference: ref }))
 		},
 
-		/**
-		 * Retrieve simplified JSON encoding for a verse, optionally including glosses.
-		 */
 		async get_simplified_json({ ref, include_glosses } : { ref: Reference, include_glosses?: boolean }): Promise<SourceSimpleJsonResult | null> {
 			return http.get<SourceSimpleJsonResult>(`${source_url({ base_url: '', reference: ref })}/simple-json`, {
 				params: { glosses: include_glosses ? 'true' : undefined },
@@ -89,35 +83,23 @@ export function create_sources_client(options: SourcesClientOptions) {
 			return entries?.map(({ id_tertiary }) => id_tertiary) ?? []
 		},
 
-		/**
-		 * Retrieve the number of chapters present in a book.
-		 */
 		async get_book_chapters_count(ref: PrimaryIdReference): Promise<number | null> {
 			const entries = await http.get<SecondaryId[]>(`/${ref.type}/${ref.id_primary}`)
 			if (!entries || entries.length === 0) return null
 			return Math.max(...entries.map(e => e.id_secondary))
 		},
 
-		/**
-		 * Retrieve the number of verses present in a chapter.
-		 */
 		async get_chapter_verses_count(ref: SecondaryIdReference): Promise<number | null> {
 			const entries = await http.get<TertiaryId[]>(`/${ref.type}/${ref.id_primary}/${ref.id_secondary}`)
 			if (!entries || entries.length === 0) return null
 			return Math.max(...entries.map(e => e.id_tertiary))
 		},
 
-		/**
-		 * Look up the translation status of a specific verse reference.
-		 */
 		async get_verse_status(ref: Reference): Promise<SourceStatus | null> {
 			const data = await http.post<SourceStatusResult[]>('/lookup/status', [ref])
 			return data?.[0]?.status ?? null
 		},
 
-		/**
-		 * Look up the translation status of multiple verse references at once.
-		 */
 		async get_verse_statuses(refs: Reference[]): Promise<SourceStatusResult[] | null> {
 			return await http.post<SourceStatusResult[]>('/lookup/status', refs)
 		},
@@ -142,16 +124,10 @@ export function create_sources_client(options: SourcesClientOptions) {
 			return data?.status ?? null
 		},
 
-		/**
-		 * Look up the translation status of every book of a given type.
-		 */
 		async get_all_book_statuses(type: string): Promise<PrimaryIdSourceStatusResult[]> {
 			return await http.get<PrimaryIdSourceStatusResult[]>(`/lookup/status/${type}`) ?? []
 		},
 
-		/**
-		 * Parse phase 1 text into source entities.
-		 */
 		async analyze_text(text: string): Promise<AnalysisResult | null> {
 			return await http.get<AnalysisResult>('/analyze', { params: { text: sanitize_input_whitespace(text) } })
 		},

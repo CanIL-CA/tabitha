@@ -8,7 +8,6 @@ test('searches for concepts and renders summary cards', async ({ page }) => {
 	await expect(results_badge).toBeVisible()
 	await expect(results_badge).toContainText('results')
 
-	// Should display concept cards
 	const cards = page.locator('article.card')
 	await expect(cards.first()).toBeVisible()
 })

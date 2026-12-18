@@ -17,7 +17,6 @@ export async function get_nav_data({ db, reference }: { db: D1DatabaseSession, r
 }
 
 export async function get_previous_reference({ db, reference }: { db: D1DatabaseSession, reference: Reference }): Promise<Reference | null> {
-	// try decrementing id_tertiary
 	let previous: Reference = {
 		...reference,
 		id_tertiary: reference.id_tertiary - 1,
@@ -26,7 +25,6 @@ export async function get_previous_reference({ db, reference }: { db: D1Database
 		return previous
 	}
 
-	// try decrementing id_secondary
 	const previous_chapter = reference.id_secondary - 1
 	if (previous_chapter > 0) {
 		previous = {
@@ -39,7 +37,6 @@ export async function get_previous_reference({ db, reference }: { db: D1Database
 		}
 	}
 
-	// try decrementing id_primary (by index)
 	const book_index = primary_id_index(reference)
 	if (book_index === -1) {
 		return null
@@ -62,7 +59,6 @@ export async function get_previous_reference({ db, reference }: { db: D1Database
 }
 
 export async function get_next_reference({ db, reference }: { db: D1DatabaseSession, reference: Reference }): Promise<Reference | null> {
-	// try incrementing id_tertiary
 	let next: Reference = {
 		...reference,
 		id_tertiary: reference.id_tertiary + 1,
@@ -71,7 +67,6 @@ export async function get_next_reference({ db, reference }: { db: D1DatabaseSess
 		return next
 	}
 
-	// try incrementing id_secondary
 	next = {
 		...reference,
 		id_secondary: reference.id_secondary + 1,
@@ -81,7 +76,6 @@ export async function get_next_reference({ db, reference }: { db: D1DatabaseSess
 		return next
 	}
 
-	// try incrementing id_primary (by index)
 	const book_index = primary_id_index(reference)
 	if (book_index === -1) {
 		return null

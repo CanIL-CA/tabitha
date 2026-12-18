@@ -81,11 +81,10 @@
 			return null
 		}
 		const entities = source_entities.slice(drag_range[0], drag_range[1] + 1)
-		const [start, first, ...rest] = entities
-		if (!first) {
-			// this is a single entity
-			return { shown_entities: [start], hidden_count: 0, closing_entity: undefined }
+		if (entities.length === 1) {
+			return { shown_entities: entities, hidden_count: 0, closing_entity: undefined }
 		}
+		const [start, first, ...rest] = entities
 		// this is a boundary - show one child (if present) and both boundary entities
 		return {
 			shown_entities: rest.length > 0 ? [start, first] : [start],

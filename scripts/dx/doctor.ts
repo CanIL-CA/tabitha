@@ -503,7 +503,6 @@ async function check_local_databases(): Promise<DiagnosticResult[]> {
 async function check_security_and_cloudflare(): Promise<DiagnosticResult[]> {
 	const results: DiagnosticResult[] = []
 
-	// 1. Secrets Scanner
 	try {
 		const secret_res = await scan_secrets()
 		if (secret_res.found === 0) {
@@ -531,7 +530,6 @@ async function check_security_and_cloudflare(): Promise<DiagnosticResult[]> {
 		})
 	}
 
-	// 2. Cloudflare Configs Linter
 	try {
 		const cf_res = await check_cloudflare_configs()
 		if (cf_res.valid) {
@@ -559,7 +557,6 @@ async function check_security_and_cloudflare(): Promise<DiagnosticResult[]> {
 		})
 	}
 
-	// 3. README Badges Sync
 	try {
 		const badge_res = await sync_readme_badges({ should_write: false })
 		if (badge_res.is_synced) {
@@ -632,7 +629,6 @@ export async function run_doctor(): Promise<{ all_passed: boolean; fixes: string
 		...await check_claude_plugins(),
 	]
 
-	// Group by category
 	const categories = [...new Set(results.map(r => r.category))]
 	const fixes: { name: string; fix: string }[] = []
 

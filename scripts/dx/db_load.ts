@@ -223,7 +223,6 @@ export async function load_database(target_app: string = 'all') {
 
 		mkdirSync(d1_state_dir, { recursive: true })
 
-		// Initialize Miniflare metadata.sqlite if missing
 		const metadata_db_path = join(d1_state_dir, 'metadata.sqlite')
 		if (!existsSync(metadata_db_path)) {
 			execFileSync('sqlite3', [

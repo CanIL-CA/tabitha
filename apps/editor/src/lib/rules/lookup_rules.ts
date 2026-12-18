@@ -161,7 +161,6 @@ export function parse_lookup_rule({ rule_json, index }: {
 			return trigger_index + 1
 		}
 		
-		// combine context tokens into one
 		const tokens_to_combine = tokens.splice(trigger_index, combine + 1)
 		const new_token_value = tokens_to_combine.map(({ token }) => token).join(' ')
 		tokens.splice(trigger_index, 0, { ...tokens_to_combine[0], token: new_token_value })

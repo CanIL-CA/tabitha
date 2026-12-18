@@ -97,7 +97,6 @@ function generate_local_env_content({ template_content, existing_content, auth_s
 	for (const line of lines) {
 		const trimmed = line.trim()
 
-		// Preserve comments and empty lines
 		if (!trimmed || trimmed.startsWith('#')) {
 			output_lines.push(line)
 			continue
