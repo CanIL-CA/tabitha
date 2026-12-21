@@ -8,7 +8,8 @@
 	import { onMount } from 'svelte'
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity'
 	import { AUTO_RETRY_LIMIT, auto_retry, needs_auto_retry, type AutoRetryStatus } from '#lib/auto_retry.js'
-	import { convert_to_usfm_document } from '#lib/usfm.js'
+	import { zipSync, strToU8 } from 'fflate'
+	import { convert_to_usfm_document, convert_to_usfm_section_files } from '#lib/usfm.js'
 	import { default_settings, lwc_info, mtt_level_info } from '#lib/lookups.js'
 	import { fetch_batch_cautions, fetch_book_cautions, fetch_brief_headings, fetch_chapters_for_book, fetch_notes, fetch_verses_for_chapter } from '#lib/fetches.js'
 	import { USFM_BOOK_CODES } from '@tabitha/domain/usfm'
@@ -54,6 +55,8 @@
 	let batch_run = 0
 
 	let generating_sfm = $state(false)
+	let download_options = $state(persisted({ key: 'saved_download_options', defaultValue: { split_brief_files: false } }).value)
+	let splits_brief_files = $derived(settings.mode === 'brief' && download_options.split_brief_files)
 
 	let doing_batch_operation = $derived(fetching_verse_count || fetching_chapter_count || fetching_results || generating_sfm)
 	let can_do_batch_operation = $derived(!doing_batch_operation && retry_set.size === 0)
@@ -171,24 +174,23 @@
 			const book_code = USFM_BOOK_CODES[book] || book
 
 			const headings = await fetch_brief_headings(settings.lwc)
+			const document_options = { book, book_code, mode: settings.mode, results: fetched_results, lwc: settings.lwc, headings }
 
-			const sfm_text = convert_to_usfm_document({ book, book_code, mode: settings.mode, results: fetched_results, lwc: settings.lwc, headings })
-
-			const blob = new Blob([sfm_text], { type: 'text/plain;charset=utf-8' })
-			
-			const url = window.URL.createObjectURL(blob)
-			const a = document.createElement('a')
-			a.href = url
 			const ref_string = range_mode === 'single_chapter'
 				? `${book_code} ${chapter} ${start_verse}-${end_verse}`
 				: `${book_code} ${start_chapter}-${end_chapter}`
-			const setting_codes = `${lwc_info[settings.lwc].code} - ${mtt_level_info[settings.mtt_level].code} ${settings.sensitivity}`
-			a.download = `${ref_string} - TaBiThA ${settings.mode} notes - ${setting_codes}.sfm` // File name
-			document.body.appendChild(a)
-			a.click()
-			
-			window.URL.revokeObjectURL(url)
-			a.remove()
+			const lwc_code = lwc_info[settings.lwc].code
+			const setting_codes = `${lwc_code} - ${mtt_level_info[settings.mtt_level].code} ${settings.sensitivity}`
+			const base_filename = `${ref_string} - TaBiThA ${settings.mode} notes - ${setting_codes}`
+
+			if (splits_brief_files) {
+				const section_files = convert_to_usfm_section_files({ ...document_options, lwc_code })
+				const zip = zipSync(Object.fromEntries(section_files.map(({ filename, usfm }) => [filename, strToU8(usfm)])))
+				save_file({ blob: new Blob([zip], { type: 'application/zip' }), filename: `${base_filename}.zip` })
+			} else {
+				const sfm_text = convert_to_usfm_document(document_options)
+				save_file({ blob: new Blob([sfm_text], { type: 'text/plain;charset=utf-8' }), filename: `${base_filename}.sfm` })
+			}
 		} catch (error) {
 			error_text = m.download_failed({ error: error instanceof Error ? error.message : String(error) })
 			console.error(error)
@@ -197,6 +199,18 @@
 		}
 	}
 	
+	function save_file({ blob, filename }: { blob: Blob, filename: string }) {
+		const url = window.URL.createObjectURL(blob)
+		const a = document.createElement('a')
+		a.href = url
+		a.download = filename
+		document.body.appendChild(a)
+		a.click()
+
+		window.URL.revokeObjectURL(url)
+		a.remove()
+	}
+
 	let result_to_show = $state<CopilotResult | null>(null)
 	function show_result_dialog(result: CopilotResult) {
 		result_to_show = result
@@ -287,6 +301,12 @@
 					<Icon icon="line-md:loading-twotone-loop" class="h-8 w-8" />
 				{/if}
 			</button>
+			{#if settings.mode === 'brief'}
+				<label class="label">
+					<input type="checkbox" bind:checked={download_options.split_brief_files} class="checkbox checkbox-sm" />
+					{m.split_brief_files()}
+				</label>
+			{/if}
 		{/if}
 	</div>
 </form>

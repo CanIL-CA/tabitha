@@ -43,6 +43,7 @@
 	"range_single_chapter": "Satu pasal",
 	"range_multiple_chapters": "Beberapa pasal",
 	"download_usfm": "Unduh catatan (USFM)",
+	"split_brief_files": "Satu berkas per bagian (zip)",
 	"generating_notes_failed": "Gagal membuat catatan: {error}",
 	"download_failed": "Gagal mengunduh: {error}",
 	"loading_brief_progress": "Memuat ringkasan: {completed} / {total} ayat selesai...",
