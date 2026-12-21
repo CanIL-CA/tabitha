@@ -1,6 +1,4 @@
-import { $ } from 'bun'
-import { existsSync } from 'node:fs'
-import { FULL_COPIES_BUCKET, full_copy_key, ONTOLOGY_CHANGE_TABLES } from '../backup/databases'
+import { ONTOLOGY_CHANGE_TABLES, read_full_copy } from '../backup/databases'
 import { create_logger } from '../log'
 
 const log = create_logger('Ontology Fixture')
@@ -8,6 +6,8 @@ const log = create_logger('Ontology Fixture')
 // Concept details lists a concept's examples, filtered by source, so every concept keeps some of each source.
 // The rest of the 677,839 rows are nearly all of the snapshot's size and no test reads them.
 const EXAMPLES_PER_CONCEPT_AND_SOURCE = 10
+// concept_stem, concept_sense, concept_part_of_speech and ref_type
+const CONCEPT_AND_SOURCE_COLUMNS = 4
 
 /**
  * Derives the smaller Ontology snapshot that local dev and CI pin (manifest.json's pinned_snapshots)
@@ -20,20 +20,11 @@ async function build_fixture({ version }: {
 	version: string
 }): Promise<void> {
 	const fixture_file = `snapshots/${fixture_filename({ version })}`
-
-	const key = full_copy_key({ database: 'Ontology', version })
-	// Hidden, so `r2:push` never offers to publish it
-	const full_copy_path = `raw/.${key}`
-
-	if (!existsSync(full_copy_path)) {
-		log.step(`Downloading ${key} from ${FULL_COPIES_BUCKET}...`)
-		await $`wrangler r2 object get ${FULL_COPIES_BUCKET}/${key} --file ${full_copy_path} --remote`
-	}
+	const full_sql = await read_full_copy({ database: 'Ontology', version })
 
 	log.step(`Emptying the change tables and keeping ${EXAMPLES_PER_CONCEPT_AND_SOURCE} examples per concept and source...`)
-	const full_sql = new TextDecoder().decode(Bun.gunzipSync(await Bun.file(full_copy_path).bytes()))
 	const public_sql = empty_tables({ sql: full_sql, tables: ONTOLOGY_CHANGE_TABLES })
-	await Bun.write(fixture_file, trim_examples({ sql: public_sql, per_concept_and_source: EXAMPLES_PER_CONCEPT_AND_SOURCE }))
+	await Bun.write(fixture_file, trim_examples({ sql: public_sql, key_columns: CONCEPT_AND_SOURCE_COLUMNS, per_key: EXAMPLES_PER_CONCEPT_AND_SOURCE }))
 	log.step(`Wrote ${fixture_file}`)
 }
 
@@ -60,22 +51,24 @@ export function empty_tables({ sql, tables }: {
 	return lines.filter(line => !tables.some(table => line.startsWith(`INSERT INTO "${table}" `))).join('\n')
 }
 
-const EXAMPLE_INSERT_PREFIX = 'INSERT INTO "Exhaustive_Examples" '
+export const EXAMPLE_INSERT_PREFIX = 'INSERT INTO "Exhaustive_Examples" '
 
-// A D1 export writes one INSERT per line (newlines inside text are char(10) calls), starting with the
-// columns concept_stem, concept_sense, concept_part_of_speech and ref_type as quoted strings.
-const EXAMPLE_KEY = /VALUES\(('(?:[^']|'')*','(?:[^']|'')*','(?:[^']|'')*','(?:[^']|'')*'),/
+// A D1 export writes one INSERT per line (newlines inside text are char(10) calls)
+const QUOTED_STRING = `'(?:[^']|'')*'`
 
 /**
- * Drops every Exhaustive_Examples row past the first `per_concept_and_source` of its concept and
- * source, in file order, and leaves every other line of the export as it is. Working on the export's
- * own text keeps the fixture in the format every SQLite version can load: `sqlite3 .dump` writes
- * `unistr()` for control characters, which CI's older sqlite3 doesn't have.
+ * Drops every Exhaustive_Examples row past the first `per_key` of its key, in file order, and leaves
+ * every other line of the export as it is. The key is the row's first `key_columns` values, which
+ * must be quoted strings. Working on the export's own text keeps the fixture in the format every
+ * SQLite version can load: `sqlite3 .dump` writes `unistr()` for control characters, which CI's
+ * older sqlite3 doesn't have.
  */
-export function trim_examples({ sql, per_concept_and_source }: {
+export function trim_examples({ sql, key_columns, per_key }: {
 	sql: string
-	per_concept_and_source: number
+	key_columns: number
+	per_key: number
 }): string {
+	const example_key = new RegExp(`VALUES\\((${Array(key_columns).fill(QUOTED_STRING).join(',')}),`)
 	const kept_per_key = new Map<string, number>()
 
 	return sql
@@ -83,12 +76,12 @@ export function trim_examples({ sql, per_concept_and_source }: {
 		.filter(line => {
 			if (!line.startsWith(EXAMPLE_INSERT_PREFIX)) return true
 
-			const key = line.match(EXAMPLE_KEY)?.[1]
+			const key = line.match(example_key)?.[1]
 			if (key === undefined) throw new Error(`Unrecognized Exhaustive_Examples row: ${line.slice(0, 200)}`)
 
 			const kept = kept_per_key.get(key) ?? 0
 			kept_per_key.set(key, kept + 1)
-			return kept < per_concept_and_source
+			return kept < per_key
 		})
 		.join('\n')
 }

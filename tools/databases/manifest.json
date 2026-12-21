@@ -1,6 +1,9 @@
 {
 	"pinned_snapshots": {
-		"DB_Ontology": "Ontology_3-0-9533_fixture.tabitha.sqlite.sql"
+		"DB_Ontology": "Ontology_3-0-9533_fixture.tabitha.sqlite.sql",
+		"DB_Sources_Bible": "Sources_Bible_1-4-0_fixture.tabitha.sqlite.sql",
+		"DB_Sources_CommunityDevelopmentTexts": "Sources_CommunityDevelopmentTexts_1-4-0_fixture.tabitha.sqlite.sql",
+		"DB_Sources_GrammarIntroduction": "Sources_GrammarIntroduction_1-4-1_fixture.tabitha.sqlite.sql"
 	},
 	"raw": [
 		"Bible_2026-11-19.tbta.sqlite",
@@ -39,10 +42,13 @@
 	],
 	"snapshots": [
 		"Ontology_3-0-9533_fixture.tabitha.sqlite.sql",
+		"Sources_Bible_1-4-0_fixture.tabitha.sqlite.sql",
 		"Sources_Bible_2026-12-05-2.tabitha.sqlite.sql",
 		"Sources_Bible_2026-12-10.tabitha.sqlite.sql",
+		"Sources_CommunityDevelopmentTexts_1-4-0_fixture.tabitha.sqlite.sql",
 		"Sources_CommunityDevelopmentTexts_2026-12-05-2.tabitha.sqlite.sql",
 		"Sources_CommunityDevelopmentTexts_2026-12-10.tabitha.sqlite.sql",
+		"Sources_GrammarIntroduction_1-4-1_fixture.tabitha.sqlite.sql",
 		"Sources_GrammarIntroduction_2026-12-05-2.tabitha.sqlite.sql",
 		"Sources_GrammarIntroduction_2026-12-10.tabitha.sqlite.sql",
 		"Targets_English_2026-11-19.tabitha.sqlite.sql",
