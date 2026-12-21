@@ -72,6 +72,7 @@ Three things get produced, and each changes for different reasons:
 | The engine's exported functions, such as `GenerateVerseFromEncoding`'s signature | Yes | No | Yes, and `src/engine.ts` has to match |
 | An analyst edits English's rules, lexicon or mappings, so TBTA delivers a new export | No | Yes (prepare English again) | Yes (new `EXPORT_DATE`; the Worker bundles the pair at build time) |
 | The Ontology changes (concepts, glosses) within version 3.x or 4.x | No | Yes (the Ontology, and English mapped to its version) | Yes (new `ONTOLOGY_VERSION`) |
+| New complex concept insertion rules are imported into the live Ontology (`rules:import production`, which raises its version) | No | Yes (the Ontology at that version, and English mapped to it) | Yes (new `ONTOLOGY_VERSION`). Until then, Sources' scheduled examples update refuses every run, because the generator reports the old `ComplexConceptInsertionRulesVersion`. |
 | The Ontology reaches version 5.0.0 | Yes: the engine refuses an Ontology of 5.0.0 or later | Yes | Yes |
 | A new target language | No | Yes (a new database) | Yes, and the Worker has to hold it (see "What this first version leaves out") |
 | Worker code, a pin, a workspace dependency, or `wrangler.jsonc` | No | No | Yes |
