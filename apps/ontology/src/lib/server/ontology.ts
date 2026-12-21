@@ -1,10 +1,9 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
 import { normalize_wildcards, parse_concept_sense, concepts_match, format_concept_key, LEVEL_NOT_IN_ONTOLOGY } from '@tabitha/domain/ontology'
-import { primary_id_name } from '@tabitha/domain/source'
 import { decode_categorization, transform_curated_examples } from '#lib/transformers.js'
 import { get_pending_changes, without_review_notes } from './changes/changes'
-import type { Concept, DbRowConcept, DbRowExample, HowToHint } from '#lib/types.js'
-import type { ConceptSearchFilter, ConceptExample, SimplificationHint } from '@tabitha/types'
+import type { Concept, DbRowConcept, HowToHint } from '#lib/types.js'
+import type { ConceptSearchFilter, SimplificationHint } from '@tabitha/types'
 import type { ConceptLookupKey } from './concept_embeddings'
 
 // refs:
@@ -225,41 +224,6 @@ function build_hints_query({ db, filter, columns, match_words = false }: { db: D
 	}
 
 	return query_builder
-}
-
-/**
- * Concept is case-sensitive
- */
-export const get_examples = (db: D1DatabaseSession) => async (
-	concept: string,
-	part_of_speech: string,
-	source: string,
-): Promise<ConceptExample[]> => {
-	const parsed_concept = parse_concept_sense(concept)
-	const stem = parsed_concept ? parsed_concept.stem : concept
-	const sense = parsed_concept ? parsed_concept.sense : 'A'
-
-	const { results } = await db.prepare(`
-		SELECT ref_type, ref_id_primary, ref_id_secondary, ref_id_tertiary, context_json
-		FROM Exhaustive_Examples
-		WHERE concept_stem = ? AND concept_sense = ? AND concept_part_of_speech = ? AND ref_type LIKE ?
-	`).bind(stem, sense, part_of_speech, source.length ? source : '%').all<DbRowExample>()
-
-	return results.flatMap(({ ref_type, ref_id_primary, ref_id_secondary, ref_id_tertiary, context_json }) => {
-		const id_primary = primary_id_name({ type: ref_type, index: ref_id_primary })
-		if (!id_primary) return []
-
-		return [{
-			reference: {
-				type: ref_type,
-				id_primary,
-				id_secondary: ref_id_secondary,
-				id_tertiary: ref_id_tertiary,
-			},
-			context: JSON.parse(context_json),
-			book_status: 'Ready to Translate', // this will be updated after the API call to Sources
-		}]
-	})
 }
 
 type MergeHowToResultsOptions = {

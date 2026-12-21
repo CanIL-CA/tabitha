@@ -56,7 +56,7 @@ The bucket is public and TBTA reads from it, so check `r2:push`'s list before an
 
 The Ontology and Sources snapshots are the exception: `manifest.json`'s `pinned_snapshots` names the one `db:load` uses for `DB_Ontology` and for each `DB_Sources_<text>`. The pin is a test fixture, not a mirror of production: it's a smaller file derived from the nightly backup's full copy, with 10 examples per concept and source instead of all 677,839 (`Concepts.occurrences` keeps the full counts). To move local dev and CI to newer Ontology data, run `bun run fixture:ontology <version>` (for example `4-6-7`, one of the last 90 days' versions), upload the result with `bun run r2:push snapshots`, and move the pin in the same PR. It reads the private bucket, so it needs the same Cloudflare access as `r2:push`, and it empties the change tables, because the fixture is public. `r2:prune` never removes fixtures, since only dated files are pruned.
 
-The Sources pins work the same way, one per text, because each text has its own version. `bun run fixture:sources` builds all three from the full copies of the texts' live versions, with the change tables emptied and 10 examples per concept. Until the release (#360), the live Sources databases have no examples, so it fills them from the live Ontology's full copy, mapped as `examples:copy` maps them, and marks every verse with the Ontology's rules version. That step goes away with `examples:copy` when the Ontology drops `Exhaustive_Examples` at 5.0.0. Upload each fixture with `bunx wrangler r2 object put db-migration-data/snapshots/<file> --file snapshots/<file> --remote`, and move its pin in the same PR. Each full copy carries its `d1_migrations` rows, so `db:load` applies only the Sources migrations that are newer.
+The Sources pins work the same way, one per text, because each text has its own version. `bun run fixture:sources` builds all three from the full copies of the texts' live versions, with the change tables emptied and 10 examples per concept. It stops at a full copy with no examples, which is one from before the release (#360). Upload each fixture with `bunx wrangler r2 object put db-migration-data/snapshots/<file> --file snapshots/<file> --remote`, and move its pin in the same PR. Each full copy carries its `d1_migrations` rows, so `db:load` applies only the Sources migrations that are newer.
 
 The nightly backup (`migrations/backup/index.ts`) writes two files for each version of the Ontology and the three Sources databases. `<name>_<version>.tabitha.sqlite` goes to the public `db-backups` bucket, where the apps' `/downloads` pages list it; it leaves out the change tables. `<name>_<version>.tabitha.sqlite.sql.gz` goes to the private `db-backups-private` bucket and has every table. To restore from a full copy, download it with `bunx wrangler r2 object get db-backups-private/<file> --file <file> --remote`, then `gunzip` it. Local dev and CI load neither: they load the pinned fixtures built from the full copies. Until Sources is the source of truth, a migration run rebuilds these databases and restarts the version's PATCH at 0, so a later download can replace an earlier one that has the same version.
 
@@ -151,20 +151,6 @@ bun run examples:rebuild <production|preview> \
 A migration run rebuilds the Previews copy itself, and prints the production command, when a source text changed or a new English has different complex concept insertion rules from the previous English. Sources_Complex is made with English's copy of the rules, where they're written. English's own rules version is never bumped, so the run compares the rules themselves, leaving out `ID` and `References`, which TBTA rewrites.
 
 It refuses to write when the rebuild has more than 20% fewer examples than the live table, which usually means Sources failed to load. The load goes in batches of about 4 MB, because D1 handles one batch at a time and a single 96 MB import made most reads fail. It takes a few minutes, and a few reads may still fail with transient errors, so run it against production at a quiet time.
-
-#### Moving the Examples to Sources (One Time)
-
-The examples are moving from the Ontology to the Sources databases, each holding its own text's ([#359](https://github.com/CanIL-CA/tabitha/issues/359)). `examples:copy` does it once, after the last TBTA delivery's migration run and before its branch merges, while nothing reads the new Sources databases yet:
-
-1. Apply the Sources migrations to the new databases, which adds the empty table and the `examples_rules_version` column ([apps/sources/migrations/sources/README.md](../../apps/sources/migrations/sources/README.md)).
-2. Copy from an Ontology whose examples were rebuilt from that delivery. The run has already rebuilt the Previews copy:
-
-   ```bash
-   cd tools/databases
-   bun run examples:copy preview
-   ```
-
-It copies one book at a time into the databases that `apps/sources/wrangler.jsonc` names, then checks that every book's totals match. Once a text's books all match, it sets `examples_rules_version` on every verse to the Ontology's rules version and raises the Sources patch version. Afterwards, `bun run refresh:preview sources` brings the new texts and their examples to Previews. If it fails partway, run it again: books that already match are skipped.
 
 #### Ontology Features
 

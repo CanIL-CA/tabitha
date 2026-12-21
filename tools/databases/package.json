@@ -12,7 +12,6 @@
     "test:unit": "LOG_LEVEL=quiet bun test migrations",
     "migrate": "bun migrations/orchestrator.ts",
     "examples:rebuild": "bun migrations/ontology/examples.ts",
-    "examples:copy": "bun migrations/sources/copy_examples.ts",
     "fixture:ontology": "bun migrations/ontology/fixture.ts",
     "fixture:sources": "bun migrations/sources/fixture.ts",
     "features:ontology": "bun migrations/ontology/features.ts",

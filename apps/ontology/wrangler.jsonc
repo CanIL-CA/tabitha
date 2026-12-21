@@ -68,6 +68,27 @@
 			// (ADR 0027); db:load builds the local database from it. Production gets
 			// `wrangler d1 migrations apply DB_Auth --remote` before the code that needs them merges.
 			"migrations_dir": "node_modules/@tabitha/auth/migrations"
+		},
+		// Read only, for each source text's concept examples (docs/decisions/0031-ontology-reads-examples-from-sources.md).
+		// The same databases apps/sources/wrangler.jsonc binds; Sources' migrations own their schema, and
+		// migrations_dir lets db:load bring the local copies up to date.
+		{
+			"binding": "DB_Sources_Bible",
+			"database_name": "Sources_Bible_2026-12-10",
+			"database_id": "2c92f322-3d44-495c-ad8f-89d43f6d89ef",
+			"migrations_dir": "../sources/migrations/sources"
+		},
+		{
+			"binding": "DB_Sources_GrammarIntroduction",
+			"database_name": "Sources_GrammarIntroduction_2026-12-10",
+			"database_id": "858fc9dc-f2dd-4f7c-9d3f-4ca11ccb78eb",
+			"migrations_dir": "../sources/migrations/sources"
+		},
+		{
+			"binding": "DB_Sources_CommunityDevelopmentTexts",
+			"database_name": "Sources_CommunityDevelopmentTexts_2026-12-10",
+			"database_id": "69bd9189-1bb5-4cbd-931a-6d6575626ed4",
+			"migrations_dir": "../sources/migrations/sources"
 		}
 	],
 	"r2_buckets": [
@@ -154,6 +175,22 @@
 				"binding": "DB_Auth",
 				"database_name": "Auth",
 				"database_id": "c547b234-05fd-4923-ab0e-689d993894ad"
+			},
+			// The same Previews copies apps/sources/wrangler.jsonc binds
+			{
+				"binding": "DB_Sources_Bible",
+				"database_name": "Sources_Bible_preview_2026-12-16",
+				"database_id": "f7595849-47a9-4342-b1c8-8d39fe5cfa0c"
+			},
+			{
+				"binding": "DB_Sources_GrammarIntroduction",
+				"database_name": "Sources_GrammarIntroduction_preview_2026-12-16",
+				"database_id": "5cdd506d-d420-4d05-af06-592307d85380"
+			},
+			{
+				"binding": "DB_Sources_CommunityDevelopmentTexts",
+				"database_name": "Sources_CommunityDevelopmentTexts_preview_2026-12-16",
+				"database_id": "6858ef42-46f8-4318-9024-224e11a70fed"
 			}
 		],
 		"r2_buckets": [
