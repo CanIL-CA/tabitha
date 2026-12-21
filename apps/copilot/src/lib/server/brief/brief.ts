@@ -240,6 +240,7 @@ export async function create_brief_for_verse({ input, ai, on_step }: BriefOption
 		const brief_without_tnn: CopilotBriefResult = {
 			type: 'brief',
 			verse: input.verse,
+			english_text: input.notes_result.english_text,
 			lwc_text: input.notes_result.lwc_text ?? input.notes_result.english_text,
 			semantic_notes: input.notes_result.notes,
 			tnn_available: false,

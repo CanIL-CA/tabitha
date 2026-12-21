@@ -1,5 +1,6 @@
 import { split_decision_lines } from './decision_text'
 import { BRIEF_HEADINGS_ENGLISH, lwc_info } from './lookups'
+import { split_rendering_alternates } from './rendering_alternates'
 import type { CopilotBriefHeadingsResult, CopilotBriefResult, CopilotBriefSection, CopilotDiscernResult, CopilotNote, CopilotResult, VerseReference } from '@tabitha/types'
 import type { CopilotMode } from '#lib/types.js'
 
@@ -31,13 +32,14 @@ type UsfmDocumentOptions = {
 	lwc: string
 	headings?: CopilotBriefHeadingsResult
 	file?: BriefFile
+	show_english?: boolean
 }
 
-export function convert_to_usfm_document({ book, book_code, mode, results, lwc, headings, file }: UsfmDocumentOptions): string {
+export function convert_to_usfm_document({ book, book_code, mode, results, lwc, headings, file, show_english }: UsfmDocumentOptions): string {
 	const verse_lines = results.flatMap((result, i) => {
 		const is_new_chapter = result.verse.chapter !== results[i - 1]?.verse.chapter
 		const separator = is_new_chapter ? `\\c ${result.verse.chapter}` : '\\b'
-		return [separator, convert_to_usfm({ result, lwc, headings, file })]
+		return [separator, convert_to_usfm({ result, lwc, headings, file, show_english })]
 	})
 	const range = format_range({ book, verses: results.map(result => result.verse) })
 	const file_title = file ? (headings ?? BRIEF_HEADINGS_ENGLISH)[file.sections[0]] : undefined
@@ -79,15 +81,16 @@ type UsfmVerseOptions = {
 	lwc: string
 	headings?: CopilotBriefHeadingsResult
 	file?: BriefFile
+	show_english?: boolean
 }
 
-export function convert_to_usfm({ result, lwc, headings, file }: UsfmVerseOptions): string {
+export function convert_to_usfm({ result, lwc, headings, file, show_english }: UsfmVerseOptions): string {
 	if (result.type === 'error') {
 		return `\\p \\v ${result.verse.verse} Unexpected issue getting notes for this verse: ${result.error}`
 	} else if (result.type === 'discern') {
 		return convert_to_usfm_for_discern({ result, lwc, headings: headings ?? BRIEF_HEADINGS_ENGLISH })
 	} else {
-		return convert_to_usfm_for_brief({ result, lwc, headings: headings ?? BRIEF_HEADINGS_ENGLISH, file: file ?? SINGLE_BRIEF_FILE })
+		return convert_to_usfm_for_brief({ result, lwc, headings: headings ?? BRIEF_HEADINGS_ENGLISH, file: file ?? SINGLE_BRIEF_FILE, show_english })
 	}
 }
 
@@ -106,7 +109,7 @@ function format_brief_section<S extends CopilotBriefSection>({ result, section }
 	return items.map(item => `\\li1 ${BRIEF_SECTION_FORMATTERS[section](item)}`)
 }
 
-function convert_to_usfm_for_brief({ result, lwc, headings, file }: { result: CopilotBriefResult, lwc: string, headings: CopilotBriefHeadingsResult, file: BriefFile }): string {
+function convert_to_usfm_for_brief({ result, lwc, headings, file, show_english }: { result: CopilotBriefResult, lwc: string, headings: CopilotBriefHeadingsResult, file: BriefFile, show_english?: boolean }): string {
 	// A file holding one section is titled by that section, so its verses need no heading of their own.
 	const show_headings = file.sections.length > 1
 	const note_lines = file.sections.flatMap(section => {
@@ -120,22 +123,43 @@ function convert_to_usfm_for_brief({ result, lwc, headings, file }: { result: Co
 		return [`\\p \\v ${result.verse.verse}${empty_marker}`, ...note_lines].join('\n')
 	}
 
-	const { title, body } = split_title({ text: result.lwc_text, lwc })
+	// With English as the LWC, its text already is the English text.
+	const english_text = show_english && lwc !== 'English' ? result.english_text : undefined
 	return [
-		...title ? [`\\s1 ${title}`] : [],
-		`\\p \\v ${result.verse.verse} ${mark_implicit_text(body)}`,
+		...format_verse_text({ verse: result.verse, english_text, lwc_text: result.lwc_text, lwc }),
 		...note_lines,
 	].join('\n')
 }
 
-function convert_to_usfm_for_discern({ result, lwc, headings }: { result: CopilotDiscernResult, lwc: string, headings: CopilotBriefHeadingsResult }): string {
-	const english = split_title({ text: result.english_text, lwc: 'English' })
-	const lwc_verse = result.lwc_text ? split_title({ text: result.lwc_text, lwc }) : undefined
-	const titles = [english.title, lwc_verse?.title].filter(title => title !== undefined)
+function format_verse_text({ verse, english_text, lwc_text, lwc }: { verse: VerseReference, english_text?: string, lwc_text?: string, lwc: string }): string[] {
+	const english = english_text === undefined ? undefined : split_title({ text: english_text, lwc: 'English' })
+	const lwc_verse = lwc_text === undefined ? undefined : split_title({ text: lwc_text, lwc })
+	const titles = [english?.title, lwc_verse?.title].filter(title => title !== undefined)
 	return [
 		...titles.map(title => `\\s1 ${title}`),
-		`\\p \\v ${result.verse.verse} ${mark_implicit_text(english.body)}`,
-		...lwc_verse ? [`\\p ${mark_implicit_text(lwc_verse.body)}`] : [],
+		...english ? [`\\p \\v ${verse.verse} ${mark_implicit_text(english.body)}`] : [],
+		...lwc_verse ? format_lwc_verse_text({ verse, body: lwc_verse.body, lwc, opens_verse: !english }) : [],
+	]
+}
+
+// A verse offering a Literal and a Dynamic rendering inline is given twice, once whole in each rendering, so the translator can read both as full verses.
+// Only the LWC text is split: beside it, the English text keeps its alternates inline.
+function format_lwc_verse_text({ verse, body, lwc, opens_verse }: { verse: VerseReference, body: string, lwc: string, opens_verse: boolean }): string[] {
+	const verse_marker = opens_verse ? `\\v ${verse.verse} ` : ''
+	const renderings = split_rendering_alternates({ text: body, lwc })
+	if (!renderings) return [`\\p ${verse_marker}${mark_implicit_text(body)}`]
+
+	const reference = `${verse.book} ${verse.chapter}:${verse.verse}`
+	return [
+		`\\p ${verse_marker}[${reference} Literal Rendering] ${mark_implicit_text(renderings.literal)}`,
+		'\\b',
+		`\\p [${reference} Dynamic Rendering] ${mark_implicit_text(renderings.dynamic)}`,
+	]
+}
+
+function convert_to_usfm_for_discern({ result, lwc, headings }: { result: CopilotDiscernResult, lwc: string, headings: CopilotBriefHeadingsResult }): string {
+	return [
+		...format_verse_text({ verse: result.verse, english_text: result.english_text, lwc_text: result.lwc_text, lwc }),
 		...result.notes.length ? [`\\s3 ${headings.semantic_notes}`] : [],
 		...result.notes.map(note => `\\li1 ${format_semantic_note(note)}`),
 	].join('\n')

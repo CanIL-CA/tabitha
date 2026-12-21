@@ -17,6 +17,7 @@ const notes_result: CopilotDiscernResult = { type: 'discern', verse: reference, 
 const brief_result: CopilotBriefResult = {
 	type: 'brief',
 	verse: reference,
+	english_text: 'For God loved...',
 	lwc_text: 'For God loved...',
 	semantic_notes: [],
 	tnn_available: true,
