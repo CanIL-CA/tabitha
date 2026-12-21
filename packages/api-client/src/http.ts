@@ -104,12 +104,10 @@ export function create_http_client(options: ClientOptions): HttpClient {
 
 		const content_type = res.headers?.get?.('content-type') ?? ''
 
-		// 1. Streaming (SSE / streams)
 		if (content_type.includes('text/event-stream')) {
 			return res.body as T
 		}
 
-		// 2. Binary / Downloads (file downloads, audio, zip)
 		if (
 			content_type.includes('application/octet-stream') ||
 			content_type.includes('application/zip') ||
@@ -118,7 +116,6 @@ export function create_http_client(options: ClientOptions): HttpClient {
 			return (await res.arrayBuffer()) as T
 		}
 
-		// 3. Plain text / Markdown / CSV
 		if (
 			content_type.includes('text/plain') ||
 			content_type.includes('text/markdown') ||
@@ -127,7 +124,6 @@ export function create_http_client(options: ClientOptions): HttpClient {
 			return (await res.text()) as T
 		}
 
-		// 4. Default: JSON
 		try {
 			return (await res.json()) as T
 		} catch {

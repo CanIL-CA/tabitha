@@ -98,9 +98,8 @@ export async function transform_target_encoding({ semantic_encoding, feature_map
 }
 
 function convert_old_values(value: string) {
-	// Originally paragraphs were marked with the category code 'R' and value '|'.
-	// That category code has expanded to include other format markers like 'Poetry Begin', so the new
-	// value of paragraphs is 'Paragraph', but some older encodings haven't been updated yet.
+	// Older encodings mark a paragraph with the value '|'. Newer ones use 'Paragraph', since the
+	// category code 'R' now covers other format markers too, like 'Poetry Begin'.
 	return value === '|' ? 'Paragraph' : value
 }
 

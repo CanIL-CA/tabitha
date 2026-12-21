@@ -1,7 +1,6 @@
 import { addIcon } from '@iconify/svelte'
 import { online } from 'svelte/reactivity/window'
 
-// https://developer.mozilla.org/en-US/docs/Web/API/Navigator/onLine
 // `online.current` is undefined on the server, so nothing renders as offline there.
 class NetworkState {
 	get is_offline() {

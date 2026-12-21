@@ -1,4 +1,3 @@
-// @ts-check
 import { expect, test, wait_for_hydration } from '@tabitha/vite-config/playwright'
 
 test('a queued create shows up as unsynced on the changes page', async ({ page }) => {

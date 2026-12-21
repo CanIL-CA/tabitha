@@ -18,7 +18,6 @@ import { get_user_names, type OntologyPermissions, type OntologyUser } from '@ta
 
 // Each change with who suggested, approved or rejected it, the suggester's comment, the reason for a rejection, and when
 // it was applied, taken from its events.
-// The columns are listed, not Changes.*, so the query reads the same before and after the old workflow columns are dropped.
 const CHANGE_ROWS = `
 	SELECT
 		Changes.id, concept_stem, concept_sense, concept_part_of_speech, data, action, version, status,

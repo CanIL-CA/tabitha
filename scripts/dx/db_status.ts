@@ -151,7 +151,6 @@ export async function inspect_databases(): Promise<DbStatus[]> {
 					const db = new Database(file_path)
 					const table_names = (db.query("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map(t => t.name)
 
-					// Match database tables
 					const is_auth = d1.binding.toLowerCase().includes('auth') || d1.database_name.toLowerCase().includes('auth')
 					const is_auth_table = table_names.includes('Users') || table_names.includes('Permissions')
 

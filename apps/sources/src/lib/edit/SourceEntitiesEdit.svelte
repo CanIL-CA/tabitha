@@ -16,6 +16,7 @@
 		get_action_range,
 		get_hover_range,
 		get_range_length,
+		is_drop_slot_unmoved,
 		is_entity_in_range,
 		is_hover_target_in_range,
 		is_slot_in_range,
@@ -81,11 +82,10 @@
 			return null
 		}
 		const entities = source_entities.slice(drag_range[0], drag_range[1] + 1)
-		const [start, first, ...rest] = entities
-		if (!first) {
-			// this is a single entity
-			return { shown_entities: [start], hidden_count: 0, closing_entity: undefined }
+		if (entities.length === 1) {
+			return { shown_entities: entities, hidden_count: 0, closing_entity: undefined }
 		}
+		const [start, first, ...rest] = entities
 		// this is a boundary - show one child (if present) and both boundary entities
 		return {
 			shown_entities: rest.length > 0 ? [start, first] : [start],
@@ -189,8 +189,7 @@
 	function drop_entities({ dragged_id, slot }: { dragged_id: number, slot: number }) {
 		const range = get_action_range({ entities: source_entities, id: dragged_id })
 
-		// a slot on either side of the dragged range is a no-op
-		if (!range || slot >= range[0] && slot <= range[1] + 1) return
+		if (!range || is_drop_slot_unmoved({ slot, range })) return
 
 		const range_length = get_range_length(range)
 

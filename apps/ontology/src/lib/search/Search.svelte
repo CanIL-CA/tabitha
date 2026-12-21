@@ -36,7 +36,6 @@
 	}
 </script>
 
-<!-- https://developer.mozilla.org/en-US/docs/Web/HTML/Element/search -->
 <search>
 	<!--
 		used role="search" ∵ https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/search#search_form_labels_and_accessibility.

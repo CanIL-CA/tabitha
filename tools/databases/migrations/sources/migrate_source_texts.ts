@@ -83,7 +83,6 @@ function read_tbta_rows({ tbta_source_from_input, tbta_source_name }: {
 	log.step(`Extracting relevant table names from ${tbta_source_from_input}...`)
 	const tbta_db = new Database(tbta_source_from_input, { readwrite: true, create: false }) // raw/Bible_YYYY-MM-DD.tbta.sqlite
 	try {
-		// https://bun.sh/docs/api/sqlite#reference
 		const tbta_source_tablenames = tbta_db.query<{ name: string }, []>(`
 			SELECT name
 			FROM sqlite_master
@@ -139,7 +138,7 @@ function clean_row({ Source, Reference, Verse, AnalyzedVerse, Notes }: { Source:
 	// Extract Book, Chapter, and Verse out of legacy reference strings -> (e.g. "Daniel 3:9" -> ["Daniel", "3", "9"])
 	const [, id_primary, id_secondary, id_tertiary] = /(.*) (\d+):(\d+)/.exec(Reference) ?? [undefined, '', '0', '0']
 
-	// As of Jul '26, TBTA is allowing whitespace garbage in, so these defensive techniques are being used to clean the data up before entering Tabitha's tables.
+	// TBTA lets stray whitespace through, so the text fields are cleaned up before they reach Tabitha's tables.
 	return {
 		type: Source,
 		reference: Reference,

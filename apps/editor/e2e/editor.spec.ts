@@ -4,15 +4,12 @@ test.describe('Editor Page E2E', () => {
 	test('renders editor textarea and action buttons', async ({ page }) => {
 		await page.goto('/')
 
-		// Main textarea should be visible
 		const textarea = page.locator('textarea')
 		await expect(textarea).toBeVisible()
 
-		// Clear button should be visible
 		const clear_btn = page.getByRole('button', { name: /clear/i })
 		await expect(clear_btn).toBeVisible()
 
-		// Check button should be visible
 		const check_btn = page.getByRole('button', { name: /check/i })
 		await expect(check_btn).toBeVisible()
 	})

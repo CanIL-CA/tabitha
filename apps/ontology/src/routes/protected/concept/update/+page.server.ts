@@ -6,8 +6,8 @@ import { error } from '@sveltejs/kit'
 import type { PageServerLoad } from './$types'
 
 // Reaching this page only requires PROTECTED_ACCESS (enforced in hooks.server.ts for all /protected
-// routes) -- UPDATE_CONCEPT is no longer required here, since a user without it can still submit an
-// edit, it just gets recorded as a suggestion instead of applied immediately (see add_change).
+// routes): a user without UPDATE_CONCEPT can still submit an edit, which is recorded as a
+// suggestion instead of applied immediately (see add_change).
 // A 'change' URL parameter prefills the form from a suggested update (and identifies the concept), for editing it.
 export async function load({ url: { searchParams }, locals }: Parameters<PageServerLoad>[0]) {
 	const db = locals.db_ontology

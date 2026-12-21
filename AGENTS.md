@@ -75,7 +75,7 @@ export const get_entity_id = (entity: SourceEntity): string => {
 
 ### 4. Code over comments
 
-Self-documenting code with descriptive naming is preferred over excessive commenting. Write code that makes intent instantly clear.
+Self-documenting code with descriptive naming is preferred over excessive commenting. Write code that makes intent instantly clear. A comment earns its place by saying why: a constraint, a reason, or an example the code can't carry. `bun run check:comments` flags the few cases a script can spot (bare links to general docs, `@ts-check` in TypeScript, numbered step titles).
 
 ```typescript
 // ❌ Avoid: Vague names patched with comments

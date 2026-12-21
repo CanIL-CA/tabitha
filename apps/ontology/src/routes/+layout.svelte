@@ -51,7 +51,6 @@
 	{@render children?.()}
 </main>
 
-<!-- https://daisyui.com/components/footer -->
 <Footer colors="bg-accent text-accent-content">
 	{#if user}
 		<div class="flex items-center gap-4">

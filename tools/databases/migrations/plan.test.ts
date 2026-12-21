@@ -217,8 +217,8 @@ describe('plan_migration', () => {
 		const date = '2026-08-29'
 		touch(`Bible_${date}.tbta.sqlite`)
 		touch(`Sources_Complex_${date}.tabitha.sqlite`)
-		// No English (or any other target-language) raw file staged at all -- unlike the old shared
-		// Targets database, this must not fail Sources or the other projects' migrations.
+		// No English (or any other target-language) raw file staged at all: this must not fail Sources or
+		// the other projects' migrations.
 
 		const plan = await plan_migration(date)
 

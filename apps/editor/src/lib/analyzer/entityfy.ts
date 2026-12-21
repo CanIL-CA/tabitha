@@ -35,12 +35,10 @@ export function entityfy(sentences: Sentence[]): EditorAnalyzedEntity[] {
 				]
 			}
 
-		} else if (category.endsWith('Phrase')) {
-			// A phrase start
+		} else if (is_phrase_start(token)) {
 			return [create_source_entity({ category, value: '(', features })]
 
-		} else if (category === '') {
-			// A phrase end
+		} else if (is_phrase_end(token)) {
 			return [create_source_entity({ value: ')' })]
 
 		} else if (token.lookup_results.length) {

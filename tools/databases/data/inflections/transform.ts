@@ -92,7 +92,6 @@ function process_to_csv({ content, part_of_speech }: {
 	}).join('\n')
 }
 
-// Allow running from CLI directly
 if (import.meta.main) {
 	const dir = process.argv[2] ?? '.'
 	await transform_inflections(dir)

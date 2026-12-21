@@ -125,4 +125,11 @@ export type RoleFilterRuleJson = TokenFilterJsonBase & {
 
 export type SensePriorityOverrideJson = Record<string, RoleFilterRuleJson>
 export type PriorityOverrideRule = [WordSense, SensePriorityOverrideJson]
+/**
+ * By default, senses with valid case frames are prioritized by letter (eg. -A is selected over -B).
+ * An override changes that priority for a word, based on filters applied to its arguments or usage.
+ * Overrides are ordered by priority, the first entry having the most. Only senses that differ from the
+ * default letter-based priority have one. An empty filter means the sense always applies as long as
+ * its case frame is valid.
+ */
 export type WordStemPriorityOverrides = [WordStem, PriorityOverrideRule[]]

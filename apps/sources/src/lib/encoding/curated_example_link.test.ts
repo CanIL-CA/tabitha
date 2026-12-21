@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { build_curated_example_link } from './curated_example_link'
-import type { CaseFrameIssue, ValidationIssue } from './validation'
+import type { CaseFrameIssue, ValidationIssue } from './validation/issues'
 import type { PageSourceEntity } from '#lib/types.js'
 import type { ConceptKey } from '@tabitha/types'
 

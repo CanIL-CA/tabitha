@@ -13,7 +13,6 @@
 
 	let copied = $state('')
 	async function copy() {
-		// https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText
 		await navigator.clipboard.writeText(content)
 
 		copied = content

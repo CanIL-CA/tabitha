@@ -54,7 +54,11 @@ export const is_entity_in_range = ({ id, range }: { id: number, range: IndexRang
 export const is_slot_in_range = ({ slot, range }: { slot: number, range: IndexRange | null }): boolean =>
 	!!range && slot > range[0] && slot <= range[1]
 
-export const is_hover_target_in_range = ({ target, range }: { target: HoverTarget, range: IndexRange | null }): boolean =>
+/** A slot inside the dragged range or on either end of it: dropping there leaves the entities where they are. */
+export const is_drop_slot_unmoved = ({ slot, range }: { slot: number, range: IndexRange }): boolean =>
+	slot >= range[0] && slot <= range[1] + 1
+
+export const is_hover_target_in_range =({ target, range }: { target: HoverTarget, range: IndexRange | null }): boolean =>
 	target.kind === 'entity'
 		? is_entity_in_range({ id: target.id, range })
 		: is_slot_in_range({ slot: target.slot, range })

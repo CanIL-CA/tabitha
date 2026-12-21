@@ -54,9 +54,6 @@ const GLOSS_CLASSIFIER_REGEX = /\((universal primitive|LDV|complex|complex alter
 /**
  * Normalizes user search wildcards (`*` and `#`) into SQL `LIKE` wildcard `%`.
  *
- * @param wildcard_str Search query string containing possible `*` or `#`
- * @returns Normalized SQL search pattern
- *
  * @example
  * normalize_wildcards("lov*") -> "lov%"
  * normalize_wildcards("gr#ce") -> "gr%ce"
@@ -67,9 +64,6 @@ export function normalize_wildcards(wildcard_str: string): string {
 
 /**
  * Parses a concept-sense key into its constituent stem and uppercase sense letter.
- *
- * @param key Potential concept sense identifier (e.g. "love-A")
- * @returns Parsed object with stem and sense, or null if key does not match
  *
  * @example
  * parse_concept_sense("love-A") -> { stem: "love", sense: "A" }
@@ -90,9 +84,6 @@ export function parse_concept_sense(key: string): { stem: string; sense: string 
  * a hyphen but a stem can, so hyphenated stems like "father-in-law" survive. Splitting rather than
  * matching `/^(.+?)-([A-Z])-(.+)$/` keeps it linear on keys from URL params, where that regex
  * backtracks quadratically.
- *
- * @param key Potential composite concept identifier (e.g. "love-A-Verb")
- * @returns Parsed ConceptKey object, or null if key does not match
  *
  * @example
  * parse_concept_key("love-A-Verb") -> { stem: "love", sense: "A", part_of_speech: "Verb" }
@@ -146,9 +137,6 @@ export function concepts_match({ a, b }: { a: ConceptCompare, b: ConceptCompare 
 
 /**
  * Strips dictionary classifier prefixes from a gloss definition.
- *
- * @param gloss Raw gloss text with potential classifier prefix
- * @returns Clean gloss text
  *
  * @example
  * strip_gloss_classifiers("(universal primitive) to know") -> "to know"
