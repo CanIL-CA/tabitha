@@ -124,19 +124,21 @@ function convert_to_usfm_for_brief({ result, lwc, headings, file }: { result: Co
 	const { title, body } = split_title({ text: result.lwc_text, lwc })
 	return [
 		...title ? [`\\s1 ${title}`] : [],
-		...format_brief_verse_text({ verse: result.verse, body, lwc }),
+		...format_lwc_verse_text({ verse: result.verse, body, lwc, opens_verse: true }),
 		...note_lines,
 	].join('\n')
 }
 
 // A verse offering a Literal and a Dynamic rendering inline is given twice, once whole in each rendering, so the translator can read both as full verses.
-function format_brief_verse_text({ verse, body, lwc }: { verse: VerseReference, body: string, lwc: string }): string[] {
+// Only the LWC text is split: beside it, the English text keeps its alternates inline.
+function format_lwc_verse_text({ verse, body, lwc, opens_verse }: { verse: VerseReference, body: string, lwc: string, opens_verse: boolean }): string[] {
+	const verse_marker = opens_verse ? `\\v ${verse.verse} ` : ''
 	const renderings = split_rendering_alternates({ text: body, lwc })
-	if (!renderings) return [`\\p \\v ${verse.verse} ${mark_implicit_text(body)}`]
+	if (!renderings) return [`\\p ${verse_marker}${mark_implicit_text(body)}`]
 
 	const reference = `${verse.book} ${verse.chapter}:${verse.verse}`
 	return [
-		`\\p \\v ${verse.verse} [${reference} Literal Rendering] ${mark_implicit_text(renderings.literal)}`,
+		`\\p ${verse_marker}[${reference} Literal Rendering] ${mark_implicit_text(renderings.literal)}`,
 		'\\b',
 		`\\p [${reference} Dynamic Rendering] ${mark_implicit_text(renderings.dynamic)}`,
 	]
@@ -149,7 +151,7 @@ function convert_to_usfm_for_discern({ result, lwc, headings }: { result: Copilo
 	return [
 		...titles.map(title => `\\s1 ${title}`),
 		`\\p \\v ${result.verse.verse} ${mark_implicit_text(english.body)}`,
-		...lwc_verse ? [`\\p ${mark_implicit_text(lwc_verse.body)}`] : [],
+		...lwc_verse ? format_lwc_verse_text({ verse: result.verse, body: lwc_verse.body, lwc, opens_verse: false }) : [],
 		...result.notes.length ? [`\\s3 ${headings.semantic_notes}`] : [],
 		...result.notes.map(note => `\\li1 ${format_semantic_note(note)}`),
 	].join('\n')

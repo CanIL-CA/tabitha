@@ -73,6 +73,22 @@ describe('convert_to_usfm', () => {
 		].join('\n'))
 	})
 
+	test('discern - keeps rendering alternatives inline in the English text but gives the LWC verse once whole in each rendering', () => {
+		const result = discern_result({
+			english_text: "(Literal) Jacob's tents. (Dynamic) Jacob's descendants. (End of Alternates) Even so.",
+			lwc_text: '(Terjemahan Harafiah) Kemah Yakub. (Terjemahan Dinamis) Keturunan Yakub. (Akhir Alternatif) Meskipun begitu.',
+		})
+
+		const sfm = convert_to_usfm({ result, lwc: 'Indonesian' })
+
+		expect(sfm).toBe([
+			"\\p \\v 1 (Literal) Jacob's tents. (Dynamic) Jacob's descendants. (End of Alternates) Even so.",
+			'\\p [Genesis 1:1 Literal Rendering] Kemah Yakub. Meskipun begitu.',
+			'\\b',
+			'\\p [Genesis 1:1 Dynamic Rendering] Keturunan Yakub. Meskipun begitu.',
+		].join('\n'))
+	})
+
 	test('brief - renders only the verse when every section is empty', () => {
 		const sfm = convert_to_usfm({ result: brief_result({ tnn_available: false }), lwc: 'English' })
 
