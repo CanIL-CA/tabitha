@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
-    "officeparser": "^8.9.0"
+    "officeparser": "^8.9.1"
   },
   "devDependencies": {
     "@tabitha/domain": "workspace:*",
@@ -39,6 +39,6 @@
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "typescript": "^6.0.3",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   }
 }
