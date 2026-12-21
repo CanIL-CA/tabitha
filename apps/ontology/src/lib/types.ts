@@ -1,13 +1,5 @@
 import type { OntologyStatus, ConceptKey, HowToEntry, Reference, PartOfSpeech, SourceEntity } from '@tabitha/types'
 
-export type DbRowExample = {
-	ref_type: string
-	ref_id_primary: number
-	ref_id_secondary: number
-	ref_id_tertiary: number
-	context_json: string
-}
-
 export type DbRowConcept = ConceptKey & {
 	id: string
 	level: number

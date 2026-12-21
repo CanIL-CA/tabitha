@@ -30,11 +30,11 @@
 
 ### 3. Concept Usage Examples API
 
-- `GET /examples?concept={concept}&part_of_speech={pos}` — Retrieves usage examples for an ontology concept along with current translation status.
+- `GET /examples?concept={concept}&part_of_speech={pos}` — Retrieves usage examples for an ontology concept along with current translation status. The examples come from each source text's Sources database ([ADR 0031](../../docs/decisions/0031-ontology-reads-examples-from-sources.md)).
   - **Query Params:**
     - `concept` (`string`, required) — Concept stem-sense identifier.
     - `part_of_speech` (`string`, required) — Part of speech (e.g. `Noun`, `Verb`).
-    - `source` (`string`, optional) — Source reference filter.
+    - `source` (`string`, optional) — One source text (`Bible`, `GrammarIntroduction` or `CommunityDevelopmentTexts`); every text when left out.
   - **Example:** `/examples?concept=love-B&part_of_speech=Noun`
 
 ---

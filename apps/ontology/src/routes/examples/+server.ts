@@ -2,7 +2,7 @@ import { PUBLIC_SOURCES_API_HOST } from '$app/env/public'
 import { error } from '@sveltejs/kit'
 import { cached_json, create_sources_client } from '@tabitha/api-client'
 import { STATUS_SOURCE_TEXT } from '@tabitha/domain/source'
-import { get_examples } from '#lib/server/ontology.js'
+import { get_examples } from '#lib/server/examples.js'
 import type { RequestHandler } from './$types'
 import type { ConceptExample, SourceStatus } from '@tabitha/types'
 
@@ -26,12 +26,12 @@ const ISOLATE_STATUS_CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutes
 const book_status_isolate_cache = new Map<string, CachedStatus>()
 const sources_client = create_sources_client({ base_url: PUBLIC_SOURCES_API_HOST, cache: true })
 
-export async function GET({ url: { searchParams }, locals: { db_ontology } }: Parameters<RequestHandler>[0]) {
+export async function GET({ url: { searchParams }, locals: { source_db } }: Parameters<RequestHandler>[0]) {
 	const concept = searchParams.get('concept') ?? error(400, 'Missing "concept" parameter')
 	const part_of_speech = searchParams.get('part_of_speech') ?? error(400, 'Missing "part_of_speech" parameter')
 	const source = searchParams.get('source') ?? ''
 
-	const examples = await get_examples(db_ontology)(concept, part_of_speech, source)
+	const examples = await get_examples({ source_db, concept, part_of_speech, source })
 	const examples_with_status = await fetch_statuses_by_book(examples)
 
 	return cached_json({ data: examples_with_status })

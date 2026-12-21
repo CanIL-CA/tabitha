@@ -47,6 +47,8 @@ const db_config_handle: Handle = async function db_config_handle({ event, resolv
 	const ontology_session = env.DB_Ontology.withSession(saved_bookmark)
 	event.locals.db_ontology = with_timeout({ db: ontology_session })
 	event.locals.db_auth = with_timeout({ db: env.DB_Auth.withSession() })
+	// Opened on use, so only a request for examples touches the Sources databases
+	event.locals.source_db = text => with_timeout({ db: env[`DB_Sources_${text}`].withSession() })
 
 	const response = await resolve(event)
 
