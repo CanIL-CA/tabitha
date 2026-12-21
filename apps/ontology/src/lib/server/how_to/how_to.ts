@@ -29,7 +29,6 @@ type DbHowToChange = {
 
 // Each how-to change with who suggested, approved or rejected it, the suggester's comment, and the reason for a
 // rejection, taken from its events.
-// The columns are listed, not How_To_Changes.*, so the query reads the same before and after the old workflow columns are dropped.
 const HOW_TO_CHANGE_ROWS = `
 	SELECT
 		How_To_Changes.id, how_to_id, stem, sense, part_of_speech, structure, action, data, status,

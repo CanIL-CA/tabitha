@@ -73,22 +73,3 @@ describe('backtranslate integration and helper pipeline functions', () => {
 		expect(result).toContain('Jesus')
 	})
 })
-
-// TODO need E2E testing for these
-// describe('structural', () => {
-// 	test('Imperatives', () => {
-// 		const test_tokens = tokenize_input('You(person) (imp) go. And you(person) (imp) be happy.')
-// 		const expected = 'Go. And be happy.'
-
-// 		const result = backtranslate2(test_tokens)
-// 		expect(result).toBe(expected)
-// 	})
-
-// 	test('Descriptive Relative Clauses', () => {
-// 		const test_tokens = tokenize_input('John [who was with Mary] read 2 books [_descriptive that were big].')
-// 		const expected = 'John, who was with Mary, read 2 books, that were big.'
-
-// 		const result = backtranslate2(test_tokens)
-// 		expect(result).toBe(expected)
-// 	})
-// })
