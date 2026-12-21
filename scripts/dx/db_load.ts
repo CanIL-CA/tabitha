@@ -55,8 +55,9 @@ export function parse_wrangler_jsonc(file_path: string): { d1_databases?: D1Data
 }
 
 /**
- * Snapshot files chosen by binding rather than by database name, for a long-lived database whose
- * name never changes (DB_Ontology): moving the pin is how local dev and CI get newer data.
+ * Snapshot files chosen by binding rather than by database name, for a database that is edited live
+ * rather than rebuilt by migration runs (DB_Ontology, DB_Sources_<text>): moving the pin is how local
+ * dev and CI get newer data.
  */
 export function read_pinned_snapshots(): Record<string, string> {
 	if (!existsSync(manifest_path)) return {}

@@ -38,7 +38,7 @@ export const desired_buckets: DesiredBucket[] = [
 		name: 'db-backups-private',
 		access: { type: 'none' },
 		reason:
-			"Complete copies of the Ontology and Sources databases, with every table, for our own backup and for building the Ontology test fixture (tools/databases's fixture:ontology). Written nightly beside the public downloads in db-backups by tools/databases/migrations/backup/index.ts. Private because the change tables hold comments and unapproved edits that the websites keep private. Copies expire because each one also has the changes from before it, and db-backups keeps every version of the rest.",
+			"Complete copies of the Ontology and Sources databases, with every table, for our own backup and for building the Ontology and Sources test fixtures (tools/databases's fixture:ontology and fixture:sources). Written nightly beside the public downloads in db-backups by tools/databases/migrations/backup/index.ts. Private because the change tables hold comments and unapproved edits that the websites keep private. Copies expire because each one also has the changes from before it, and db-backups keeps every version of the rest.",
 		expire_after_days: 90,
 		bound_in: null,
 	},
