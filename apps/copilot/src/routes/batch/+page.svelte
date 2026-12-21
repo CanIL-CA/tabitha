@@ -174,7 +174,7 @@
 			const book_code = USFM_BOOK_CODES[book] || book
 
 			const headings = await fetch_brief_headings(settings.lwc)
-			const document_options = { book, book_code, mode: settings.mode, results: fetched_results, lwc: settings.lwc, headings }
+			const document_options = { book, book_code, mode: settings.mode, results: fetched_results, lwc: settings.lwc, headings, show_english: settings.show_english }
 
 			const ref_string = range_mode === 'single_chapter'
 				? `${book_code} ${chapter} ${start_verse}-${end_verse}`

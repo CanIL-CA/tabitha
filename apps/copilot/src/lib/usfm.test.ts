@@ -18,6 +18,7 @@ function brief_result(overrides: Partial<CopilotBriefResult> = {}): CopilotResul
 	return {
 		type: 'brief',
 		verse,
+		english_text: 'In the beginning God created the heavens and the earth.',
 		lwc_text: 'In the beginning God created the heavens and the earth.',
 		semantic_notes: [],
 		tnn_available: true,
@@ -131,6 +132,37 @@ describe('convert_to_usfm', () => {
 			'\\b',
 			"\\p [Genesis 1:1 Dynamic Rendering] Jacob's descendants. Even so.",
 		].join('\n'))
+	})
+
+	test('brief - with English shown, keeps rendering alternatives inline in the English text but gives the LWC verse once whole in each rendering', () => {
+		const result = brief_result({
+			english_text: "Title: Jacob. (Literal) Jacob's tents. (Dynamic) Jacob's descendants. (End of Alternates) Even so.",
+			lwc_text: 'Judul: Yakub. (Terjemahan Harafiah) Kemah Yakub. (Terjemahan Dinamis) Keturunan Yakub. (Akhir Alternatif) Meskipun begitu.',
+		})
+
+		const sfm = convert_to_usfm({ result, lwc: 'Indonesian', show_english: true })
+
+		expect(sfm).toBe([
+			'\\s1 Jacob',
+			'\\s1 Yakub',
+			"\\p \\v 1 (Literal) Jacob's tents. (Dynamic) Jacob's descendants. (End of Alternates) Even so.",
+			'\\p [Genesis 1:1 Literal Rendering] Kemah Yakub. Meskipun begitu.',
+			'\\b',
+			'\\p [Genesis 1:1 Dynamic Rendering] Keturunan Yakub. Meskipun begitu.',
+		].join('\n'))
+	})
+
+	test('brief - gives the English text only once when English is the LWC', () => {
+		const sfm = convert_to_usfm({ result: brief_result(), lwc: 'English', show_english: true })
+
+		expect(sfm).toBe('\\p \\v 1 In the beginning God created the heavens and the earth.')
+	})
+
+	test('brief - leaves the English text out of the files without verse text', () => {
+		const result = brief_result({ lwc_text: 'Pada mulanya Allah menciptakan langit dan bumi.', tnn_notes: ['A note.'] })
+		const [, tnn_file] = convert_to_usfm_section_files({ book: 'Genesis', book_code: 'GEN', mode: 'brief', results: [result], lwc: 'Indonesian', lwc_code: 'ind', show_english: true })
+
+		expect(tnn_file.usfm).not.toContain('In the beginning')
 	})
 
 	test.each([

@@ -67,6 +67,13 @@
 	</div>
 {:else if result?.type === 'brief'}
 	<div class="w-full pb-8">
+		{#if settings.lwc !== 'English' && settings.show_english}
+			<div class="mt-3">
+				<div class="prose"><h4>{m.english_text()}</h4></div>
+				<p>{result.english_text}</p>
+			</div>
+		{/if}
+
 		<div class="mt-3">
 			<div class="prose"><h4>{m.lwc_named_text({ lwc: settings.lwc })}</h4></div>
 			<p>{result.lwc_text}</p>

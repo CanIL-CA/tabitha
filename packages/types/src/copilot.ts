@@ -46,6 +46,7 @@ export type CopilotDiscernResult = {
 export type CopilotBriefResult = {
 	type: 'brief'
 	verse: VerseReference
+	english_text: string
 	lwc_text: string
 	semantic_notes: CopilotNote[]
 	// false when Aquifer has no translator notes for the verse, leaving the TNN-based sections empty

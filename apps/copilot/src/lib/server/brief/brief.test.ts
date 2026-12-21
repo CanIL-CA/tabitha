@@ -47,6 +47,7 @@ describe('create_brief_for_verse', () => {
 		expect(result).toEqual({
 			type: 'brief',
 			verse,
+			english_text: input.notes_result.english_text,
 			lwc_text: input.notes_result.english_text,
 			semantic_notes: input.notes_result.notes,
 			tnn_available: false,
