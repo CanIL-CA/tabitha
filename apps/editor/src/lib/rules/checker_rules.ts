@@ -209,18 +209,6 @@ const checker_rules_json: CheckerRuleJson[] = [
 		},
 		'comment': "eg 'the brother of John and Mary' is interpreted as 'the brother of John, and Mary', but may not be intended. See the warning for a coordinated noun that has nothing to be coordinated with",
 	},
-	// TODO redo with the new time-long-hours etc concepts in the Ontology
-	// {
-	// 	'name': 'Avoid vague units of time',
-	// 	'trigger': { 'stem': 'short|long|some' },
-	// 	'context': {
-	// 		'precededby': { 'token': 'For|for', 'skip': { 'token': 'a' } },
-	// 		'followedby': { 'stem': 'time' },
-	// 	},
-	// 	'suggest': {
-	// 		'message': "Try using more specific units of time (eg. 'for many years') or express it in a different way (eg. 'for much time').",
-	// 	},
-	// },
 	{
 		'name': 'Suggest a comma after temporal phrase "One day/morning/evening..."',
 		'trigger': { 'token': 'day|morning|afternoon|evening|night|week|month|year' },

@@ -28,9 +28,8 @@ const GATEWAY_ATTEMPT_TIMEOUT_MS = 120_000
 // own, so this is a backstop just past that, for a stall the gateway doesn't catch, such as
 // one mid-body.
 const REQUEST_TIMEOUT_MS = 390_000
-// Vertex AI's REST API version the gateway forwards to -- matches what @google/genai's SDK sent
-// by default (its internal VERTEX_AI_API_DEFAULT_VERSION), kept in sync now that this package
-// builds the request by hand instead of going through that SDK.
+// Vertex AI's REST API version the gateway forwards to: the default of @google/genai's SDK (its
+// internal VERTEX_AI_API_DEFAULT_VERSION). This package builds the request by hand, so keep the two in step.
 const VERTEX_API_VERSION = 'v1beta1'
 
 // Exported so a caller storing vectors can tell when they were made by a different model.
@@ -237,9 +236,9 @@ function merge_defaults(...layers: (AiCallDefaults | undefined)[]): AiCallDefaul
 /**
  * Same route + resource path @google/genai's SDK builds for `vertexai: true` with a
  * `httpOptions.baseUrl` override: `{baseUrl}/{apiVersion}/projects/{project}/locations/{location}/
- * publishers/google/models/{model}:generateContent`. Traced directly from the SDK's own
- * `ApiClient.constructUrl`/`shouldPrependVertexProjectPath` and `tModel` so this hand-rolled
- * request matches what was previously sent, byte for byte.
+ * publishers/google/models/{model}:generateContent`. Traced from the SDK's own
+ * `ApiClient.constructUrl`/`shouldPrependVertexProjectPath` and `tModel`, so this request matches
+ * the SDK's byte for byte.
  */
 export function build_gateway_url(gateway: AiGatewayConfig): string {
 	return build_model_url({ gateway, model_method: `${FIXED_MODEL}:generateContent` })

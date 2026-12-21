@@ -231,8 +231,6 @@ async function request_translations({ requests, ai }: { requests: TranslationReq
 	}
 }
 
-// main
-
 export async function create_brief_for_verse({ input, ai, on_step }: BriefOptions): Promise<CopilotBriefResult | CopilotErrorResult> {
 	function to_translate(text: string): string {
 		return mark_for_translation({ text, target_language: input.settings.lwc })

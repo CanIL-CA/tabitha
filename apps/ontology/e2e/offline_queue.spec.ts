@@ -1,4 +1,3 @@
-// @ts-check
 import { expect, test } from '@tabitha/vite-config/playwright'
 
 test('an edit made while offline is queued locally, then syncs once back online', async ({ page }) => {

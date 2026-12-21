@@ -135,7 +135,6 @@ export async function scan_secrets(): Promise<{ scanned: number; found: number; 
 				}
 			})
 
-			// Check template
 			const file_name = file_path.split('/').pop() ?? ''
 			if (file_name === '.env') {
 				lines.forEach((line, idx) => {

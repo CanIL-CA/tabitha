@@ -9,9 +9,7 @@ export function check_snake_case_functions({ file_path, lines }: {
 		const trimmed = line.trim()
 		if (trimmed.startsWith('//') || trimmed.startsWith('*')) return
 
-		// Match function declaration: function camelCase(
 		const func_decl_match = trimmed.match(/\bfunction\s+([a-z]+[A-Z][a-zA-Z0-9]*)\s*\(/)
-		// Match const fn = (...) => or const fn = function
 		const const_fn_match = trimmed.match(/\b(?:const|let)\s+([a-z]+[A-Z][a-zA-Z0-9]*)\s*=\s*(?:\([^)]*\)|[a-zA-Z0-9_]+)\s*=>/)
 
 		const camel_name = func_decl_match?.[1] || const_fn_match?.[1]

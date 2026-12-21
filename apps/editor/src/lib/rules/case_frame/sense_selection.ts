@@ -14,14 +14,9 @@ import type {
 import type { RuleTriggerContext } from '#lib/rules/types.js'
 
 /**
- * By default, senses with valid case frames are prioritized by letter (eg. -A is selected over -B).
- * These rules allow overriding that priority based on filters applied to the verb arguments.
- * They are ordered by priority, where the first entry in the array has the most priority.
- * Note that not all senses have a rule, only those that are different from the default letter-based priority.
- * 
- * An empty filter means that sense will always apply as long as its case frame is valid.
- * A sense can also have multiple rows in case there are multiple incompatible filters to check. (see take-B)
- * 
+ * Overrides based on filters applied to the verb arguments.
+ * A sense can have multiple rows in case there are multiple incompatible filters to check. (see take-B)
+ *
  * The order of the priorities mostly makes sense when referring to the theta-grids in the Ontology,
  * as overlapping and compatible argument structures need to be considered.
  */
@@ -350,13 +345,8 @@ const verb_sense_priority_overrides: WordStemPriorityOverrides[] = [
 ]
 
 /**
- * By default, senses with valid case frames are prioritized by letter (eg. -A is selected over -B).
- * These rules allow overriding that priority based on filters applied to the adjective arguments.
- * They are ordered by priority, where the first entry in the array has the most priority.
- * Note that not all senses have a rule, only those that are different from the default letter-based priority.
- * 
- * An empty filter means that sense will always apply as long as its case frame is valid.
- * 
+ * Overrides based on filters applied to the adjective arguments.
+ *
  * Many adjective sense B's have a nominal argument where sense A does not, so if sense B has a
  * valid argument, it needs to be entered here in order to prioritize it over sense A.
  */
@@ -400,14 +390,7 @@ const adjective_sense_priority_overrides: WordStemPriorityOverrides[] = [
 	['wide', [['wide-B', { }]]],
 ]
 
-/**
- * By default, senses with valid case frames are prioritized by letter (eg. -A is selected over -B).
- * These rules allow overriding that priority based on filters applied to the adposition usage.
- * They are ordered by priority, where the first entry in the array has the most priority.
- * Note that not all senses have a rule, only those that are different from the default letter-based priority.
- * 
- * An empty filter means that sense will always apply as long as its case frame is valid.
- */
+/** Overrides based on filters applied to the adposition usage. */
 const adposition_sense_priority_overrides: WordStemPriorityOverrides[] = [
 	['at', [
 		['at-B', { 'in_noun_phrase': { 'tag': { 'noun_category': 'temporal' } } }],

@@ -31,9 +31,6 @@ export const TRAILING_COMMAS_REGEX = /,(\s*[}\]])/g
  * Strips comments and trailing commas from a JSONC (JSON with Comments) string,
  * producing clean, standard JSON ready for `JSON.parse()`. Scans character by character so
  * anything inside a string -- a URL's `//`, a glob's `/*`, a literal `,}` -- is left alone.
- *
- * @param jsonc Raw JSON with Comments string
- * @returns Clean standard JSON string
  */
 export function strip_jsonc_comments(jsonc: string): string {
 	let output = ''

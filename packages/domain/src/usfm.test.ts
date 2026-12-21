@@ -19,8 +19,7 @@ describe('USFM_BOOK_CODES', () => {
 	})
 
 	// Guards against the two book-name lists drifting apart. A key that isn't a canonical
-	// BIBLE_BOOKS name looks harmless but silently resolves to `undefined` at every call
-	// site -- which is exactly what the 'Song of Songs' spelling used to do.
+	// BIBLE_BOOKS name looks harmless but silently resolves to `undefined` at every call site.
 	test('every key is a canonical BIBLE_BOOKS name', () => {
 		const canonical_names = Object.values(BIBLE_BOOKS)
 		expect(Object.keys(USFM_BOOK_CODES).toSorted()).toEqual(canonical_names.toSorted())

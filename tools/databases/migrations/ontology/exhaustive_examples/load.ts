@@ -30,12 +30,7 @@ function clear_examples_table(db_ontology: Database) {
 	db_ontology.run('UPDATE Concepts SET occurrences = 0')
 }
 
-/**
- * 
- * @param db_ontology The Tabitha ontology database
- * @param db_sources The Tabitha sources databases, one per source text
- * @param db_sources_complex The Tabitha sources database after Complex Concept Insertion rules have been applied
- */
+/** `db_sources_complex` is the Sources database after the Complex Concept Insertion rules have been applied. */
 async function find_exhaustive_occurrences({ db_ontology, db_sources, db_sources_complex }: {
 	db_ontology: Database
 	db_sources: Database[]

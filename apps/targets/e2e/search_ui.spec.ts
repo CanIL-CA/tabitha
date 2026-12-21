@@ -5,7 +5,6 @@ test.describe('Search UI Flow', () => {
 		const returnToParam = encodeURIComponent(JSON.stringify({ app: 'ontology', q: 'david' }))
 		await page.goto(`/English/search?q=david&return_to=${returnToParam}`)
 
-		// Check search input value
 		const searchInput = page.locator('input[type="search"]')
 		await expect(searchInput).toHaveValue('david')
 

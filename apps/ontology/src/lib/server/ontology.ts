@@ -174,7 +174,7 @@ const CONCEPT_LEVEL_SQL = `
 		AND Concepts.part_of_speech = Complex_Terms.part_of_speech`
 
 /**
- * The hints the public simplification_hints API returns. Entries no longer record a status or level, so
+ * The hints the public simplification_hints API returns. Entries don't record a status or level, so
  * both come from the hint's concept: "in ontology" at the concept's level, or "not used" at level -1.
  */
 export const get_public_simplification_hints = (db: D1DatabaseSession) => async (filter: ConceptSearchFilter): Promise<SimplificationHint[]> => {

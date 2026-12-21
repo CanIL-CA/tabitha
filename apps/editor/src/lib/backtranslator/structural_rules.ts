@@ -409,7 +409,6 @@ const structural_rules_json: BuiltInRule[] = [
 			trigger: create_token_filter({ 'tag': { 'clause_type': 'main_clause' } }),
 			context: create_context_filter({ }),
 			action: ({ tokens, trigger_index, trigger_token }) => {
-				// Check if there is a dynamic|literal pairing anywhere within the sentence
 				if (!has_literal_pairing(trigger_token.sub_tokens)) {
 					return trigger_index + 1
 				}
@@ -429,15 +428,20 @@ const structural_rules_json: BuiltInRule[] = [
 					return clause_tokens.some(token => token.pairing_type === 'dynamic-literal' || has_literal_pairing(token.sub_tokens))
 				}
 
+				function is_dynamic_literal_pairing(token: Token): token is Token & { pairing: Token } {
+					return token.pairing !== null && token.pairing_type === 'dynamic-literal'
+				}
+
+				function with_literal_as_main_token(token: Token & { pairing: Token }): Token {
+					return { ...token.pairing, pairing: { ...token, pairing: null } }
+				}
+
 				function with_literal_pairing(clause_tokens: Token[]): Token[] {
 					const new_tokens = [...clause_tokens]
 					for (let i = 0; i < new_tokens.length; i++) {
 						const token = new_tokens[i]
-						if (token.pairing && token.pairing_type === 'dynamic-literal') {
-							// switch the pairing around
-							const literal_token = { ...token.pairing }
-							literal_token.pairing = { ...token, pairing: null }
-							new_tokens[i] = literal_token
+						if (is_dynamic_literal_pairing(token)) {
+							new_tokens[i] = with_literal_as_main_token(token)
 						} else if (token.sub_tokens.length > 0) {
 							new_tokens[i] = { ...token, sub_tokens: with_literal_pairing(token.sub_tokens) }
 						}

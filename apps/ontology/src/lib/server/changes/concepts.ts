@@ -101,30 +101,31 @@ const SORTING_RANK = new Map(SORTING_SEQUENCE.split('').map((char, index) => [ch
  * Returns a negative number if a < b, positive if a > b, and 0 if equal.
  */
 export function compare_stems({ a, b }: { a: string, b: string }): number {
-	let i = 0, j = 0
+	let a_index = 0, b_index = 0
 
 	while (true) {
-		// advance i to next valid char in a
-		while (i < a.length && !SORTING_RANK.has(a[i])) i++
+		a_index = next_ranked_index({ text: a, from: a_index })
+		b_index = next_ranked_index({ text: b, from: b_index })
 
-		// advance j to next valid char in b
-		while (j < b.length && !SORTING_RANK.has(b[j])) j++
+		const a_ended = a_index >= a.length
+		const b_ended = b_index >= b.length
+		if (a_ended && b_ended) return 0
+		if (a_ended) return -1
+		if (b_ended) return 1
 
-		// both exhausted → equal
-		if (i >= a.length && j >= b.length) return 0
+		const a_rank = SORTING_RANK.get(a[a_index])!
+		const b_rank = SORTING_RANK.get(b[b_index])!
+		if (a_rank !== b_rank) return a_rank - b_rank
 
-		// one exhausted → shorter (in valid chars) first
-		if (i >= a.length) return -1
-		if (j >= b.length) return 1
-
-		const ra = SORTING_RANK.get(a[i])! // already known that a[i] exists in SORTING_RANK
-		const rb = SORTING_RANK.get(b[j])!
-
-		if (ra !== rb) return ra - rb
-
-		i++
-		j++
+		a_index++
+		b_index++
 	}
+}
+
+function next_ranked_index({ text, from }: { text: string, from: number }): number {
+	let index = from
+	while (index < text.length && !SORTING_RANK.has(text[index])) index++
+	return index
 }
 
 async function find_concept_position({ db, data }: { db: D1DatabaseSession, data: ConceptKey }): Promise<number> {

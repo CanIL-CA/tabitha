@@ -137,8 +137,9 @@ Active Endpoints:`)
 				if (error) {
 					console.error(`${prefix} Unexpected error:`, error.message)
 				}
-				// If an app crashes unexpectedly, kill the rest to avoid orphaned services
-				if (!terminating && exit_code !== 0 && exit_code !== null) {
+				const crashed = exit_code !== 0 && exit_code !== null
+				// Stop the other apps too, so none is left running on its own
+				if (crashed && !terminating) {
 					app_processes.delete(app.id)
 					console.error(`${prefix} crashed with exit code ${exit_code}. Shutting down all apps...`)
 					await terminate_apps()
@@ -222,9 +223,9 @@ Active Endpoints:`)
 		}
 	})
 	// Without this, readline (attached to a TTY) absorbs the first Ctrl+C into its own
-	// 'pause' event instead of letting it reach process's 'SIGINT' -- only the second
-	// Ctrl+C would actually trigger terminate_apps(), which now matters more than before
-	// since the detached children no longer get a free group-wide SIGINT from the terminal.
+	// 'pause' event instead of letting it reach process's 'SIGINT', so only the second
+	// Ctrl+C would trigger terminate_apps(). The detached children don't get the terminal's
+	// group-wide SIGINT, so they depend on this.
 	rl.on('SIGINT', () => terminate_apps())
 
 	process.on('SIGINT', terminate_apps)

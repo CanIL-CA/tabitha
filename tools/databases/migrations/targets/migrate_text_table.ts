@@ -32,7 +32,6 @@ function transform_tbta_data(tbta_db: Database): TransformedData[] {
 	function extract_table_names() {
 		log.step(`Extracting relevant table names from ${tbta_db.filename}...`)
 
-		// https://bun.sh/docs/api/sqlite#reference
 		const all_table_names = tbta_db.query<{ name: string }, []>(`
 			SELECT *
 			FROM sqlite_master

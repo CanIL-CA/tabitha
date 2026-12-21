@@ -1,4 +1,3 @@
-// @ts-check
 import { expect, test, wait_for_hydration } from '@tabitha/vite-config/playwright'
 
 test('search bar parses reference and redirects to verse page', async ({ page }) => {

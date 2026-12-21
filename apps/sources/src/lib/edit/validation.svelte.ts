@@ -1,6 +1,6 @@
 import { untrack } from 'svelte'
 import { describe_issue, type DescribedIssue } from '#lib/encoding/validation_messages.js'
-import { validate_encoding, type ValidationResult } from '#lib/encoding/validation.js'
+import { validate_encoding, type ValidationResult } from '#lib/encoding/validation/validate_encoding.js'
 import type { SensesByConcept } from '#lib/data/ontology_senses.js'
 import type { PageSourceEntity } from '#lib/types.js'
 

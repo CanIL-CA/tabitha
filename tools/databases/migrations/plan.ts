@@ -48,11 +48,9 @@ export async function plan_migration(run: string): Promise<MigrationPlan> {
 	const sources_tasks = await Promise.all(
 		SOURCE_TEXTS.map(text => plan_rebuild_task({ id: `Sources_${text}`, family: 'Sources', input_names: [text], schema_version: SOURCES_SCHEMA_VERSION, run, hard_required: [] })),
 	)
-	// Each target-language project is its own independent task: unlike the old single shared
-	// Targets database, one project's migration no longer requires any other project (including
-	// English) to be present or unchanged -- that's the isolation the per-project split is for.
-	// None are hard-required at plan time; a project with no raw file staged yet (e.g. mid-onboarding)
-	// simply has nothing to build, rather than failing every other project's migration too.
+	// Each target-language project is its own task: one project's migration doesn't need any other
+	// project (English included) to be present or unchanged. None are required at plan time; a project
+	// with no raw file staged yet (e.g. mid-onboarding) has nothing to build, and doesn't fail the others.
 	const targets_tasks = await Promise.all(
 		TARGET_PROJECTS.map(project => plan_rebuild_task({ id: `Targets_${project}`, family: 'Targets', input_names: [project], schema_version: TARGETS_SCHEMA_VERSION, run, hard_required: [] })),
 	)
@@ -93,10 +91,9 @@ async function plan_rebuild_task({ id, family, input_names, schema_version, run,
 	// keeps its old tables, so the task rebuilds from every input as though there were no prior output.
 	const outdated = latest_output_file !== undefined && !is_schema_version({ version: latest_schema_version, schema: schema_version })
 	const previous_output_file = outdated ? undefined : latest_output_file
-	// !buildable means no raw input has ever been staged for this task -- distinct from
-	// "no prior output exists", which without this check would otherwise read as "do a full build"
-	// with nothing to build from (relevant once a project can be registered before its first raw
-	// file lands, now that each target-language project is independently plannable).
+	// !buildable means no raw input has ever been staged for this task, which a project registered
+	// before its first raw file lands can be. Without this check, "no prior output exists" would read
+	// as "do a full build" with nothing to build from.
 	const changed = buildable && (changed_inputs.length > 0 || !previous_output_file)
 
 	const output_file = changed ? `raw/${id}_${run}.tabitha.sqlite` : latest_output_file!

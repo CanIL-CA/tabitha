@@ -64,25 +64,27 @@ export function textify(sentences: Sentence[]): string {
 	}
 }
 
+const SPACED_VERSE_REFERENCE_HYPHEN = / - /g
+const SPACE_BEFORE_CLOSING_PUNCTUATION = / ([.,:?!>)}])/g
+const SPACE_AFTER_OPENING_BRACKET = /([<({]) /g
+const SPACE_AFTER_VERSE_REFERENCE_COLON = /(\d:) (\d)/g
+const COMMA_BEFORE_PUNCTUATION = /,([,.:?!])/g
+const SPACE_AFTER_OPENING_QUOTE = /, " /g
+const SPACE_BEFORE_CLOSING_QUOTE = /([.?!]) "/g
+const ADJACENT_IMPLICIT_MARKERS = />> <</g
+const ADJACENT_IMPLICIT_NECESSARY_MARKERS = /([^>])> <([^<])/g
+const COMMA_AFTER_IMPLICIT_NECESSARY_MARKER = /([^>])>,/g
+
 export function find_replace(text: string): string {
 	return text
-		// remove both spaces around hyphen (found in verse references)
-		.replace(/ - /g, '-')
-		// always remove spaces before certain punctuation
-		.replace(/ ([.,:?!>)}])/g, '$1')
-		// always remove spaces after some punctuation
-		.replace(/([<({]) /g, '$1')
-		// remove spaces after a verse-reference colon
-		.replace(/(\d:) (\d)/g, '$1$2')
-		// remove comma before other punctuation
-		.replace(/,([,.:?!])/g, '$1')
-		// remove spaces after opening quotes
-		.replace(/, " /g, ', "')
-		// remove spaces before closing quotes
-		.replace(/([.?!]) "/g, '$1"')
-		// remove neighboring implicit markers
-		.replace(/>> <</g, ' ')
-		.replace(/([^>])> <([^<])/g, '$1 $2')
-		// move comma into the implicitNecessary marking
-		.replace(/([^>])>,/g, '$1,>')
+		.replace(SPACED_VERSE_REFERENCE_HYPHEN, '-')
+		.replace(SPACE_BEFORE_CLOSING_PUNCTUATION, '$1')
+		.replace(SPACE_AFTER_OPENING_BRACKET, '$1')
+		.replace(SPACE_AFTER_VERSE_REFERENCE_COLON, '$1$2')
+		.replace(COMMA_BEFORE_PUNCTUATION, '$1')
+		.replace(SPACE_AFTER_OPENING_QUOTE, ', "')
+		.replace(SPACE_BEFORE_CLOSING_QUOTE, '$1"')
+		.replace(ADJACENT_IMPLICIT_MARKERS, ' ')
+		.replace(ADJACENT_IMPLICIT_NECESSARY_MARKERS, '$1 $2')
+		.replace(COMMA_AFTER_IMPLICIT_NECESSARY_MARKER, '$1,>')
 }

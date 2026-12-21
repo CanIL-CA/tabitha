@@ -7,12 +7,7 @@
  */
 export const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
 
-/**
- * Type guard verifying whether a string is a valid `YYYY-MM-DD` ISO date string.
- *
- * @param value String value to validate
- * @returns True if value conforms to YYYY-MM-DD
- */
+/** Whether a string is a valid `YYYY-MM-DD` ISO date. */
 export function is_iso_date(value: string): boolean {
 	return ISO_DATE_REGEX.test(value)
 }
