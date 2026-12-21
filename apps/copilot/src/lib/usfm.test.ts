@@ -106,11 +106,15 @@ describe('convert_to_usfm', () => {
 		expect(sfm).toBe('\\p \\v 1 The LORD Almighty says these things \\add <<to you>>\\add*.')
 	})
 
-	test('brief - leaves rendering alternatives inline as the LWC wrote them', () => {
+	test('brief - gives a verse with rendering alternatives once whole in each rendering', () => {
 		const lwc_text = "(Literal) Jacob's tents. (Dynamic) Jacob's descendants. (End of Alternates) Even so."
 		const sfm = convert_to_usfm({ result: brief_result({ lwc_text }), lwc: 'English' })
 
-		expect(sfm).toBe(`\\p \\v 1 ${lwc_text}`)
+		expect(sfm).toBe([
+			"\\p \\v 1 [Genesis 1:1 Literal Rendering] Jacob's tents. Even so.",
+			'\\b',
+			"\\p [Genesis 1:1 Dynamic Rendering] Jacob's descendants. Even so.",
+		].join('\n'))
 	})
 
 	test.each([

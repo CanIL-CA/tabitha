@@ -1,5 +1,6 @@
 import { split_decision_lines } from './decision_text'
 import { BRIEF_HEADINGS_ENGLISH, lwc_info } from './lookups'
+import { split_rendering_alternates } from './rendering_alternates'
 import type { CopilotBriefHeadingsResult, CopilotBriefResult, CopilotBriefSection, CopilotDiscernResult, CopilotNote, CopilotResult, VerseReference } from '@tabitha/types'
 import type { CopilotMode } from '#lib/types.js'
 
@@ -123,9 +124,22 @@ function convert_to_usfm_for_brief({ result, lwc, headings, file }: { result: Co
 	const { title, body } = split_title({ text: result.lwc_text, lwc })
 	return [
 		...title ? [`\\s1 ${title}`] : [],
-		`\\p \\v ${result.verse.verse} ${mark_implicit_text(body)}`,
+		...format_brief_verse_text({ verse: result.verse, body, lwc }),
 		...note_lines,
 	].join('\n')
+}
+
+// A verse offering a Literal and a Dynamic rendering inline is given twice, once whole in each rendering, so the translator can read both as full verses.
+function format_brief_verse_text({ verse, body, lwc }: { verse: VerseReference, body: string, lwc: string }): string[] {
+	const renderings = split_rendering_alternates({ text: body, lwc })
+	if (!renderings) return [`\\p \\v ${verse.verse} ${mark_implicit_text(body)}`]
+
+	const reference = `${verse.book} ${verse.chapter}:${verse.verse}`
+	return [
+		`\\p \\v ${verse.verse} [${reference} Literal Rendering] ${mark_implicit_text(renderings.literal)}`,
+		'\\b',
+		`\\p [${reference} Dynamic Rendering] ${mark_implicit_text(renderings.dynamic)}`,
+	]
 }
 
 function convert_to_usfm_for_discern({ result, lwc, headings }: { result: CopilotDiscernResult, lwc: string, headings: CopilotBriefHeadingsResult }): string {
