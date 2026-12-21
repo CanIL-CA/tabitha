@@ -66,4 +66,20 @@ describe('split_rendering_alternates', () => {
 	])('leaves the verse unsplit for %s', (_, lwc, text) => {
 		expect(split_rendering_alternates({ text, lwc })).toBeUndefined()
 	})
+
+	test('leaves Swahili unsplit when a wrapped alternative holds nested supplied words', () => {
+		const text = '<Literal: Arkipo, <<anayehubiri <<Injili>> nasi>>.> <Dynamic: Arkipo, kama askari.> Tunasalimia kanisa.'
+
+		expect(split_rendering_alternates({ text, lwc: 'Swahili' })).toBeUndefined()
+	})
+
+	// Timing is the outcome here: CodeQL flagged the wrapped-alternative pattern for exponential backtracking.
+	test('reads a long run of supplied-word brackets quickly', () => {
+		const text = `<Literal:<<${'>><<'.repeat(26)}`
+
+		const start = performance.now()
+		split_rendering_alternates({ text, lwc: 'Swahili' })
+
+		expect(performance.now() - start).toBeLessThan(100)
+	})
 })

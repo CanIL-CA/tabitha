@@ -70,7 +70,7 @@ function segment_labelled({ literal, dynamic, end }: { literal: string, dynamic:
 }
 
 // Swahili wraps each alternative whole, as in "<Literal: …> <Dynamic: …>", so every one is closed.
-const WRAPPED_ALTERNATIVE = /<(Literal|Dynamic)(?: Alternate)?:\s*((?:<<.*?>>|[^<>])*)>/
+const WRAPPED_ALTERNATIVE = /<(Literal|Dynamic)(?: Alternate)?:\s*((?:<<[^<>]*>>|[^<>])*)>/
 const SIDE_BY_WRAPPER: Record<string, Side> = { Literal: 'literal', Dynamic: 'dynamic' }
 
 function segment_wrapped(text: string): Segment[] {
