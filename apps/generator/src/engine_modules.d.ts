@@ -10,6 +10,11 @@ declare module '#engine/tbta.wasm' {
 	export default wasm_module
 }
 
+declare module '#engine/rules.json' {
+	const rules: { rules_version: number }
+	export default rules
+}
+
 // Bundled as Data modules (see "rules" in wrangler.jsonc).
 declare module '#engine/*.sqlite' {
 	const bytes: ArrayBuffer

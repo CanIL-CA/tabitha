@@ -20,12 +20,17 @@
 		"crons": [
 			"0 */12 * * *", // every 12 hours, 00:00 UTC and 12:00 UTC -- ontology's concept embeddings sync
 			"*/15 * * * *", // every 15 minutes -- health check of each production app's public URL
+			"5,20,35,50 * * * *", // every 15 minutes, between health checks -- sources' exhaustive examples update
 		]
 	},
 	"services": [
 		{
 			"binding": "ONTOLOGY",
 			"service": "ontology"
+		},
+		{
+			"binding": "SOURCES",
+			"service": "sources"
 		}
 	]
 	// No "previews" block: scheduler gets no per-PR Previews (it has no deploy:preview script), since

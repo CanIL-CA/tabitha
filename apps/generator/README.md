@@ -72,6 +72,7 @@ Three things get produced, and each changes for different reasons:
 | The engine's exported functions, such as `GenerateVerseFromEncoding`'s signature | Yes | No | Yes, and `src/engine.ts` has to match |
 | An analyst edits English's rules, lexicon or mappings, so TBTA delivers a new export | No | Yes (prepare English again) | Yes (new `EXPORT_DATE`; the Worker bundles the pair at build time) |
 | The Ontology changes (concepts, glosses) within version 3.x or 4.x | No | Yes (the Ontology, and English mapped to its version) | Yes (new `ONTOLOGY_VERSION`) |
+| New complex concept insertion rules are imported into the live Ontology (`rules:import production`, which raises its version) | No | Yes (the Ontology at that version, and English mapped to it) | Yes (new `ONTOLOGY_VERSION`). Until then, Sources' scheduled examples update refuses every run, because the generator reports the old `ComplexConceptInsertionRulesVersion`. |
 | The Ontology reaches version 5.0.0 | Yes: the engine refuses an Ontology of 5.0.0 or later | Yes | Yes |
 | A new target language | No | Yes (a new database) | Yes, and the Worker has to hold it (see "What this first version leaves out") |
 | Worker code, a pin, a workspace dependency, or `wrangler.jsonc` | No | No | Yes |
@@ -139,6 +140,9 @@ Running against a different Ontology or language therefore needs no rebuild of t
     - `audience` is 1 to 5 (default 1). `AUDIENCES` in `src/engine.ts` names them, in the order of the English database's `Properties.Audiences`; sources' panel shows those names.
     - `segment` is where generation stops: `complex_concept_insertion`, `last_structured` or `last` (default).
   - **Response:** `{ text }`, `400 { error }` for a bad request, or `422 { error, log }` when the engine produced nothing.
+- `POST /generate/batch`: generates up to 100 verses in one call, for callers that need many. A request can reach at most 32 Workers through service bindings, so one call per verse doesn't scale. Sources' scheduled examples update sends 50 at a time.
+  - **Body:** `{ jobs: [...] }`, each job shaped like a `/generate` body. One invalid job fails the whole batch with `400 { error }` naming it.
+  - **Response:** `{ rules_version, results }`. `results` has one `{ text }` or `{ error, log }` per job, in order, so a verse the engine can't generate doesn't fail the others. `rules_version` is `Properties.ComplexConceptInsertionRulesVersion` of the bundled Ontology, which `scripts/fetch_engine.ts` writes to `engine/rules.json`. Sources compares it with the live Ontology's before it records any examples.
 - `POST /warm`: loads the engine without generating anything, returns `{ ready: true }`.
 - `GET /files/<name>`: the engine's files, for browsers that run it themselves: `tbta.js`, `tbta.wasm.gz`, `Ontology.sqlite.gz` and `English.sqlite.gz` (about 2.7 MB in all). Served from `engine/` as static assets, with ETags. Sources passes them on at `/generator/<name>`, and its `lib/generation/engine_worker.ts` runs the engine in a Web Worker.
 

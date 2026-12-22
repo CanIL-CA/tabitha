@@ -29,6 +29,39 @@ export async function generate_verse_text({ generator, source, book, chapter, ve
 	return { status: response.status, body: await response.json() as { text?: string, error?: string } }
 }
 
+export type BatchJob = {
+	source: number
+	book: number
+	chapter: number
+	verse: number
+	encoding: string
+	previous_encoding: string
+	audience: number
+	segment: 'complex_concept_insertion' | 'last'
+}
+
+export type BatchResult = { text: string } | { error: string }
+
+/**
+ * Generates many verses in one call. A request can reach only 32 Workers through service bindings, so a
+ * caller that needs many verses can't make one call each. Throws when the batch as a whole fails; a verse
+ * the engine can't generate is one `{ error }` result.
+ * @returns the complex concept insertion rules version of the generator's bundled Ontology, and one result per job
+ */
+export async function generate_verse_texts({ generator, jobs }: { generator: GeneratorBinding, jobs: BatchJob[] }): Promise<{ rules_version: number, results: BatchResult[] }> {
+	const response = await generator.fetch(`${GENERATOR_URL}/generate/batch`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json' },
+		body: JSON.stringify({ jobs }),
+	}) as Response
+	if (generator_not_running(response)) throw new Error(GENERATOR_NOT_RUNNING)
+	if (!response.ok) throw new Error(`The generator refused a batch of ${jobs.length} verses (${response.status}): ${await response.text()}`)
+
+	const body = await response.json() as { rules_version: number, results: BatchResult[] }
+	if (body.results.length !== jobs.length) throw new Error(`The generator answered ${body.results.length} results for ${jobs.length} verses`)
+	return body
+}
+
 export const GENERATOR_NOT_RUNNING = "The generator isn't running. From the repo root, start it with `bun run dev:generator`, or start everything with `bun run dev`."
 
 // In local dev the binding reaches the generator through wrangler's dev registry. When it isn't

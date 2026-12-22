@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parse_generate_request } from './generate_request'
+import { MAX_BATCH_JOBS, parse_generate_batch_request, parse_generate_request } from './generate_request'
 
 const RUTH_1_1 = { source: 4, book: 8, chapter: 1, verse: 1, encoding: '~\\wd ~\\tg c-IDp00~\\lu {' }
 
@@ -35,5 +35,37 @@ describe('parse_generate_request', () => {
 
 		expect(result).not.toHaveProperty('job')
 		expect(result).toHaveProperty('error')
+	})
+})
+
+describe('parse_generate_batch_request', () => {
+	const RUTH_1_2 = { ...RUTH_1_1, verse: 2 }
+
+	it('parses every job, filling in the same defaults as a single request', () => {
+		const result = parse_generate_batch_request({ jobs: [RUTH_1_1, { ...RUTH_1_2, segment: 'complex_concept_insertion' }] })
+
+		expect(result).toEqual({
+			jobs: [
+				{ ...RUTH_1_1, previous_encoding: '', audience: 1, segment: 'last' },
+				{ ...RUTH_1_2, previous_encoding: '', audience: 1, segment: 'complex_concept_insertion' },
+			],
+		})
+	})
+
+	it(`accepts up to ${MAX_BATCH_JOBS} jobs`, () => {
+		expect(parse_generate_batch_request({ jobs: Array(MAX_BATCH_JOBS).fill(RUTH_1_1) })).toHaveProperty('jobs')
+	})
+
+	it('names the job that makes the batch invalid', () => {
+		expect(parse_generate_batch_request({ jobs: [RUTH_1_1, { ...RUTH_1_2, encoding: '' }] })).toEqual({ error: expect.stringContaining('jobs[1]') })
+	})
+
+	it.each([
+		['no body', null],
+		['a single job not wrapped in jobs', RUTH_1_1],
+		['an empty batch', { jobs: [] }],
+		['more jobs than one call may carry', { jobs: Array(MAX_BATCH_JOBS + 1).fill(RUTH_1_1) }],
+	])('rejects %s', (_case, body) => {
+		expect(parse_generate_batch_request(body)).toHaveProperty('error')
 	})
 })

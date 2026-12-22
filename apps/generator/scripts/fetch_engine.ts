@@ -18,6 +18,9 @@ const NAME_IN_ARCHIVE = { [ENGINE_JS]: 'BrowserTest.js', [ENGINE_WASM]: 'Browser
 const GZIPPED_FOR_BROWSERS = [ENGINE_WASM, ONTOLOGY_DB, LANGUAGE_DB]
 // Records what engine/ was fetched from, so an unchanged build doesn't download it all again.
 const FETCHED_FROM_FILE = join(ENGINE_DIR, 'fetched_from.json')
+// The Worker reports this with every batch, so Sources can tell whether its examples were built with
+// the rules the live Ontology names (apps/sources/src/lib/exhaustive_examples/run_update.ts).
+const RULES_FILE = join(ENGINE_DIR, 'rules.json')
 const SAMPLE_VERSE = { audience: 1, source: 4, book: 1, chapter: 1, verse: 1, segment: 'last', previous_encoding: '' } as const
 const ROLLBACK_JOURNAL = 1
 
@@ -55,6 +58,16 @@ function version_in({ bytes, sql }: { bytes: Uint8Array, sql: string }) {
 	return row?.version
 }
 
+// Kept as SQLite's float, unrounded, so it compares exactly with the live Ontology's.
+function complex_concept_rules_version({ ontology }: { ontology: Uint8Array }) {
+	const db = Database.deserialize(ontology)
+	const has_properties = db.query("SELECT 1 FROM sqlite_master WHERE name = 'Properties'").get() !== null
+	const row = has_properties ? db.query<{ rules_version: number | null }, []>('SELECT ComplexConceptInsertionRulesVersion AS rules_version FROM Properties').get() : null
+	db.close(true)
+	if (typeof row?.rules_version !== 'number') throw new Error(`${ONTOLOGY_DB} has no ComplexConceptInsertionRulesVersion in Properties`)
+	return row.rules_version
+}
+
 function mismatches({ ontology, language }: { ontology: Uint8Array, language: Uint8Array }) {
 	const problems: string[] = []
 	for (const [name, bytes] of [[ONTOLOGY_DB, ontology], [LANGUAGE_DB, language]] as const) {
@@ -85,7 +98,7 @@ async function sample_text({ ontology, language }: { ontology: Uint8Array, langu
 }
 
 function already_fetched({ source }: { source: EngineSource }) {
-	if (!existsSync(FETCHED_FROM_FILE)) return false
+	if (!existsSync(FETCHED_FROM_FILE) || !existsSync(RULES_FILE)) return false
 	return readFileSync(FETCHED_FROM_FILE, 'utf8') === JSON.stringify(source)
 }
 
@@ -105,9 +118,11 @@ export async function fetch_engine({ source }: { source: EngineSource }) {
 	if (problems.length > 0) throw new Error(`The downloaded databases can't be used:\n  ${problems.join('\n  ')}`)
 
 	const files: Record<string, Uint8Array<ArrayBuffer>> = { ...await engine_files({ archive }), [ONTOLOGY_DB]: ontology, [LANGUAGE_DB]: language }
+	const rules_version = complex_concept_rules_version({ ontology })
 	mkdirSync(ENGINE_DIR, { recursive: true })
 	rmSync(FETCHED_FROM_FILE, { force: true })
 	for (const [name, bytes] of Object.entries(files)) writeFileSync(join(ENGINE_DIR, name), bytes)
+	writeFileSync(RULES_FILE, JSON.stringify({ rules_version }))
 	for (const name of GZIPPED_FOR_BROWSERS) writeFileSync(join(ENGINE_DIR, `${name}.gz`), Bun.gzipSync(files[name], { level: 9 }))
 
 	const { text, log } = await sample_text({ ontology, language })

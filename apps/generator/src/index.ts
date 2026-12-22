@@ -2,8 +2,9 @@ import create_engine from '#engine/tbta.js'
 import ENGINE_WASM from '#engine/tbta.wasm'
 import ONTOLOGY_DB from '#engine/Ontology.sqlite'
 import ENGLISH_DB from '#engine/English.sqlite'
+import RULES from '#engine/rules.json'
 import { generate_verse, load_engine, type EngineModule } from './engine'
-import { parse_generate_request } from './generate_request'
+import { parse_generate_batch_request, parse_generate_request, type GenerateJob } from './generate_request'
 import { SOURCE_TEXTS_BY_NAME } from '@tabitha/domain'
 
 const LANGUAGE = 'English'
@@ -34,16 +35,33 @@ function get_engine() {
 	return engine_ready
 }
 
+type GenerateResult = { text: string } | { error: string, log: string[] }
+
+function generate({ engine, job }: { engine: EngineModule, job: GenerateJob }): GenerateResult {
+	engine_log.length = 0
+	const text = generate_verse({ engine, language: LANGUAGE, ...job })
+	// The engine reports failures on stderr and returns an empty string, so pass its log back.
+	if (text === '') return { error: 'The engine produced no text', log: [...engine_log] }
+	return { text }
+}
+
 async function handle_generate(request: Request) {
 	const parsed = parse_generate_request(await request.json().catch(() => null))
 	if ('error' in parsed) return Response.json({ error: parsed.error }, { status: 400 })
 
+	const result = generate({ engine: await get_engine(), job: parsed.job })
+	return Response.json(result, { status: 'error' in result ? 422 : 200 })
+}
+
+// A verse the engine can't generate is one failed result, not a failed batch. rules_version is the
+// complex concept insertion rules version of the Ontology bundled with the engine.
+async function handle_generate_batch(request: Request) {
+	const parsed = parse_generate_batch_request(await request.json().catch(() => null))
+	if ('error' in parsed) return Response.json({ error: parsed.error }, { status: 400 })
+
 	const engine = await get_engine()
-	engine_log.length = 0
-	const text = generate_verse({ engine, language: LANGUAGE, ...parsed.job })
-	// The engine reports failures on stderr and returns an empty string, so pass its log back.
-	if (text === '') return Response.json({ error: 'The engine produced no text', log: engine_log }, { status: 422 })
-	return Response.json({ text })
+	const results = parsed.jobs.map(job => generate({ engine, job }))
+	return Response.json({ rules_version: RULES.rules_version, results })
 }
 
 async function handle_warm() {
@@ -69,6 +87,7 @@ export default {
 	async fetch(request: Request, env: Env) {
 		const { pathname } = new URL(request.url)
 		if (request.method === 'POST' && pathname === '/generate') return handle_generate(request)
+		if (request.method === 'POST' && pathname === '/generate/batch') return handle_generate_batch(request)
 		if (request.method === 'POST' && pathname === '/warm') return handle_warm()
 		if (request.method === 'GET' && pathname.startsWith(FILES_PREFIX)) return handle_file({ request, env, name: pathname.slice(FILES_PREFIX.length) })
 		return Response.json({ error: 'Not found' }, { status: 404 })

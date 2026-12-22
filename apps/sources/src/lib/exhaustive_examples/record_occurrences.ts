@@ -1,6 +1,6 @@
 import type { D1DatabaseSession, D1PreparedStatement } from '@cloudflare/workers-types'
 import { primary_id_index } from '@tabitha/domain/source'
-import { generate_verse_text, type GeneratorBinding } from '#lib/generation/generator.ts'
+import { generate_verse_texts, type BatchJob, type BatchResult, type GeneratorBinding } from '#lib/generation/generator.ts'
 import { verse_generation } from '#lib/generation/verse_generation.ts'
 import { format_reference } from '@tabitha/domain/format'
 import { find_word_context, encoding_warnings, type ContextArgumentEntry } from './example_context'
@@ -10,55 +10,116 @@ import { format_concept_key, format_concept_sense, parse_concept_key } from '@ta
 import type { FeatureMap } from '#lib/types.js'
 import type { ConceptKey, Reference, EncodingEntity } from '@tabitha/types'
 
-type GenerateComplexEncoding = (options: { reference: Reference, semantic_encoding: string }) => Promise<string>
-
 export type VerseToRecord = Reference & { semantic_encoding: string }
+
+export type RecordedOccurrences = {
+	/** malformed encodings found in the verses */
+	warnings: string[]
+	/** verses the generator couldn't run, recorded from their own encoding alone */
+	failures: string[]
+}
 
 // Each batch is a single subrequest, so the examples of many verses are written together. They are still
 // written as they are found, so a failure part way through a run only loses the verses since the last write.
 const MAX_STATEMENTS_PER_BATCH = 500
 
+// Each call is one of the 32 Workers a request may reach (the generator's own batch limit is 100).
+const GENERATION_BATCH_SIZE = 50
+
 /**
+ * Rebuilds the verses' examples and marks each one as built with `rules_version`, in the same D1 batch.
+ * The mark only applies while the verse's encoding is still the one the examples were built from, so a
+ * verse edited during the run stays out of date and the next run rebuilds it.
  * @param generator runs each verse through generation until right after the Complex Concept Insertion rules
- * @returns warnings about malformed encodings found in the verses
+ * @param rules_version the Ontology's ComplexConceptInsertionRulesVersion; the generator has to apply the same
  */
-export async function record_occurrences({ db_ontology, db_source, verses, generator }: {
+export async function record_occurrences({ db_ontology, db_source, verses, generator, rules_version }: {
 	db_ontology: D1DatabaseSession
 	db_source: D1DatabaseSession
 	verses: VerseToRecord[]
 	generator: GeneratorBinding
-}): Promise<string[]> {
-	const generate_complex_encoding: GenerateComplexEncoding = async ({ reference, semantic_encoding }) => {
-		const generation = verse_generation({ reference, encoding: semantic_encoding })
-		if ('error' in generation) throw new Error(`Cannot generate ${format_reference(reference)}: ${generation.error}`)
-
-		const { status, body } = await generate_verse_text({ generator, ...generation.job, audience: 2, segment: 'complex_concept_insertion' })
-		if (body.text === undefined) throw new Error(`Generating ${format_reference(reference)} failed (${status}): ${body.error}`)
-		return body.text
-	}
-
+	rules_version: number
+}): Promise<RecordedOccurrences> {
 	const feature_map = await load_source_feature_map(db_ontology)
 	const complex_concepts = await load_complex_concepts(db_ontology)
 	const is_complex = (concept: ConceptKey) => complex_concepts.has(format_concept_key(concept))
 
 	const warnings: string[] = []
+	const failures: string[] = []
 	let pending_statements: D1PreparedStatement[] = []
-	for (const verse of verses) {
-		const { base_entities, complex_entities } = await load_verse_entities({ verse, generate_complex_encoding, feature_map })
-		const contexts = find_verse_contexts({ base_entities, complex_entities, is_complex })
-		const verse_statements = create_example_statements({ db_source, reference: verse, contexts })
-		warnings.push(...take_encoding_warnings(verse))
+	for (let start = 0; start < verses.length; start += GENERATION_BATCH_SIZE) {
+		const batch = verses.slice(start, start + GENERATION_BATCH_SIZE)
+		const complex_encodings = await generate_complex_encodings({ generator, verses: batch, rules_version })
 
-		// A verse's statements are never split across batches, so a verse that doesn't fit goes in the next one
-		const would_exceed_max = pending_statements.length + verse_statements.length > MAX_STATEMENTS_PER_BATCH
-		if (would_exceed_max && pending_statements.length > 0) {
-			await db_source.batch(pending_statements)
-			pending_statements = []
+		for (const [index, verse] of batch.entries()) {
+			const complex_encoding = complex_encodings[index]
+			if ('error' in complex_encoding) failures.push(`${format_reference(verse)}: ${complex_encoding.error}`)
+
+			const { base_entities, complex_entities } = await load_verse_entities({
+				verse,
+				complex_encoding: 'text' in complex_encoding ? complex_encoding.text : '',
+				feature_map,
+			})
+			const contexts = find_verse_contexts({ base_entities, complex_entities, is_complex })
+			const verse_statements = [
+				...create_example_statements({ db_source, reference: verse, contexts }),
+				create_mark_statement({ db_source, verse, rules_version }),
+			]
+			warnings.push(...take_encoding_warnings(verse))
+
+			// A verse's statements are never split across batches, so a verse that doesn't fit goes in the next one
+			const would_exceed_max = pending_statements.length + verse_statements.length > MAX_STATEMENTS_PER_BATCH
+			if (would_exceed_max && pending_statements.length > 0) {
+				await db_source.batch(pending_statements)
+				pending_statements = []
+			}
+			pending_statements.push(...verse_statements)
 		}
-		pending_statements.push(...verse_statements)
 	}
 	if (pending_statements.length > 0) await db_source.batch(pending_statements)
-	return warnings
+	return { warnings, failures }
+}
+
+/**
+ * One generator call for the verses, in their order. A verse without an encoding has no complex version
+ * to generate. Throws before anything is written when the generator applies other rules than the Ontology
+ * names, since its examples would then be marked with a version they weren't built with.
+ */
+async function generate_complex_encodings({ generator, verses, rules_version }: {
+	generator: GeneratorBinding
+	verses: VerseToRecord[]
+	rules_version: number
+}): Promise<BatchResult[]> {
+	const jobs: BatchJob[] = []
+	const results: (BatchResult | number)[] = verses.map(verse => {
+		if (!verse.semantic_encoding) return { text: '' }
+
+		const generation = verse_generation({ reference: verse, encoding: verse.semantic_encoding })
+		if ('error' in generation) return { error: generation.error }
+
+		jobs.push({ ...generation.job, audience: 2, segment: 'complex_concept_insertion' })
+		return jobs.length - 1
+	})
+	if (jobs.length === 0) return results as BatchResult[]
+
+	const generated = await generate_verse_texts({ generator, jobs })
+	if (generated.rules_version !== rules_version) {
+		throw new Error(`The generator applies complex concept insertion rules ${generated.rules_version}, but the Ontology's are ${rules_version}. No examples were rebuilt: move the generator to an Ontology with these rules (apps/generator/scripts/engine_source.ts).`)
+	}
+	return results.map(result => typeof result === 'number' ? generated.results[result] : result)
+}
+
+function create_mark_statement({ db_source, verse, rules_version }: {
+	db_source: D1DatabaseSession
+	verse: VerseToRecord
+	rules_version: number
+}): D1PreparedStatement {
+	const { type, id_primary, id_secondary, id_tertiary, semantic_encoding } = verse
+	return db_source.prepare(`
+		UPDATE Sources
+		SET examples_rules_version = ?
+		WHERE type = ? AND id_primary = ? AND id_secondary = ? AND id_tertiary = ? AND semantic_encoding = ?
+	`).bind(rules_version, type, id_primary, id_secondary, id_tertiary, semantic_encoding)
 }
 
 async function load_complex_concepts(db_ontology: D1DatabaseSession): Promise<Set<string>> {
@@ -76,17 +137,14 @@ function take_encoding_warnings(reference: Reference): string[] {
 	return warnings
 }
 
-/** Generates the verse's complex version, and decodes it and the verse's own encoding. */
-async function load_verse_entities({ verse, generate_complex_encoding, feature_map }: {
+/** Decodes the verse's own encoding and its generated complex version. */
+async function load_verse_entities({ verse, complex_encoding, feature_map }: {
 	verse: VerseToRecord
-	generate_complex_encoding: GenerateComplexEncoding
+	complex_encoding: string
 	feature_map: FeatureMap
 }): Promise<{ base_entities: EncodingEntity[], complex_entities: EncodingEntity[] }> {
-	const { semantic_encoding: base_encoding } = verse
-	const complex_encoding = base_encoding ? await generate_complex_encoding({ reference: verse, semantic_encoding: base_encoding }) : ''
-
 	return {
-		base_entities: await transform_semantic_encoding({ semantic_encoding: base_encoding, feature_map }),
+		base_entities: await transform_semantic_encoding({ semantic_encoding: verse.semantic_encoding, feature_map }),
 		complex_entities: await transform_target_encoding({ semantic_encoding: complex_encoding, feature_map }),
 	}
 }
